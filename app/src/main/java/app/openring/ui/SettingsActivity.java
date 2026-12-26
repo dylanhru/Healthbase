@@ -543,6 +543,18 @@ public final class SettingsActivity extends Activity implements RingManager.List
         card.addView(sounds, swl);
         card.addView(Ui.text(this, "A video or music app that plays for an hour or more without a touch, starts between 8 pm and 5 am, and is followed by an hour of "
                 + "leaving the phone alone, counts as sleep sounds. It is not screen time and not time awake.", 12, Ui.TEXT_3, Ui.REGULAR));
+        Switch pressure = new Switch(this);
+        pressure.setText("I tend to have low blood pressure");
+        pressure.setTextColor(Ui.TEXT);
+        pressure.setChecked(p.lowBp());
+        pressure.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
+                p.setLowBp(on);
+            }
+        });
+        card.addView(pressure, swl);
+        card.addView(Ui.text(this, "Adds water and a snack before morning training, a note on standing up slowly, and smaller meals to your advice.", 12, Ui.TEXT_3, Ui.REGULAR));
     }
 
     /** Reads new screen time and analyses the nights it touches, in the background. */

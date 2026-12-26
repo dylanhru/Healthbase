@@ -85,6 +85,17 @@ final class TrainPage {
         opening = false;
     }
 
+    /** What is open here, for the back and forward arrows. */
+    static Object[] state() {
+        return new Object[] {view, on, picked};
+    }
+
+    static void restore(Object[] s) {
+        view = (Integer) s[0];
+        on = (LocalDate) s[1];
+        picked = (String) s[2];
+    }
+
     /** For the screen test: {@code day} opens the workout of that day. */
     static void show(int which, LocalDate day) {
         view = which;
@@ -238,6 +249,15 @@ final class TrainPage {
                 Sheet.pick(c, "Choose a workout", longDay(d), all, true);
             }
         }));
+        if (d.equals(LocalDate.now())) {
+            final boolean marked = app.openring.data.Facts.rests(c);
+            items.add(new Sheet.Item(marked ? R.drawable.ic_train : R.drawable.ic_sleep, marked ? COLOR : Ui.SLEEP, Cards.markLabel(true, marked), marked ? null : "The next workout moves to your next training day", null, new Runnable() {
+                @Override
+                public void run() {
+                    Cards.mark(c, nav, true, !marked);
+                }
+            }));
+        }
         items.addAll(gone);
         Sheet.pick(c, longDay(d), d.equals(LocalDate.now()) ? "Today" : done.isEmpty() ? ahead ? "Still to come" : "Nothing logged" : null, items, false);
     }
@@ -281,6 +301,7 @@ final class TrainPage {
                 planned(c, root, nav, log, g, day, session(c, d));
             } else {
                 String show = session(c, d);
+                if (app.openring.data.Prefs.of(c).lowBp()) root.addView(careful(c));
                 root.addView(sessions(c, nav, log, show));
                 root.addView(tagged(warmup(c, nav, show), WARM));
                 root.addView(tagged(workout(c, nav, log, g, show, false), EXERCISES));
@@ -308,6 +329,16 @@ final class TrainPage {
         return root;
     }
 
+    private static View careful(Context c) {
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.caption(c, "Low blood pressure"));
+        card.addView(Ui.gap(c, 6));
+        card.addView(Ui.body(c, "Drink a glass or two of water and have a small snack before you start. Breathe out on every effort and keep breathing in holds. Come down from handstands slowly, kneel for a moment, and sit before you stand up from the floor."));
+        card.addView(Ui.gap(c, 6));
+        card.addView(Ui.text(c, "Stop if you feel dizzy. See your doctor if you are dizzy often or have fainted. Fainting during exercise, or with chest pain or a racing heart, is an emergency.", 12, Ui.TEXT_3, Ui.REGULAR));
+        return card;
+    }
+
     private static View tagged(View v, String tag) {
         v.setTag(tag);
         return v;
@@ -316,7 +347,7 @@ final class TrainPage {
     /** What to train next for the picked goal, from the log and last night. */
     static Training.Plan plan(Context c, DayData d) {
         return Training.recommend(d.workouts, LocalDate.now(), Workouts.goal(c), d.facts != null && d.facts.tired, d.facts == null ? null : d.facts.gym,
-                java.time.LocalTime.now().toSecondOfDay() / 60, ZoneId.systemDefault());
+                java.time.LocalTime.now().toSecondOfDay() / 60, ZoneId.systemDefault(), app.openring.data.Facts.rests(c));
     }
 
     private static void start(Pages.Nav nav, String session) {
@@ -332,7 +363,13 @@ final class TrainPage {
                 start(nav, p.session);
             }
         });
-        return Cards.north(c, new NorthStar.Star(p.goal, p.why, p.week, 0), p.week, COLOR, go);
+        LinearLayout both = Ui.vbox(c);
+        both.addView(go, Ui.matchWrap());
+        if (p.state == Training.Plan.GO || p.skipped) {
+            both.addView(Ui.gap(c, 10));
+            both.addView(Cards.markButton(c, nav, true), Ui.matchWrap());
+        }
+        return Cards.north(c, new NorthStar.Star(p.goal, p.why, p.week, 0), p.week, COLOR, both);
     }
 
     /** The photo from the Mac, else the drawing. A tap opens it full screen, with the other pictures of {@code set}. */
@@ -1137,6 +1174,11 @@ final class TrainPage {
         if (!any) card.addView(Ui.body(c, "No training logged this month. Finish an exercise in a workout and its day lights up."));
         final YearMonth oldest = first, newest = last, here = m;
         return new Swipe(c, card, card, new Swipe.Turn() {
+            @Override
+            public boolean can(int by) {
+                return !here.plusMonths(by).isBefore(oldest) && !here.plusMonths(by).isAfter(newest);
+            }
+
             @Override
             public void turn(int by) {
                 YearMonth to = here.plusMonths(by);

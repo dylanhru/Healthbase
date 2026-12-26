@@ -27,6 +27,8 @@ public final class FoodLog {
         public long at;
         /** kcal, NaN until known. */
         public double low = Double.NaN, high = Double.NaN;
+        /** Grams, NaN until known. */
+        public double fibre = Double.NaN;
         long changed;
 
         public boolean known() {
@@ -121,10 +123,12 @@ public final class FoodLog {
         Set<String> gone = new HashSet<String>();
         Map<String, String[]> library = new HashMap<String, String[]>();
         Map<String, Long> moved = new HashMap<String, Long>();
+        Map<String, Double> fibre = new HashMap<String, Double>();
         if (mac != null && mac.startsWith(HEAD)) {
             for (String line : mac.split("\\r?\\n")) {
                 String[] p = line.split("\\|", -1);
                 if (p[0].equals("g") && p.length == 2) gone.add(p[1]);
+                else if (p[0].equals("f") && p.length == 3 && !Double.isNaN(number(p[2]))) fibre.put(p[1], number(p[2]));
                 else if (p[0].equals("t") && p.length == 3 && !Double.isNaN(number(p[2]))) moved.put(p[1], (long) number(p[2]));
                 else if (p[0].equals("l") && p.length == 5 && !Double.isNaN(number(p[2])) && !Double.isNaN(number(p[3]))) library.put(p[1], p);
                 else if (p[0].equals("e") && p.length == 9 && !Double.isNaN(number(p[2]))) {
@@ -166,6 +170,7 @@ public final class FoodLog {
             Long there = moved.get(t[1]);
             if (e != null && (there == null || number(t[3]) > there)) e.at = (long) number(t[2]);
         }
+        for (Map.Entry<String, Double> f : fibre.entrySet()) if (all.containsKey(f.getKey())) all.get(f.getKey()).fibre = f.getValue();
         List<Entry> out = new ArrayList<Entry>(all.values());
         Collections.sort(out, new Comparator<Entry>() {
             @Override
@@ -190,6 +195,13 @@ public final class FoodLog {
         e.low = low;
         e.high = high;
         e.foods = names.toString();
+    }
+
+    /** Grams of fibre from {@code from} until {@code to}, in epoch seconds; NaN when nothing is known. */
+    public static double fibre(List<Entry> entries, long from, long to) {
+        double s = Double.NaN;
+        for (Entry e : entries) if (e.at >= from && e.at < to && !Double.isNaN(e.fibre)) s = (Double.isNaN(s) ? 0 : s) + e.fibre;
+        return s;
     }
 
     /** "500 to 700", rounded to tens, because an estimate is not more exact than that. */

@@ -35,7 +35,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private int tab = Pages.TODAY;
     private ScrollView scroll;
     private TextView dateLabel, statusText;
-    private ImageView before, after;
+    private ImageView before, after, back, forward;
     private ProgressBar statusBar;
     private LinearLayout statusStrip;
     private LinearLayout nav;
@@ -48,10 +48,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
 
     private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_sleep, R.drawable.ic_readiness, R.drawable.ic_activity, R.drawable.ic_heart, R.drawable.ic_screen, R.drawable.ic_combined,
             R.drawable.ic_caffeine, R.drawable.ic_live, R.drawable.ic_train, R.drawable.ic_food};
-    private static final String[] LABELS = {"Overview", "Sleep", "Ready", "Activity", "Body", "Screen", "All", "Caffeine", "Live data", "Train", "Food"};
+    private static final String[] LABELS = {"Overview", "Sleep", "Ready", "Activity", "Body", "Screen Time", "All", "Caffeine", "Live data", "Train", "Food"};
     private static final int[] COLORS = {Ui.TEXT, Ui.SLEEP, Ui.READY, Ui.ACTIVE, Ui.HEART, Ui.OXY, Ui.TEXT, Pages.CAFFEINE_COLOR, Ui.HEART, TrainPage.COLOR, FoodPage.COLOR};
     /** The order they are shown in, the same as in Healthbase; the numbers stay because the screen test opens tabs by them. */
-    private static final int[] ORDER = {Pages.TODAY, Pages.SLEEP, Pages.READINESS, Pages.TRAIN, Pages.ACTIVITY, Pages.BODY, Pages.FOOD, Pages.CAFFEINE, Pages.LIVE, Pages.SCREEN, Pages.COMBINED};
+    private static final int[] ORDER = {Pages.TODAY, Pages.TRAIN, Pages.FOOD, Pages.CAFFEINE, Pages.LIVE, Pages.SLEEP, Pages.READINESS, Pages.ACTIVITY, Pages.BODY, Pages.SCREEN, Pages.COMBINED};
     /** How many of them have their own place in the footer; the rest are listed in the More sheet. */
     private static final int FOOTER_TABS = 4;
 
@@ -84,10 +84,29 @@ public final class MainActivity extends Activity implements RingManager.Listener
         LinearLayout header = Ui.hbox(this);
         int p = Ui.dp(this, 12);
         header.setPadding(p, Ui.dp(this, 10), p, Ui.dp(this, 4));
+        // the pages you came from on the left, the days on the right
+        LinearLayout hops = Ui.hbox(this);
+        hops.setBackground(Ui.rounded(Ui.alpha(0xFFFFFFFF, 0.08f), Ui.dp(this, 21)));
+        hops.addView(back = (ImageView) iconButton(R.drawable.ic_back, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (hop > 0) hop(-1);
+                else TrainPage.back(MainActivity.this);
+            }
+        }));
+        hops.addView(forward = (ImageView) iconButton(R.drawable.ic_back, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hop(1);
+            }
+        }));
+        back.setContentDescription("Back to the page before");
+        forward.setContentDescription("Forward to the next page");
+        forward.setScaleX(-1);
+        header.addView(hops);
         header.addView(before = (ImageView) iconButton(R.drawable.ic_chevron_left, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (tab == Pages.TRAIN && TrainPage.back(MainActivity.this)) return;
                 stepDay(date.minusDays(1));
             }
         }));
@@ -140,7 +159,14 @@ public final class MainActivity extends Activity implements RingManager.Listener
         Swipe days = new Swipe(this, root, scroll, new Swipe.Turn() {
             @Override
             public void turn(int by) {
-                if (subPage() == null) (by > 0 ? after : before).performClick();
+                swiped = true;
+                (by > 0 ? after : before).performClick();
+                swiped = false;
+            }
+
+            @Override
+            public boolean can(int by) {
+                return subPage() == null && (by < 0 || date.isBefore(LocalDate.now()));
             }
         });
         frame.addView(days, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -221,7 +247,69 @@ public final class MainActivity extends Activity implements RingManager.Listener
     void stepDay(LocalDate d) {
         if (wantedY < 0) wantedY = scroll.getScrollY();
         autoDate = false;
+        if (!d.equals(date)) changing(d.isAfter(date) ? 1 : -1);
         setDate(d);
+    }
+
+    // ---- from one day to the next: never old numbers under a new date
+
+    /** Set while a swipe turns the page, which then moves by itself. */
+    private boolean swiped;
+    /** The side the new day comes from, 0 when no day is being changed. */
+    private int coming;
+    private long skeletonAt;
+    private final Runnable skeleton = new Runnable() {
+        @Override
+        public void run() {
+            skeletonAt = android.os.SystemClock.uptimeMillis();
+            LinearLayout page = Ui.vbox(MainActivity.this);
+            int p = Ui.dp(MainActivity.this, 16);
+            page.setPadding(p, Ui.dp(MainActivity.this, 4), p, 0);
+            for (int h : new int[] {190, 120, 260, 120, 190}) {
+                LinearLayout card = Ui.card(MainActivity.this);
+                View a = new View(MainActivity.this), b = new View(MainActivity.this);
+                a.setBackground(Ui.rounded(Ui.alpha(0xFFFFFFFF, 0.10f), Ui.dp(MainActivity.this, 7)));
+                b.setBackground(Ui.rounded(Ui.alpha(0xFFFFFFFF, 0.06f), Ui.dp(MainActivity.this, 12)));
+                card.addView(a, Ui.sized(MainActivity.this, 120, 14));
+                card.addView(Ui.gap(MainActivity.this, 14));
+                card.addView(b, Ui.sized(MainActivity.this, -1, h - 60));
+                page.addView(card);
+            }
+            page.setContentDescription("Loading this day");
+            scroll.removeAllViews();
+            scroll.addView(page);
+            scroll.scrollTo(0, 0);
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+            android.animation.ObjectAnimator pulse = android.animation.ObjectAnimator.ofFloat(page, "alpha", 1f, 0.45f);
+            pulse.setDuration(1000);
+            pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            pulse.setRepeatCount(9); // twenty seconds at most
+            pulse.start();
+        }
+    };
+
+    private void changing(int from) {
+        coming = from;
+        scroll.removeCallbacks(skeleton);
+        skeletonAt = 0;
+        if (swiped) {
+            skeleton.run(); // the old day has just left the screen
+            return;
+        }
+        View old = scroll.getChildAt(0);
+        if (old != null) old.animate().alpha(0).translationX(-from * Ui.dp(this, 30)).setDuration(90).start();
+        scroll.postDelayed(skeleton, 200);
+    }
+
+    /** The new day slides in from its side, or fades in over the grey blocks. */
+    private void arrive(View content) {
+        scroll.removeCallbacks(skeleton);
+        if (coming == 0) return;
+        content.setAlpha(0);
+        if (skeletonAt == 0) content.setTranslationX(coming * Ui.dp(this, 30));
+        content.animate().alpha(1).translationX(0).setDuration(skeletonAt == 0 ? 210 : 150).setInterpolator(Swipe.SETTLE).start();
+        coming = 0;
+        skeletonAt = 0;
     }
 
     /**
@@ -471,7 +559,19 @@ public final class MainActivity extends Activity implements RingManager.Listener
             }
 
             @Override
-            protected void onPostExecute(DayData result) {
+            protected void onPostExecute(final DayData result) {
+                // grey blocks that only flash by look like a fault
+                long shown = android.os.SystemClock.uptimeMillis() - skeletonAt;
+                if (skeletonAt == 0 || shown >= 400) show(result);
+                else scroll.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        show(result);
+                    }
+                }, 400 - shown);
+            }
+
+            void show(DayData result) {
                 if (token != loadToken || isFinishing()) return;
                 // until the person picks a date, follow the newest day with data: today if it has
                 // any, else the last one. A morning sync then moves the screen to last night.
@@ -494,14 +594,19 @@ public final class MainActivity extends Activity implements RingManager.Listener
         return tab == Pages.TRAIN ? TrainPage.title() : null;
     }
 
-    /** The date with its arrows, or a back arrow and the name of the page inside a tab. */
+    /** Back and forward between pages, then the date with its arrows or the name of the page inside a tab. */
     private void header() {
         String sub = subPage();
         dateLabel.setText(sub == null ? dateTitle(date) : sub);
-        before.setImageResource(sub == null ? R.drawable.ic_chevron_left : R.drawable.ic_back);
-        before.setContentDescription(sub == null ? "Day before" : "Back to Train");
+        before.setContentDescription("Day before");
+        before.setVisibility(sub == null ? View.VISIBLE : View.GONE);
+        boolean older = hop > 0 || sub != null, newer = hop + 1 < stops.size();
+        back.setAlpha(older ? 1 : 0.3f);
+        back.setEnabled(older);
+        forward.setAlpha(newer ? 1 : 0.3f);
+        forward.setEnabled(newer);
         after.setContentDescription("Day after");
-        after.setVisibility(sub == null ? View.VISIBLE : View.INVISIBLE);
+        after.setVisibility(sub == null ? View.VISIBLE : View.GONE);
     }
 
     static String dateTitle(LocalDate d) {
@@ -512,6 +617,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     }
 
     void render() {
+        if (data != null) arrived();
         header();
         if (data == null) return;
         View content;
@@ -549,8 +655,8 @@ public final class MainActivity extends Activity implements RingManager.Listener
             default:
                 content = Pages.today(this, data, this, syncLine());
         }
-        View star = northStar();
-        if (star != null && content instanceof LinearLayout) ((LinearLayout) content).addView(star, 0);
+        java.util.List<View> stars = northStars();
+        for (int i = 0; i < stars.size() && content instanceof LinearLayout; i++) ((LinearLayout) content).addView(stars.get(i), i);
         if (Prefs.of(this).demo() && content instanceof LinearLayout) {
             LinearLayout banner = Ui.card(this);
             banner.setBackground(Ui.rounded(Ui.alpha(Ui.OXY, 0.14f), Ui.dp(this, 14)));
@@ -565,6 +671,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         final int y = wantedY >= 0 ? wantedY : scroll.getScrollY();
         scroll.removeAllViews();
         scroll.addView(content);
+        arrive(content);
         scroll.post(new Runnable() {
             @Override
             public void run() {
@@ -769,14 +876,14 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 TrainPage.main(MainActivity.this, data, me).run.run();
             }
         }));
-        items.add(new Sheet.Item(R.drawable.ic_heart, Ui.OXY, "Your weight", null, null, new Runnable() {
+        items.add(new Sheet.Item(R.drawable.ic_weight, Ui.OXY, "Your weight", null, null, new Runnable() {
             @Override
             public void run() {
                 Cards.logWeight(MainActivity.this, me);
             }
         }));
         if (data.stress != null) {
-            items.add(new Sheet.Item(R.drawable.ic_readiness, Ui.READY, "Your stress", "How the day feels", null, new Runnable() {
+            items.add(new Sheet.Item(R.drawable.ic_stress, Ui.READY, "Your stress", "How the day feels", null, new Runnable() {
                 @Override
                 public void run() {
                     Cards.logStress(MainActivity.this, me);
@@ -784,7 +891,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
             }));
         }
         TrainPage.Act game = data.screens == null ? null : Cards.game(this, this, data.screens);
-        if (game != null) items.add(new Sheet.Item(R.drawable.ic_screen, game.color, "Gaming time", game.label, null, game.run));
+        if (game != null) items.add(new Sheet.Item(R.drawable.ic_game, game.color, "Gaming time", Double.isNaN(data.screens.playing) ? "Start a timer or add hours" : game.label, null, game.run));
         Sheet.pick(this, "What do you want to log?", null, items, false);
     }
 
@@ -793,35 +900,103 @@ public final class MainActivity extends Activity implements RingManager.Listener
         if (part != null) scroll.smoothScrollTo(0, Math.max(0, part.getTop() - Ui.dp(this, 4)));
     }
 
-    /** Every page starts with one goal for today; Train builds its own because it has a button. */
-    private View northStar() {
+    /** Every page starts with one goal for today; Train builds its own because it has a button. The overview has three, the most important first. */
+    private java.util.List<View> northStars() {
+        java.util.List<View> out = new java.util.ArrayList<View>();
         app.openring.data.Facts f = data.facts;
-        if (f == null || tab == Pages.TRAIN) return null;
-        NorthStar.Star[] of = {null, f.sleep, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live, null, tab == Pages.FOOD ? f.food(this) : null};
-        if (tab != Pages.TODAY) return of[tab] == null ? null : Cards.north(this, of[tab], of[tab].week, COLORS[tab], null);
-        // the overview shows what matters most: the goal of one page and the week of the next
-        NorthStar.Star[] ranked = f.ranked(app.openring.data.Facts.train(TrainPage.plan(this, data), data.workouts, LocalDate.now(), java.time.ZoneId.systemDefault()));
-        int[] top = NorthStar.overview(ranked);
-        if (top[0] < 0) return null;
-        final int to = STARS[top[0]];
-        View card = Cards.north(this, ranked[top[0]], ranked[top[1]].week, COLORS[to], null);
-        card.setContentDescription(ranked[top[0]].goal + ". Opens " + LABELS[to]);
-        card.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                go(to);
+        if (f == null || tab == Pages.TRAIN) return out;
+        if (tab != Pages.TODAY) {
+            NorthStar.Star[] of = {null, f.sleep, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live, null, tab == Pages.FOOD ? f.food(this) : null};
+            if (of[tab] != null) out.add(Cards.north(this, of[tab], of[tab].week, COLORS[tab], tab == Pages.CAFFEINE ? Cards.markButton(this, this, false) : null));
+            return out;
+        }
+        app.openring.core.training.Training.Plan plan = TrainPage.plan(this, data);
+        int n = 0;
+        for (NorthStar.Top t : f.overview(this, app.openring.data.Facts.train(plan, data.workouts, LocalDate.now(), java.time.ZoneId.systemDefault()))) {
+            StringBuilder title = new StringBuilder("North Star " + ++n + " \u00b7 ");
+            LinearLayout extra = Ui.vbox(this), links = Ui.hbox(this);
+            if (t.about[0] == NorthStar.CAFFEINE || t.about[0] == NorthStar.TRAIN && (plan.state == app.openring.core.training.Training.Plan.GO || plan.skipped)) {
+                extra.addView(Cards.markButton(this, this, t.about[0] == NorthStar.TRAIN), Ui.matchWrap());
+                extra.addView(Ui.gap(this, 10));
             }
-        });
-        return card;
+            java.util.List<Integer> seen = new java.util.ArrayList<Integer>();
+            for (int i = 0; i < t.about.length; i++) {
+                final int to = STARS[t.about[i]];
+                title.append(i == 0 ? "" : i == t.about.length - 1 ? " and " : ", ").append(FACTORS[t.about[i]]);
+                if (seen.contains(to)) continue;
+                seen.add(to);
+                TextView link = Ui.smallButton(this, LABELS[to] + " \u203a", COLORS[to]);
+                link.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        go(to);
+                    }
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.rightMargin = Ui.dp(this, 8);
+                links.addView(link, lp);
+            }
+            extra.addView(links);
+            out.add(Cards.north(this, title.toString(), t.goal, t.why, t.ways, t.week, COLORS[STARS[t.about[0]]], extra));
+        }
+        return out;
     }
 
-    /** The pages behind {@code Facts.ranked}. */
-    private static final int[] STARS = {Pages.SLEEP, Pages.SCREEN, Pages.READINESS, Pages.TRAIN, Pages.ACTIVITY, Pages.CAFFEINE, Pages.BODY};
+    /** The page and the name of each factor in {@link NorthStar}. */
+    private static final int[] STARS = {Pages.SLEEP, Pages.FOOD, Pages.FOOD, Pages.TRAIN, Pages.READINESS, Pages.CAFFEINE, Pages.SCREEN, Pages.ACTIVITY, Pages.BODY};
+    private static final String[] FACTORS = {"Sleep", "Food", "Fibre", "Training", "Recovery", "Caffeine", "Screen Time", "Activity", "Weight"};
 
     @Override
     public void onBackPressed() {
-        if (tab == Pages.TRAIN && TrainPage.back(this)) return;
-        super.onBackPressed();
+        if (hop > 0) hop(-1);
+        else if (tab != Pages.TRAIN || !TrainPage.back(this)) super.onBackPressed();
+    }
+
+    // ---- the pages opened one after another, for the arrows at the top left
+
+    private static final class Stop {
+        int tab, y;
+        Object[] train;
+
+        boolean same(Stop o) {
+            return o != null && tab == o.tab && (tab != Pages.TRAIN || train[0].equals(o.train[0]) && (train[0].equals(TrainPage.MAIN) || java.util.Arrays.equals(train, o.train)));
+        }
+    }
+
+    private final java.util.List<Stop> stops = new java.util.ArrayList<Stop>();
+    private int hop;
+
+    private Stop here() {
+        Stop s = new Stop();
+        s.tab = tab;
+        s.train = TrainPage.state();
+        return s;
+    }
+
+    /** Notes the page that is open now behind the one it was opened from. */
+    private void arrived() {
+        Stop now = here();
+        if (stops.isEmpty()) stops.add(now);
+        if (now.same(stops.get(hop))) return;
+        while (stops.size() > hop + 1) stops.remove(stops.size() - 1);
+        stops.add(now);
+        hop++;
+        if (stops.size() > 50) {
+            stops.remove(0);
+            hop--;
+        }
+    }
+
+    private void hop(int by) {
+        if (hop + by < 0 || hop + by >= stops.size()) return;
+        stops.get(hop).y = scroll.getScrollY();
+        hop += by;
+        Stop to = stops.get(hop);
+        tab = to.tab;
+        TrainPage.restore(to.train);
+        insideTab = subPage() != null;
+        wantedY = to.y;
+        render();
     }
 
     String syncLine() {
@@ -877,6 +1052,11 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 TextView version = Ui.text(this, "Version " + version() + " \u00b7 Android", 12, Ui.TEXT_3, Ui.REGULAR);
                 version.setPadding(Ui.dp(this, 24), Ui.dp(this, 10), Ui.dp(this, 24), Ui.dp(this, 4));
                 list.addView(version, Ui.matchWrap());
+            }
+            if (t == Pages.LIVE || t == Pages.SLEEP) {
+                TextView group = Ui.caption(this, t == Pages.LIVE ? "Every day" : "Insights");
+                group.setPadding(Ui.dp(this, 24), Ui.dp(this, 12), Ui.dp(this, 24), Ui.dp(this, 4));
+                list.addView(group, Ui.matchWrap());
             }
             LinearLayout row = Ui.hbox(this);
             row.setPadding(Ui.dp(this, 24), Ui.dp(this, 14), Ui.dp(this, 24), Ui.dp(this, 14));
@@ -974,6 +1154,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     // ---- Pages.Nav ----
     @Override
     public void go(int t) {
+        if (!stops.isEmpty()) stops.get(hop).y = scroll.getScrollY();
         // back from a workout or the library: the Train page as it was left
         boolean inside = tab == Pages.TRAIN && t == Pages.TRAIN;
         if (inside && !insideTab) trainY = scroll.getScrollY();

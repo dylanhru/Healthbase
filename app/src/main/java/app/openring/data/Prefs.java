@@ -56,6 +56,14 @@ public final class Prefs {
     public boolean screenAwake() { return sp.getBoolean("screen_awake", true); }
     public void setScreenAwake(boolean b) { sp.edit().putBoolean("screen_awake", b).apply(); }
     /** Whether something left playing to fall asleep is recognised and left out of screen time and of the time awake. */
+    /** Tends to have low blood pressure: changes the advice around training and meals. */
+    public boolean lowBp() { return sp.getBoolean("low_bp", false); }
+    public void setLowBp(boolean b) { sp.edit().putBoolean("low_bp", b).apply(); }
+    /** The day (since 1970) marked as without training, or without more caffeine; 0 when none is. */
+    public int restDay() { return sp.getInt("rest_day", 0); }
+    public void setRestDay(int day) { sp.edit().putInt("rest_day", day).apply(); }
+    public int noCoffee() { return sp.getInt("no_coffee", 0); }
+    public void setNoCoffee(int day) { sp.edit().putInt("no_coffee", day).apply(); }
     public boolean sleepSounds() { return sp.getBoolean("sleep_sounds", true); }
     public void setSleepSounds(boolean b) { sp.edit().putBoolean("sleep_sounds", b).apply(); }
     /** Profile values and goals with the time they changed, shared with Healthbase (see Shared). */

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- drawn by Healthbase's scripts/badges.py, do not edit by hand -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="56dp" android:height="56dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:pathData="M1,32a31,31 0 1 0 62,0a31,31 0 1 0 -62,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FF8DE6A3" android:endColor="#FF1A7330"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M2.8,32a29.2,29.2 0 1 0 58.4,0a29.2,29.2 0 1 0 -58.4,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FF1C6634" android:endColor="#FF0D2418"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M17,50.5a15,2.6 0 1 0 30,0a15,2.6 0 1 0 -30,0z" android:fillColor="#FF000000" android:fillAlpha="0.28"/>
+    <path android:pathData="M21,14h22a4,4 0 0 1 4,4v30a4,4 0 0 1 -4,4h-22a4,4 0 0 1 -4,-4v-30a4,4 0 0 1 4,-4z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FFF2C38B" android:endColor="#FFB87436"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M22,18h20a2,2 0 0 1 2,2v27a2,2 0 0 1 -2,2h-20a2,2 0 0 1 -2,-2v-27a2,2 0 0 1 2,-2z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FFFFFFFF" android:endColor="#FFC9CEDB"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M28.5,11.5h7a2.5,2.5 0 0 1 2.5,2.5v2a2.5,2.5 0 0 1 -2.5,2.5h-7a2.5,2.5 0 0 1 -2.5,-2.5v-2a2.5,2.5 0 0 1 2.5,-2.5z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FFDFE3EC" android:endColor="#FF8C93A6"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M23.500,27l1.800,1.800l3,-3.500M23.500,35l1.800,1.800l3,-3.500" android:strokeColor="#FF22A447" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M32,27.500h8.500M32,35.500h8.500M24,43h16" android:strokeColor="#FFA3AAB9" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M7,25a26,26 0 0 1 50,0a40,30 0 0 0 -50,0z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.1"/>
+</vector>

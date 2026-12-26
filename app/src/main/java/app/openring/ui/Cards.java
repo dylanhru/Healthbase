@@ -44,21 +44,46 @@ final class Cards {
 
     /** One goal for the next 24 hours and one suggestion for the next 7 days. {@code extra} sits between them, or null. */
     static LinearLayout north(Context c, NorthStar.Star s, String week, int color, View extra) {
+        return north(c, "\u2726 North Star, next 24 hours", s.goal, s.why, s.ways, week, color, extra);
+    }
+
+    static LinearLayout north(Context c, String eyebrow, String goal, String why, String[] ways, String week, int color, View extra) {
         LinearLayout card = Ui.card(c);
         android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.blend(Ui.CARD, color, 0.13f), Ui.dp(c, 26));
         bg.setStroke(Math.max(1, Ui.dp(c, 0.8f)), Ui.alpha(color, 0.45f));
         card.setBackground(bg);
-        TextView cap = Ui.caption(c, "\u2726 North Star, next 24 hours");
+        LinearLayout lead = Ui.hbox(c);
+        lead.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView badge = new android.widget.ImageView(c);
+        badge.setImageResource(Badges.of(app.openring.core.analysis.Goals.badge(goal)));
+        lead.addView(badge, Ui.sized(c, 60, 60));
+        LinearLayout words = Ui.vbox(c);
+        words.setPadding(Ui.dp(c, 14), 0, 0, 0);
+        TextView cap = Ui.caption(c, eyebrow);
         cap.setTextColor(color == Ui.TEXT ? Ui.TEXT_2 : color);
-        card.addView(cap);
-        card.addView(Ui.gap(c, 6));
-        TextView goal = Ui.text(c, s.goal, 22, Ui.TEXT, Ui.MEDIUM);
-        goal.setLetterSpacing(-0.01f);
-        card.addView(goal);
-        card.addView(Ui.gap(c, 6));
-        card.addView(Ui.body(c, s.why));
-        if (extra != null) {
+        words.addView(cap);
+        words.addView(Ui.gap(c, 4));
+        TextView big = Ui.text(c, goal, 21, Ui.TEXT, Ui.MEDIUM);
+        big.setLetterSpacing(-0.01f);
+        words.addView(big);
+        lead.addView(words, Ui.weight(1));
+        card.addView(lead, Ui.matchWrap());
+        card.addView(Ui.gap(c, 10));
+        card.addView(Ui.body(c, why));
+        if (ways != null && ways.length > 0) {
             card.addView(Ui.gap(c, 12));
+            card.addView(Ui.text(c, app.openring.core.analysis.Goals.heading(goal), 13, Ui.TEXT, Ui.MEDIUM));
+            for (String w : ways) {
+                LinearLayout row = Ui.hbox(c);
+                row.setGravity(Gravity.TOP);
+                row.setPadding(0, Ui.dp(c, 5), 0, 0);
+                row.addView(Ui.text(c, "\u2022", 14, color == Ui.TEXT ? Ui.TEXT_2 : color, Ui.MEDIUM), new LinearLayout.LayoutParams(Ui.dp(c, 16), LinearLayout.LayoutParams.WRAP_CONTENT));
+                row.addView(Ui.text(c, w, 14, Ui.TEXT, Ui.REGULAR), Ui.weight(1));
+                card.addView(row, Ui.matchWrap());
+            }
+        }
+        if (extra != null) {
+            card.addView(Ui.gap(c, 14));
             card.addView(extra, Ui.matchWrap());
         }
         card.addView(Ui.divider(c));
@@ -66,6 +91,38 @@ final class Cards {
         card.addView(Ui.gap(c, 2));
         card.addView(Ui.body(c, week));
         return card;
+    }
+
+    /** Settles something for today, or takes it back, so the next goal can take its place. */
+    static void mark(final Context c, final Pages.Nav nav, final boolean rest, final boolean on) {
+        if (demo(c)) return;
+        Prefs p = Prefs.of(c);
+        if (rest) p.setRestDay(on ? (int) LocalDate.now().toEpochDay() : 0);
+        else p.setNoCoffee(on ? app.openring.data.Caffeine.day() : 0);
+        if (rest) Toast.makeText(c, on ? "Today is a rest day. Your plan moves on." : "Today is a training day again.", Toast.LENGTH_LONG).show();
+        else Toast.makeText(c, on ? "No more caffeine today. Your goal moved on." : "Caffeine is open again for today.", Toast.LENGTH_LONG).show();
+        store(c, nav, null, new Runnable() {
+            @Override
+            public void run() {
+                // saved already; what follows takes it to Healthbase
+            }
+        });
+    }
+
+    static String markLabel(boolean rest, boolean marked) {
+        return rest ? marked ? "I will train after all" : "Not training today" : marked ? "I will have another one" : "No more coffee today";
+    }
+
+    static TextView markButton(final Context c, final Pages.Nav nav, final boolean rest) {
+        final boolean marked = rest ? app.openring.data.Facts.rests(c) : app.openring.data.Caffeine.done(c);
+        TextView b = Ui.button(c, markLabel(rest, marked), Ui.TEXT_2, false);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                mark(c, nav, rest, !marked);
+            }
+        });
+        return b;
     }
 
     // ------------------------------------------------------------------ charts
@@ -304,30 +361,15 @@ final class Cards {
         card.addView(Ui.gap(c, 6));
         card.addView(read);
         card.addView(Ui.gap(c, 12));
-        if (Double.isNaN(in.playing)) {
-            card.addView(act(c, nav, "Start playing", GAME, true, new Runnable() {
-                @Override
-                public void run() {
-                    Screens.startGame(c);
-                }
-            }), Ui.matchWrap());
-        } else {
-            double min = (System.currentTimeMillis() / 1000.0 - in.playing) / 60;
-            card.addView(Ui.text(c, "Playing since " + Pages.clock(in.playing, ZoneId.systemDefault()) + ", " + NorthStar.hm(Math.max(0, min)), 16, GAME, Ui.MEDIUM));
-            card.addView(Ui.gap(c, 8));
-            if (in.mine) {
-                card.addView(act(c, nav, "Stop playing", GAME, true, new Runnable() {
-                    @Override
-                    public void run() {
-                        Screens.stopGame(c);
-                    }
-                }), Ui.matchWrap());
-            } else {
-                card.addView(Ui.body(c, "Started on your Mac. Stop it there."));
+        final TrainPage.Act open = game(c, nav, in);
+        TextView log = Ui.button(c, open.label, GAME, true);
+        log.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                open.run.run();
             }
-        }
-        card.addView(Ui.divider(c));
-        card.addView(addGame(c, nav), Ui.matchWrap());
+        });
+        card.addView(log, Ui.matchWrap());
         card.addView(Ui.gap(c, 8));
         card.addView(act(c, nav, "Remove last entry", Ui.TEXT_3, false, new Runnable() {
             @Override
@@ -338,86 +380,163 @@ final class Cards {
         return card;
     }
 
-    /** Yesterday from 6 to 9 pm to begin with; kept while the app is open, so a session can be corrected. */
-    private static LocalDate gameDay;
-    private static int gameFrom = 1080, gameTo = 1260;
-
-    /** Day, start and end of a session that was not timed. */
-    private static View addGame(final Context c, final Pages.Nav nav) {
-        LinearLayout box = Ui.vbox(c);
-        final LocalDate today = LocalDate.now();
-        if (gameDay == null || gameDay.isAfter(today)) gameDay = today.minusDays(1);
-        box.addView(Ui.text(c, "Add a session", 14, Ui.TEXT, Ui.MEDIUM));
+    /** A timer from now, or hours already played with the moment they ended. */
+    private static void gameSheet(final Context c, final Pages.Nav nav, final Screens.Info in) {
+        final LinearLayout box = Ui.vbox(c);
+        final android.app.Dialog[] open = new android.app.Dialog[1];
+        if (!Double.isNaN(in.playing)) {
+            box.addView(Ui.h2(c, "Playing now"));
+            box.addView(Ui.text(c, "Started at " + Pages.clock(in.playing, ZoneId.systemDefault()) + (in.mine ? "." : " on your Mac. Stop it there."), 13, Ui.TEXT_2, Ui.REGULAR));
+            final TextView clock = Ui.text(c, "", 48, Ui.TEXT, Ui.LIGHT);
+            clock.setGravity(Gravity.CENTER);
+            clock.setPadding(0, Ui.dp(c, 18), 0, Ui.dp(c, 18));
+            box.addView(clock, Ui.matchWrap());
+            final TextView stop = Ui.button(c, "", GAME, true);
+            final Runnable tick = new Runnable() {
+                @Override
+                public void run() {
+                    long s = Math.max(0, (long) (System.currentTimeMillis() / 1000.0 - in.playing));
+                    clock.setText(String.format(Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60));
+                    stop.setText("Stop and save " + NorthStar.hm(Math.max(1, s / 60)));
+                    if (open[0] == null || open[0].isShowing()) clock.postDelayed(this, 1000);
+                }
+            };
+            tick.run();
+            if (in.mine) {
+                stop.setOnClickListener(done(c, nav, open, new Runnable() {
+                    @Override
+                    public void run() {
+                        Screens.stopGame(c);
+                    }
+                }));
+                box.addView(stop, Ui.matchWrap());
+                box.addView(Ui.gap(c, 10));
+                TextView away = Ui.button(c, "Throw this timer away", Ui.TEXT_3, false);
+                away.setOnClickListener(done(c, nav, open, new Runnable() {
+                    @Override
+                    public void run() {
+                        Screens.undoGame(c);
+                    }
+                }));
+                box.addView(away, Ui.matchWrap());
+            }
+            open[0] = Sheet.form(c, box);
+            open[0].show();
+            return;
+        }
+        box.addView(Ui.h2(c, "Gaming"));
+        box.addView(Ui.text(c, "Time it from now, or add what you already played.", 13, Ui.TEXT_2, Ui.REGULAR));
+        box.addView(Ui.gap(c, 14));
+        TextView start = Ui.button(c, "Start timer now", GAME, true);
+        start.setOnClickListener(done(c, nav, open, new Runnable() {
+            @Override
+            public void run() {
+                Screens.startGame(c);
+            }
+        }));
+        box.addView(start, Ui.matchWrap());
+        box.addView(Ui.gap(c, 18));
+        box.addView(Ui.caption(c, "Or add time you played"));
         box.addView(Ui.gap(c, 8));
-        final TextView length = Ui.text(c, "", 12, Ui.TEXT_3, Ui.REGULAR);
-        final TextView day = pill(c, name(gameDay, today), "Day you played"), from = pill(c, NorthStar.clock(gameFrom), "Start"), to = pill(c, NorthStar.clock(gameTo), "End");
+        String[] fives = new String[12];
+        for (int i = 0; i < 12; i++) fives[i] = i * 5 + " min";
+        String[] hours = new String[12];
+        for (int i = 0; i < 12; i++) hours[i] = i + " h";
+        final android.widget.NumberPicker h = Pickers.wheel(c, 0, 11, hours, "Hours"), m = Pickers.wheel(c, 0, 11, fives, "Minutes");
+        h.setValue(1);
+        final LocalDate today = LocalDate.now();
+        final LocalDate[] day = {today};
+        final int[] end = {java.time.LocalTime.now().toSecondOfDay() / 60};
+        final TextView add = Ui.button(c, "", GAME, false), on = pill(c, "Today", "Day you finished"), at = pill(c, NorthStar.clock(end[0]), "Time you finished");
+        final int[] quick = {30, 60, 90, 120, 180};
+        final TextView[] chips = new TextView[quick.length];
         final Runnable show = new Runnable() {
             @Override
             public void run() {
-                day.setText(name(gameDay, today));
-                from.setText(NorthStar.clock(gameFrom));
-                to.setText(NorthStar.clock(gameTo));
-                length.setText(NorthStar.hm(Math.floorMod(gameTo - gameFrom, 1440)) + (gameTo < gameFrom ? ", past midnight" : ""));
+                int min = h.getValue() * 60 + m.getValue() * 5;
+                add.setText(min == 0 ? "Pick a duration" : "Add " + NorthStar.hm(min));
+                add.setEnabled(min > 0);
+                for (int i = 0; i < quick.length; i++) {
+                    chips[i].setBackground(Ui.rounded(quick[i] == min ? GAME : Ui.alpha(0xFFFFFFFF, 0.08f), Ui.dp(c, 18)));
+                    chips[i].setTextColor(quick[i] == min ? Ui.BG : Ui.TEXT);
+                }
+                on.setText(name(day[0], today));
+                at.setText(NorthStar.clock(end[0]));
             }
         };
-        show.run();
-        day.setOnClickListener(new View.OnClickListener() {
+        LinearLayout row = Ui.hbox(c);
+        for (int i = 0; i < quick.length; i++) {
+            final int min = quick[i];
+            chips[i] = Ui.text(c, min % 60 == 0 ? min / 60 + " h" : min < 60 ? min + " min" : "1.5 h", 14, Ui.TEXT, Ui.MEDIUM);
+            chips[i].setGravity(Gravity.CENTER);
+            chips[i].setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    h.setValue(min / 60);
+                    m.setValue(min % 60 / 5);
+                    show.run();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(c, 40), 1);
+            lp.setMargins(Ui.dp(c, 2), 0, Ui.dp(c, 2), 0);
+            row.addView(chips[i], lp);
+        }
+        box.addView(row, Ui.matchWrap());
+        android.widget.NumberPicker.OnValueChangeListener turned = new android.widget.NumberPicker.OnValueChangeListener() {
+            @Override
+            public void onValueChange(android.widget.NumberPicker p, int a, int b) {
+                show.run();
+            }
+        };
+        h.setOnValueChangedListener(turned);
+        m.setOnValueChangedListener(turned);
+        LinearLayout wheels = Ui.hbox(c);
+        wheels.setGravity(Gravity.CENTER);
+        wheels.addView(h, Ui.weight(1));
+        wheels.addView(m, Ui.weight(1));
+        box.addView(wheels, Ui.matchWrap());
+        box.addView(Ui.caption(c, "Finished"));
+        box.addView(Ui.gap(c, 8));
+        on.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Pickers.day(c, "Day you played", gameDay, today, GAME, new Pickers.Day() {
+                Pickers.day(c, "Day you finished", day[0], today, GAME, new Pickers.Day() {
                     @Override
                     public void picked(LocalDate d) {
-                        gameDay = d;
+                        day[0] = d;
                         show.run();
                     }
                 });
             }
         });
-        from.setOnClickListener(new View.OnClickListener() {
+        at.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Pickers.time(c, "Started at", gameFrom, GAME, new Pickers.Time() {
+                Pickers.time(c, "Time you finished", end[0], GAME, new Pickers.Time() {
                     @Override
-                    public void picked(int m) {
-                        gameFrom = m;
+                    public void picked(int t) {
+                        end[0] = t;
                         show.run();
                     }
                 });
             }
         });
-        to.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Pickers.time(c, "Finished at", gameTo, GAME, new Pickers.Time() {
-                    @Override
-                    public void picked(int m) {
-                        gameTo = m;
-                        show.run();
-                    }
-                });
-            }
-        });
-        LinearLayout row = Ui.hbox(c);
-        box.addView(day, Ui.matchWrap());
-        box.addView(Ui.gap(c, 8));
-        row.addView(from, Ui.weight(1));
-        row.addView(Ui.text(c, "  to  ", 13, Ui.TEXT_3, Ui.REGULAR));
-        row.addView(to, Ui.weight(1));
-        box.addView(row, Ui.matchWrap());
-        box.addView(Ui.gap(c, 6));
-        LinearLayout end = Ui.hbox(c);
-        end.addView(length, Ui.weight(1));
-        TextView add = Ui.smallButton(c, "Add", GAME);
-        add.setContentDescription("Add this gaming session");
+        LinearLayout when = Ui.hbox(c);
+        when.addView(on, Ui.weight(1));
+        when.addView(Ui.gap(c, 0), Ui.sized(c, 8, 1));
+        when.addView(at, Ui.weight(1));
+        box.addView(when, Ui.matchWrap());
+        box.addView(Ui.gap(c, 14));
         add.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (demo(c)) return;
-                final double[] s = AllScreens.session(gameDay, gameFrom, gameTo, System.currentTimeMillis() / 1000.0, ZoneId.systemDefault());
+                int from = end[0] - h.getValue() * 60 - m.getValue() * 5;
+                final double[] s = AllScreens.session(from < 0 ? day[0].minusDays(1) : day[0], Math.floorMod(from, 1440), end[0], System.currentTimeMillis() / 1000.0, ZoneId.systemDefault());
                 if (s == null) {
-                    Toast.makeText(c, "Pick up to 12 hours that are already over.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(c, "Pick a time that is already over.", Toast.LENGTH_LONG).show();
                     return;
                 }
+                open[0].dismiss();
                 store(c, nav, v, new Runnable() {
                     @Override
                     public void run() {
@@ -426,9 +545,21 @@ final class Cards {
                 });
             }
         });
-        end.addView(add);
-        box.addView(end, Ui.matchWrap());
-        return box;
+        box.addView(add, Ui.matchWrap());
+        show.run();
+        open[0] = Sheet.form(c, box);
+        open[0].show();
+    }
+
+    /** Closes the sheet and stores one change. */
+    private static View.OnClickListener done(final Context c, final Pages.Nav nav, final android.app.Dialog[] sheet, final Runnable what) {
+        return new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                sheet[0].dismiss();
+                store(c, nav, v, what);
+            }
+        };
     }
 
     private static TextView pill(Context c, String text, String label) {
@@ -549,6 +680,11 @@ final class Cards {
         card.addView(Ui.text(c, "Each column is 15 minutes, full when the screen was on throughout. Touch it to read a moment. Mac time counts as work, except for video, music and games. "
                 + "On the phone, Instagram, Facebook, Brave and other video or music apps are entertainment, mail, calendar and meeting apps are work, the rest is everyday. A video or music left playing while you fall asleep is sleep sounds and is not screen time. Two screens at once count once in the totals.", 12, Ui.TEXT_3, Ui.REGULAR));
         return new Swipe(c, card, card, new Swipe.Turn() {
+            @Override
+            public boolean can(int by) {
+                return back - by >= 0 && back - by < n;
+            }
+
             @Override
             public void turn(int by) {
                 int to = back - by;
@@ -824,7 +960,7 @@ final class Cards {
         List<Sheet.Item> items = new ArrayList<Sheet.Item>();
         for (int i = 0; i < 5; i++) {
             final int level = i + 1;
-            items.add(new Sheet.Item(app.openring.R.drawable.ic_heart, LEVELS[i], Stress.LEVELS[i], null, null, new Runnable() {
+            items.add(new Sheet.Item(app.openring.R.drawable.ic_stress, LEVELS[i], Stress.LEVELS[i], null, null, new Runnable() {
                 @Override
                 public void run() {
                     if (demo(c)) return;
@@ -840,21 +976,13 @@ final class Cards {
         Sheet.pick(c, "How stressed do you feel today?", null, items, false);
     }
 
-    /** Starts or stops the game timer; null while a game runs that was started on the Mac. */
-    static TrainPage.Act game(final Context c, final Pages.Nav nav, Screens.Info in) {
-        final boolean start = Double.isNaN(in.playing);
-        if (!start && !in.mine) return null;
-        return new TrainPage.Act(start ? app.openring.R.drawable.ic_play : app.openring.R.drawable.ic_close, start ? "Start playing" : "Stop playing", GAME, null, new Runnable() {
+    /** Opens the gaming sheet; while a game runs the button says for how long. */
+    static TrainPage.Act game(final Context c, final Pages.Nav nav, final Screens.Info in) {
+        String label = Double.isNaN(in.playing) ? "Log gaming" : "Playing " + NorthStar.hm(Math.max(0, (System.currentTimeMillis() / 1000.0 - in.playing) / 60));
+        return new TrainPage.Act(Double.isNaN(in.playing) ? app.openring.R.drawable.ic_add : app.openring.R.drawable.ic_game, label, GAME, null, new Runnable() {
             @Override
             public void run() {
-                if (demo(c)) return;
-                store(c, nav, null, new Runnable() {
-                    @Override
-                    public void run() {
-                        if (start) Screens.startGame(c);
-                        else Screens.stopGame(c);
-                    }
-                });
+                if (!demo(c)) gameSheet(c, nav, in);
             }
         });
     }

@@ -2,9 +2,11 @@ package app.openring.ui;
 
 import android.content.Context;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 
@@ -17,6 +19,11 @@ final class Swipe extends FrameLayout {
     interface Turn {
         /** +1 for the next day or month, -1 for the one before; does nothing at the last one. */
         void turn(int by);
+
+        /** False at the last one: the page then only gives a little. */
+        default boolean can(int by) {
+            return true;
+        }
     }
 
     private final View page;
@@ -24,6 +31,8 @@ final class Swipe extends FrameLayout {
     private final int slop;
     private float downX, downY;
     private boolean off, dragging;
+    private VelocityTracker speed;
+    static final PathInterpolator SETTLE = new PathInterpolator(0.05f, 0.7f, 0.1f, 1f);
 
     /** Wraps {@code content}; {@code page} is the part of it that moves along with the finger. */
     Swipe(Context c, View content, View page, Turn turn) {
@@ -47,6 +56,9 @@ final class Swipe extends FrameLayout {
 
     /** True once the finger is swiping sideways. */
     private boolean follow(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && speed != null) speed.clear();
+        if (speed == null) speed = VelocityTracker.obtain();
+        speed.addMovement(e);
         float dx = e.getX() - downX, dy = e.getY() - downY;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -68,12 +80,17 @@ final class Swipe extends FrameLayout {
                         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                     }
                 }
-                if (dragging) page.setTranslationX(dx * 0.3f);
+                // the page is under the finger; at the last day it only gives a little
+                if (dragging) page.setTranslationX(turn.can(dx < 0 ? 1 : -1) ? dx : dx * 0.15f);
                 break;
             case MotionEvent.ACTION_UP:
                 if (dragging) {
-                    stop();
-                    if (Math.abs(dx) > Ui.dp(getContext(), 48)) turn.turn(dx < 0 ? 1 : -1);
+                    speed.computeCurrentVelocity(1000);
+                    float v = speed.getXVelocity();
+                    boolean flung = Math.abs(v) > Ui.dp(getContext(), 400) && v < 0 == dx < 0 && Math.abs(dx) > Ui.dp(getContext(), 24);
+                    int by = dx < 0 ? 1 : -1;
+                    if (turn.can(by) && (flung || Math.abs(dx) > page.getWidth() * 0.4f)) leave(by);
+                    else stop();
                 }
                 break;
             case MotionEvent.ACTION_CANCEL:
@@ -85,8 +102,30 @@ final class Swipe extends FrameLayout {
         return dragging;
     }
 
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (speed != null) speed.recycle();
+        speed = null;
+    }
+
+    /** The page goes on in the direction it was pushed, and the next one follows it in from the other side. */
+    private void leave(final int by) {
+        dragging = false;
+        final float w = page.getWidth();
+        page.animate().translationX(-by * w).setDuration(140).setInterpolator(SETTLE).withEndAction(new Runnable() {
+            @Override
+            public void run() {
+                turn.turn(by);
+                page.setTranslationX(by * w * 0.35f);
+                page.setAlpha(0);
+                page.animate().translationX(0).alpha(1).setDuration(250).setInterpolator(SETTLE).withEndAction(null).start();
+            }
+        }).start();
+    }
+
     private void stop() {
-        if (dragging) page.animate().translationX(0).setDuration(160).start();
+        if (dragging) page.animate().translationX(0).setDuration(250).setInterpolator(SETTLE).withEndAction(null).start();
         dragging = false;
     }
 

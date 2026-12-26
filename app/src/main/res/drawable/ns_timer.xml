@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- drawn by Healthbase's scripts/badges.py, do not edit by hand -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="56dp" android:height="56dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:pathData="M1,32a31,31 0 1 0 62,0a31,31 0 1 0 -62,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FF8DE6A3" android:endColor="#FF1A7330"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M2.8,32a29.2,29.2 0 1 0 58.4,0a29.2,29.2 0 1 0 -58.4,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FF1C6634" android:endColor="#FF0D2418"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M17,50.5a15,2.6 0 1 0 30,0a15,2.6 0 1 0 -30,0z" android:fillColor="#FF000000" android:fillAlpha="0.28"/>
+    <path android:pathData="M30,9.5h4a1.5,1.5 0 0 1 1.5,1.5v1a1.5,1.5 0 0 1 -1.5,1.5h-4a1.5,1.5 0 0 1 -1.5,-1.5v-1a1.5,1.5 0 0 1 1.5,-1.5z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FFDFE3EC" android:endColor="#FF8C93A6"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M31,12.5h2a0.5,0.5 0 0 1 0.5,0.5v4a0.5,0.5 0 0 1 -0.5,0.5h-2a0.5,0.5 0 0 1 -0.5,-0.5v-4a0.5,0.5 0 0 1 0.5,-0.5z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FFDFE3EC" android:endColor="#FF8C93A6"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M45,19.500l2.500,2.500" android:strokeWidth="3.4" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FFDFE3EC" android:endColor="#FF8C93A6"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M15,34a17,17 0 1 0 34,0a17,17 0 1 0 -34,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FFDFE3EC" android:endColor="#FF8C93A6"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M18.2,34a13.8,13.8 0 1 0 27.6,0a13.8,13.8 0 1 0 -27.6,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FFFFFFFF" android:endColor="#FFC9CEDB"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M32,34v-11.500a11.500,11.500 0 1 1 -10,17.200z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FF7BEA8F" android:endColor="#FF22A447"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M32,34l6,-6.500" android:strokeColor="#FF161A26" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M29.8,34a2.2,2.2 0 1 0 4.4,0a2.2,2.2 0 1 0 -4.4,0z" android:fillColor="#FF161A26"/>
+    <path android:pathData="M7,25a26,26 0 0 1 50,0a40,30 0 0 0 -50,0z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.1"/>
+</vector>

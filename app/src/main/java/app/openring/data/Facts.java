@@ -35,9 +35,62 @@ public final class Facts {
     private NorthStar.Diet diet = new NorthStar.Diet();
     private int after = NorthStar.NEVER;
 
-    /** The order of importance on the overview, the training goal goes to place 3. */
-    public NorthStar.Star[] ranked(NorthStar.Star train) {
-        return new NorthStar.Star[] {sleep, screen, ready, train, activity, caffeine, body};
+    /** A day with fewer kcal logged is most likely missing meals. */
+    private static final int FULL_DAY = 1000;
+    private final NorthStar.Signs signs = new NorthStar.Signs();
+
+    /** This week in numbers, food read fresh so a meal just logged counts at once. */
+    private NorthStar.Signs signs(Context c) {
+        List<double[]> meals = meals(c);
+        double[] kcal = new double[7], fibre = fibre(c);
+        for (double[] m : meals) if (!Double.isNaN(m[2])) kcal[(int) m[0]] += m[2];
+        signs.full = 0;
+        double sum = 0, grams = 0;
+        int known = 0;
+        for (int i = 1; i < 7; i++) {
+            if (kcal[i] < FULL_DAY) continue;
+            signs.full++;
+            sum += kcal[i];
+            if (Double.isNaN(fibre[i])) continue;
+            grams += fibre[i];
+            known++;
+        }
+        signs.kcal = signs.full == 0 ? Double.NaN : sum / signs.full;
+        signs.fibre = known == 0 ? Double.NaN : grams / known;
+        signs.fibreGoal = diet.fibre;
+        signs.late = NorthStar.lateDays(meals, bed);
+        diet.fibreNow = fibre[0];
+        return signs;
+    }
+
+    /** Grams per day, today first; NaN when nothing is known. */
+    private static double[] fibre(Context c) {
+        List<app.openring.core.analysis.FoodLog.Entry> all = Food.entries(c);
+        double[] out = new double[7];
+        for (int i = 0; i < 7; i++) out[i] = app.openring.core.analysis.FoodLog.fibre(all, Food.dayStart(i), i == 0 ? Long.MAX_VALUE : Food.dayStart(i - 1));
+        return out;
+    }
+
+    /** {average of the complete days or NaN, the target}. */
+    public double[] fibreAverage(Context c) {
+        return new double[] {signs(c).fibre, diet.fibre};
+    }
+
+    /** The three goals of the overview. */
+    public List<NorthStar.Top> overview(Context c, NorthStar.Star train) {
+        NorthStar.Signs s = signs(c);
+        NorthStar.Star[] stars = {sleep, food(c), NorthStar.fibre(s.fibre, Double.isNaN(diet.fibreNow) ? 0 : diet.fibreNow, diet.fibre), train, ready, caffeine, screen, activity, NorthStar.weight(diet.trend)};
+        return NorthStar.overview(s, stars);
+    }
+
+    /** How each factor stands, by its number in {@link NorthStar}. */
+    public NorthStar.Found[] found(Context c) {
+        return NorthStar.judge(signs(c));
+    }
+
+    /** This week's numbers for the overview's tiles. */
+    public NorthStar.Signs week(Context c) {
+        return signs(c);
     }
 
     /** The training plan as a goal for its page and the overview. */
@@ -61,6 +114,11 @@ public final class Facts {
         return meals;
     }
 
+    /** Today is marked as a day without training. */
+    public static boolean rests(Context c) {
+        return Prefs.of(c).restDay() == LocalDate.now().toEpochDay();
+    }
+
     private static int minute() {
         ZonedDateTime t = ZonedDateTime.now(ZoneId.systemDefault());
         return t.getHour() * 60 + t.getMinute();
@@ -68,6 +126,7 @@ public final class Facts {
 
     /** The goal of the Food page. Worked out when it is shown, so a meal just logged counts at once. */
     public NorthStar.Star food(Context c) {
+        signs(c);
         return NorthStar.food(meals(c), bed, minute(), diet);
     }
 
@@ -140,7 +199,7 @@ public final class Facts {
         // one night under 5 hours is reason enough to move a hard session
         f.tired = signs.size() >= 2 || (age == 0 && nights.get(0).slept() < 300);
         // before 4 am, "tomorrow" is the day that has just begun
-        List<LocalDate> planned = Training.recommend(log, today, Workouts.goal(c), f.tired, f.gym, minute, z).days;
+        List<LocalDate> planned = Training.recommend(log, today, Workouts.goal(c), f.tired, f.gym, minute, z, rests(c)).days;
         LocalDate first = t.minusHours(4).toLocalDate();
         boolean train = planned.contains(first.plusDays(1)), did = false;
         for (Training.Entry e : log) did |= Training.day(e, z).equals(first) && Training.isMain(e.session);
@@ -150,12 +209,37 @@ public final class Facts {
         if (train) diet.then = f.gym.start;
         if (planned.contains(first.plusDays(2))) f.after = f.gym.start;
         diet.day = first.toEpochDay();
+        diet.fibre = Prefs.of(c).sex() == 1 ? 25 : 30; // Australian advice: 30 g for men, 25 g for women
+        diet.lowBp = Prefs.of(c).lowBp();
+        NorthStar.Signs s = f.signs;
+        s.rest = rests(c);
+        s.sessions = 0;
+        s.gap = 14;
+        List<LocalDate> trained = new ArrayList<LocalDate>();
+        for (Training.Entry e : log) {
+            LocalDate on = Training.day(e, z);
+            s.gap = Math.min(s.gap, ChronoUnit.DAYS.between(on, today));
+            if (Training.isMain(e.session) && on.isAfter(today.minusDays(7)) && !trained.contains(on)) trained.add(on);
+        }
+        s.sessions = trained.size();
+        for (NorthStar.Night n : nights) {
+            if (n.age >= 7) continue;
+            s.slept.add(n.slept());
+            s.wakes.add(n.wake);
+        }
+        s.last = age == 0 ? nights.get(0).slept() : -1;
+        if (age == 0 || age == 1) {
+            s.strained = 0;
+            for (String x : signs) if (!x.startsWith("you slept")) s.strained++;
+        }
         if (weights != null && !weights.isEmpty()) {
             double mean = app.openring.core.analysis.BodyWeight.average(weights, today, z), change = app.openring.core.analysis.BodyWeight.change(weights, today, 28, z);
             diet.kg = Double.isNaN(mean) ? weights.get(weights.size() - 1)[1] : mean;
             diet.trend = Double.isNaN(change) ? 0 : change / diet.kg * 100;
             double tall = Prefs.of(c).heightCm() / 100.0;
             if (diet.kg / (tall * tall) < 20) diet.trend = Math.min(diet.trend, 0); // light already: never a reason to eat less
+            s.kg = diet.kg;
+            if (System.currentTimeMillis() / 1000.0 - weights.get(weights.size() - 1)[0] < 15 * 86400) s.trend = diet.trend;
         }
         if (train && bed != null && f.gym.start - NorthStar.UP_BEFORE < bed.wake) bed = NorthStar.bedtime(nights, f.gym.start - NorthStar.UP_BEFORE, 1);
         f.bed = bed;
@@ -174,6 +258,10 @@ public final class Facts {
             if (i < 7 && !Double.isNaN(both(days, watch, today.minusDays(i), "asleep_min"))) haveNights++;
         }
         double sofar = both(days, watch, today, "steps");
+        if (!steps.isEmpty()) {
+            s.steps = 0;
+            for (int v : steps) s.steps += v / (double) steps.size();
+        }
         f.activity = NorthStar.activity(Double.isNaN(sofar) ? 0 : (int) sofar, steps, minute);
         f.coverage = NorthStar.coverage(haveNights, haveSteps);
 
@@ -185,7 +273,11 @@ public final class Facts {
             if (ago < 0 || ago >= 7 || !e[1].matches("\\d{1,6}")) continue;
             drinks.add(new int[] {(int) ago, at.getHour() * 60 + at.getMinute(), Integer.parseInt(e[1])});
         }
-        f.caffeine = NorthStar.caffeine(Caffeine.todayMg(c), drinks, bed, minute);
+        int[] near = NorthStar.lateCaffeine(drinks, bed);
+        s.mild = near[0];
+        s.bad = near[1];
+        s.over = near[2];
+        f.caffeine = NorthStar.caffeine(Caffeine.todayMg(c), drinks, bed, minute, Caffeine.done(c));
 
         if (screens != null && screens.days.length >= 8) {
             int n = screens.days.length, full = 0;
@@ -203,6 +295,11 @@ public final class Facts {
             double[] before = new double[Math.min(7, late.size())];
             for (int i = 0; i < before.length; i++) before[i] = late.get(late.size() - 1 - i).bed;
             double now2 = screens.days[n - 1].scroll;
+            s.beforeBed = AllScreens.mean(before);
+            s.scroll = AllScreens.mean(scroll);
+            s.lateNights = screens.lateNights;
+            s.screens = full > 0;
+            s.screen = AllScreens.mean(total);
             f.screen = NorthStar.screen(AllScreens.mean(total), AllScreens.mean(scroll), Double.isNaN(now2) ? 0 : now2, full, AllScreens.mean(before), bed, game, screens.lateNights);
         }
 

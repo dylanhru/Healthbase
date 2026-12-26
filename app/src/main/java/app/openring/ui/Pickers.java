@@ -262,7 +262,7 @@ final class Pickers {
         return s;
     }
 
-    private static NumberPicker wheel(Context c, int from, int to, String[] names, String label) {
+    static NumberPicker wheel(Context c, int from, int to, String[] names, String label) {
         NumberPicker p = new NumberPicker(c);
         p.setMinValue(from);
         p.setMaxValue(to);

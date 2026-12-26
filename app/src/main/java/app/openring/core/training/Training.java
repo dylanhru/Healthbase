@@ -86,6 +86,8 @@ public final class Training {
 
     /** What to do next: the session, why, and the days after. The same texts as in Healthbase. */
     public static final class Plan {
+        /** Today is marked as a day without training. */
+        public boolean skipped;
         /** Do a full session, only a light one, or rest because today's is complete. */
         public static final int GO = 0, LIGHT = 1, REST = 2;
         public String session, goal, why, week;
@@ -567,9 +569,15 @@ public final class Training {
     /** What to do in the next 24 hours, why, and the days after. {@code tired}: last night showed strain.
      * {@code gym}: start times from sleep, or null. {@code minute}: the time now, so a missed morning is not suggested at bedtime. */
     public static Plan recommend(List<Entry> log, LocalDate today, Goal g, boolean tired, NorthStar.Gym gym, int minute, ZoneId z) {
+        return recommend(log, today, g, tired, gym, minute, z, false);
+    }
+
+    /** {@code skipped}: you marked today as a day without training. */
+    public static Plan recommend(List<Entry> log, LocalDate today, Goal g, boolean tired, NorthStar.Gym gym, int minute, ZoneId z, boolean skipped) {
         Plan p = new Plan();
+        p.skipped = skipped;
         boolean late = gym != null && minute > gym.finish - 60;
-        upcoming(p, log, today, g, tired || late, z);
+        upcoming(p, log, today, g, tired || late || skipped, z);
         Map<String, Integer> best = bests(log, Long.MAX_VALUE);
         int step = currentStep(g, best);
         String pct = "Your long term " + g.name.toLowerCase(java.util.Locale.US) + " goal is " + Math.round(progress(g, best)) + "% there.";
@@ -592,7 +600,8 @@ public final class Training {
             for (Entry e : log) if (day(e, z).equals(today) && e.session.equals(started)) ticked.add(e.exercise);
             int left = items(started).length - ticked.size();
             p.session = started;
-            if (left > 0) {
+            p.skipped = skipped && left > 0;
+            if (left > 0 && !skipped) {
                 p.goal = "Finish " + sessionName(started) + " today";
                 p.why = "This workout has " + left + " exercise" + (left == 1 ? "" : "s") + " left. " + pct;
                 p.week = two == null ? "Then rest." : "Then " + two + ".";
@@ -600,7 +609,8 @@ public final class Training {
             }
             p.state = Plan.REST;
             p.goal = "Rest now, then " + (then.isEmpty() ? "rest" : then.remove(0));
-            p.why = sessionName(started) + " is complete. Strength grows in the day or two after a session. " + pct;
+            p.why = (left > 0 ? "You marked today as done with " + left + " exercise" + (left == 1 ? "" : "s") + " left, and what you logged counts. "
+                    : sessionName(started) + " is complete. Strength grows in the day or two after a session. ") + pct;
             p.week = then.isEmpty() ? "After that, keep a day between two sessions." : "After that, " + then.get(0) + ".";
             return p;
         }
@@ -625,12 +635,13 @@ public final class Training {
         p.session = "short";
         p.state = Plan.LIGHT;
         p.goal = "Rest today, then " + (then.isEmpty() ? "a full session next week" : then.remove(0));
-        p.why = (tired ? "Your last night shows more strain than usual, so a hard session would cost more than it gives."
+        p.why = (skipped ? "You marked today as a day without training. One missed day does not cost strength."
+                : tired ? "Your last night shows more strain than usual, so a hard session would cost more than it gives."
                 : yesterday ? "You trained yesterday. Your muscles need about 48 hours before the next hard session."
                 : today.getDayOfWeek().getValue() >= 6 ? "Weekends stay free. Your training days are Monday, Wednesday and Friday."
                 : !TRAIN_DAYS.contains(today.getDayOfWeek()) ? "Your training days are Monday, Wednesday and Friday."
                 : late ? "It is too late for a hard session today. It would cost you sleep."
-                : "You did three full sessions in the last seven days. That is enough.") + " 15 Minute Skill Practice is fine if you feel fresh. " + pct;
+                : "You did three full sessions in the last seven days. That is enough.") + (skipped ? " " : " 15 Minute Skill Practice is fine if you feel fresh. ") + pct;
         p.week = then.isEmpty() ? "Keep a day of rest between two sessions." : "After that, " + then.get(0) + ".";
         return p;
     }

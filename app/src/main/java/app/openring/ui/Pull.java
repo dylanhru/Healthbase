@@ -9,7 +9,6 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
-import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -17,14 +16,14 @@ import android.widget.TextView;
 
 import app.openring.R;
 
-/** Pulling a page down from its top starts a sync. The page follows the finger, stays open for a moment while it syncs and springs back. */
+/** Pulling a page down from its top starts a sync. A small sign slides in over the page, which itself stays where it is, so nothing can be left out of place. */
 final class Pull extends FrameLayout {
     private final View page;
     private final Runnable sync;
     private final LinearLayout sign;
     private final ImageView icon;
     private final TextView word;
-    private final int slop, far;
+    private final int slop, far, hidden;
     private float downX, downY;
     private boolean pulling, armed;
     private final Runnable back = new Runnable() {
@@ -50,9 +49,16 @@ final class Pull extends FrameLayout {
         word = Ui.text(c, "", 13, Ui.TEXT_2, Ui.MEDIUM);
         word.setPadding(Ui.dp(c, 8), 0, 0, 0);
         sign.addView(word);
+        sign.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 18), 0);
+        android.graphics.drawable.GradientDrawable glass = Ui.rounded(Ui.blend(Ui.CARD, 0xFFFFFFFF, 0.12f), Ui.dp(c, 21));
+        glass.setStroke(Ui.dp(c, 1), Ui.alpha(0xFFFFFFFF, 0.18f));
+        sign.setBackground(glass);
+        sign.setElevation(Ui.dp(c, 8));
+        hidden = -Ui.dp(c, 56);
+        sign.setTranslationY(hidden);
         sign.setAlpha(0);
-        addView(sign, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.dp(c, 56), Gravity.TOP));
         addView(page, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        addView(sign, new LayoutParams(LayoutParams.WRAP_CONTENT, Ui.dp(c, 42), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
     }
 
     @Override
@@ -66,7 +72,6 @@ final class Pull extends FrameLayout {
             pulling = true;
             downY = e.getY();
             removeCallbacks(back);
-            page.animate().cancel();
             sign.animate().cancel();
             icon.animate().cancel();
             word.setText("");
@@ -82,7 +87,7 @@ final class Pull extends FrameLayout {
             case MotionEvent.ACTION_MOVE:
                 // the further, the heavier
                 float dy = Math.max(0, e.getY() - downY), y = far * 2.4f * (1 - (float) Math.exp(-dy / (far * 2.8f)));
-                page.setTranslationY(y);
+                sign.setTranslationY(hidden + Math.min(1, y / far) * (Ui.dp(getContext(), 14) - hidden));
                 sign.setAlpha(Math.min(1, y / far * 1.4f));
                 icon.setRotation(Math.min(1.2f, y / far) * 270);
                 boolean now = y >= far;
@@ -108,19 +113,18 @@ final class Pull extends FrameLayout {
         return true;
     }
 
-    /** Let go far enough: the page rests just below the sign, whose arrows turn, so it is clear that something started. */
+    /** Let go far enough: the sign stays for a moment and its arrows turn, so it is clear that something started. */
     private void hold() {
         pulling = armed = false;
         word.setText("Syncing");
         word.setTextColor(Ui.TEXT_2);
-        page.animate().translationY(Ui.dp(getContext(), 56)).setDuration(260).setInterpolator(new DecelerateInterpolator(2)).start();
+        sign.animate().translationY(Ui.dp(getContext(), 14)).alpha(1).setDuration(180).setInterpolator(new DecelerateInterpolator(2)).start();
         icon.animate().rotationBy(540).setDuration(1100).setInterpolator(new LinearInterpolator()).start();
         postDelayed(back, 1100);
     }
 
     private void stop() {
         pulling = armed = false;
-        page.animate().translationY(0).setDuration(420).setInterpolator(new OvershootInterpolator(0.9f)).start();
-        sign.animate().alpha(0).setDuration(200).start();
+        sign.animate().translationY(hidden).alpha(0).setDuration(220).setInterpolator(new DecelerateInterpolator()).start();
     }
 }

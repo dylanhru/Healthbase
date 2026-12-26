@@ -25,6 +25,10 @@ public final class SharedSettings {
         KEYS.put("sleep_sounds", new int[] {0, 1});
         KEYS.put("screen_awake", new int[] {0, 1});
         KEYS.put("goal", new int[] {0, 2});
+        KEYS.put("low_bp", new int[] {0, 1});
+        // the day marked as without training or more caffeine, as days since 1970
+        KEYS.put("rest_day", new int[] {0, 60000});
+        KEYS.put("no_coffee", new int[] {0, 60000});
     }
     private static final Pattern PAIR = Pattern.compile("\"(\\w+)\"\\s*:\\s*\\[\\s*(\\d{1,6})\\s*,\\s*(\\d{1,12})(?:\\.\\d+)?\\s*\\]");
 

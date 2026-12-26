@@ -100,6 +100,7 @@ public final class Pages {
         fl.setMargins(0, Ui.dp(c, 12), 0, 0);
         rings.addView(find, fl);
         root.addView(rings);
+        if (d.facts != null) root.addView(week(c, d, nav));
         root.addView(FoodPage.card(c, nav, app.openring.data.Food.entries(c)));
         root.addView(caffeineCard(c, nav));
 
@@ -285,7 +286,53 @@ public final class Pages {
                 app.openring.data.AutoExport.runCaffeine(c);
             }
         }).start();
-        nav.redraw();
+        nav.reload(); // the goal may change with it
+    }
+
+    private static final String[] STATE = {"On track", "Almost on track", "Needs work", "Needs attention"};
+
+    /** The last seven days, one tile per subject; a tap opens its page. */
+    private static View week(Context c, DayData d, final Nav nav) {
+        app.openring.core.analysis.NorthStar.Signs s = d.facts.week(c);
+        app.openring.core.analysis.NorthStar.Found[] found = d.facts.found(c);
+        double asleep = 0, mg = 0;
+        for (int v : s.slept) asleep += v / (double) s.slept.size();
+        double[] drunk = app.openring.data.Caffeine.perDay(c, 8); // today is still running
+        for (int i = 0; i < 7; i++) mg += drunk[i] / 7;
+        double ready = app.openring.core.analysis.AllScreens.mean(d.scoreSeries("readiness", 7));
+        String[] names = {"Sleep", "Food", "Fibre", "Training", "Recovery", "Caffeine", "Screen Time", "Steps", "Weight"};
+        String[] values = {s.slept.isEmpty() ? null : app.openring.core.analysis.NorthStar.hm(asleep), known(s.kcal, "%,.0f"), known(s.fibre, "%.0f g"), s.sessions < 0 ? null : s.sessions + (s.sessions == 1 ? " time" : " times"),
+                known(ready, "%.0f"), known(mg, "%.0f mg"), Double.isNaN(s.screen) ? null : app.openring.core.analysis.NorthStar.hm(s.screen), known(s.steps, "%,.0f"), known(s.kg, "%.1f kg")};
+        int[] pages = {SLEEP, FOOD, FOOD, TRAIN, READINESS, CAFFEINE, SCREEN, ACTIVITY, BODY};
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.caption(c, "Your last 7 days, page by page"));
+        for (int r = 0; r < 3; r++) {
+            card.addView(Ui.gap(c, 12));
+            LinearLayout row = Ui.hbox(c);
+            for (int k = r * 3; k < r * 3 + 3; k++) {
+                final int to = pages[k];
+                int level = found[k].level;
+                LinearLayout tile = Ui.vbox(c);
+                tile.setPadding(Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4));
+                tile.setBackground(Ui.touch(c, 12));
+                tile.addView(Ui.text(c, names[k], 12, Ui.TEXT_2, Ui.MEDIUM));
+                tile.addView(Ui.text(c, values[k] == null ? "--" : values[k], 19, values[k] == null ? Ui.TEXT_3 : Ui.TEXT, Ui.REGULAR));
+                tile.addView(Ui.text(c, level < 0 ? "Not enough data" : STATE[level], 11, level < 0 ? Ui.TEXT_3 : level == 0 ? Ui.GOOD : level == 3 ? Ui.HEART : Ui.WARN, Ui.REGULAR));
+                tile.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        nav.go(to);
+                    }
+                });
+                row.addView(tile, Ui.weight(1));
+            }
+            card.addView(row, Ui.matchWrap());
+        }
+        return card;
+    }
+
+    private static String known(double v, String format) {
+        return Double.isNaN(v) ? null : String.format(Locale.US, format, v);
     }
 
     /** Today's total, one tap logging, the last two weeks and the newest entries. */

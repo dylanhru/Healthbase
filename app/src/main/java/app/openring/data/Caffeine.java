@@ -42,9 +42,10 @@ public final class Caffeine {
         if (log != null) sp(c).edit().putString(MAC_KEY, log).apply();
     }
 
-    /** Phone and Mac together, oldest first. */
+    /** Phone, Mac and the drinks named in food notes together, oldest first. */
     private static String all(Context c) {
-        return CaffeineLog.merge(sp(c).getString(KEY, ""), Prefs.of(c).demo() ? "" : sp(c).getString(MAC_KEY, ""));
+        String log = CaffeineLog.merge(sp(c).getString(KEY, ""), Prefs.of(c).demo() ? "" : sp(c).getString(MAC_KEY, ""));
+        return CaffeineLog.merge(log, CaffeineLog.fromFood(Food.entries(c), log));
     }
 
     /** Appends an intake now. */
@@ -52,6 +53,7 @@ public final class Caffeine {
         String line = (System.currentTimeMillis() / 1000) + "|" + mg + "|" + note.replace('|', ' ').replace('\n', ' ');
         String cur = sp(c).getString(KEY, "");
         sp(c).edit().putString(KEY, cur.isEmpty() ? line : cur + "\n" + line).apply();
+        Prefs.of(c).setNoCoffee(0); // so it was not the last one after all
     }
 
     /** Removes the newest entry; returns false when there is none. */
@@ -61,6 +63,16 @@ public final class Caffeine {
         int i = cur.lastIndexOf('\n');
         sp(c).edit().putString(KEY, i < 0 ? "" : cur.substring(0, i)).apply();
         return true;
+    }
+
+    /** Today as days since 1970; a day starts at 4 am. */
+    public static int day() {
+        return (int) java.time.ZonedDateTime.now(ZoneId.systemDefault()).minusHours(DAY_STARTS).toLocalDate().toEpochDay();
+    }
+
+    /** Today is marked as without more caffeine. */
+    public static boolean done(Context c) {
+        return Prefs.of(c).noCoffee() == day();
     }
 
     /** Milligrams logged since the day started (04:00 local). */

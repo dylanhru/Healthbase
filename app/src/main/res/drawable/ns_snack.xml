@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- drawn by Healthbase's scripts/badges.py, do not edit by hand -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="56dp" android:height="56dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:pathData="M1,32a31,31 0 1 0 62,0a31,31 0 1 0 -62,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FFFFC1AE" android:endColor="#FF8C4F3B"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M2.8,32a29.2,29.2 0 1 0 58.4,0a29.2,29.2 0 1 0 -58.4,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FF79483C" android:endColor="#FF2A1B1A"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M17,50.5a15,2.6 0 1 0 30,0a15,2.6 0 1 0 -30,0z" android:fillColor="#FF000000" android:fillAlpha="0.28"/>
+    <path android:pathData="M32,23c-4,-3.500 -15,-3 -15,9c0,9 6.500,18 11,18c2,0 2.500,-1 4,-1s2,1 4,1c4.500,0 11,-9 11,-18c0,-12 -11,-12.500 -15,-9z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FFFF9A8A" android:endColor="#FFCF1F2E"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M32,24c0,-4 .5,-7 3,-10" android:strokeColor="#FF8A5A2B" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M34.5,17.5q6.8,2.5 10,-4q-6.8,-2.5 -10,4z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="32" android:startY="10" android:endX="32" android:endY="52" android:startColor="#FFB8F28A" android:endColor="#FF3DA63A"/>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M21.500,29.500a5.500,5.500 0 0 1 4,-4" android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.75" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M7,25a26,26 0 0 1 50,0a40,30 0 0 0 -50,0z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.1"/>
+</vector>

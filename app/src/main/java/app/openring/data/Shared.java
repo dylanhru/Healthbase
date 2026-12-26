@@ -22,6 +22,9 @@ public final class Shared {
         now.put("kcal", p.targetKcal());
         now.put("screen_goal", p.screenGoalMin());
         now.put("sleep_sounds", p.sleepSounds() ? 1 : 0);
+        now.put("low_bp", p.lowBp() ? 1 : 0);
+        now.put("rest_day", p.restDay());
+        now.put("no_coffee", p.noCoffee());
         now.put("screen_awake", p.screenAwake() ? 1 : 0);
         now.put("goal", Training.goals().indexOf(Workouts.goal(c)));
         Map<String, long[]> s = SharedSettings.note(SharedSettings.parse(p.sharedState()), now, System.currentTimeMillis() / 1000);
@@ -56,6 +59,9 @@ public final class Shared {
             if (!changed) continue;
             if (k.equals("screen_goal")) p.setScreenGoalMin(v);
             else if (k.equals("sleep_sounds")) p.setSleepSounds(v == 1);
+            else if (k.equals("low_bp")) p.setLowBp(v == 1);
+            else if (k.equals("rest_day")) p.setRestDay(v);
+            else if (k.equals("no_coffee")) p.setNoCoffee(v);
             else if (k.equals("screen_awake")) p.setScreenAwake(v == 1);
             else if (k.equals("goal")) Workouts.setGoal(c, Training.goals().get(v).id);
             else {
