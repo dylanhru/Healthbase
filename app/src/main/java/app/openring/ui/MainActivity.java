@@ -665,9 +665,9 @@ public final class MainActivity extends Activity implements RingManager.Listener
     }
 
     /** One main action per page, or null where a page is only for reading. */
-    /** Whether the round button shows; on Overview the main button already logs anything. */
+    /** Whether the round button shows: on every page, as soon as there is data. */
     private boolean anything() {
-        return data != null && tab != Pages.TODAY;
+        return data != null;
     }
 
     private TrainPage.Act action() {
