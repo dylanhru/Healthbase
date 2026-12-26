@@ -83,8 +83,8 @@ public final class Pages {
         row.addView(ringButton(c, d.score("readiness"), "Readiness", Ui.READY, nav, READINESS), Ui.weight(1));
         row.addView(ringButton(c, d.score("sleep"), "Sleep", Ui.SLEEP, nav, SLEEP), Ui.weight(1));
         row.addView(ringButton(c, d.score("activity_score"), "Activity", Ui.ACTIVE, nav, ACTIVITY), Ui.weight(1));
-        double sc = d.score("screen");
-        row.addView(ringButton(c, sc, "Screen", Ui.OXY, nav, SCREEN, Double.isNaN(sc) && !screenReady(c) ? "Tap to set up" : null), Ui.weight(1));
+        int mg = app.openring.data.Caffeine.todayMg(c);
+        row.addView(caffeineRing(c, mg), Ui.weight(1));
         rings.addView(row);
         TextView find = Ui.smallButton(c, "Find my ring", Ui.OXY); // issue #74
         find.setOnClickListener(new View.OnClickListener() {
@@ -97,6 +97,7 @@ public final class Pages {
         fl.setMargins(0, Ui.dp(c, 12), 0, 0);
         rings.addView(find, fl);
         root.addView(rings);
+        root.addView(caffeineCard(c, nav));
 
         if (d.empty()) {
             LinearLayout e = Ui.card(c);
@@ -183,6 +184,67 @@ public final class Pages {
         foot.setPadding(0, Ui.dp(c, 4), 0, Ui.dp(c, 16));
         root.addView(foot);
         return root;
+    }
+
+    static final int CAFFEINE_COLOR = 0xFFC9A27A;
+
+    /** Milligrams today as a ring; full at the 400 mg daily limit. Not a button: the log buttons are below. */
+    static View caffeineRing(Context c, int mg) {
+        Charts.ScoreRing r = new Charts.ScoreRing(c, mg * 100.0 / app.openring.data.Caffeine.LIMIT_MG, "Caffeine", CAFFEINE_COLOR, false).text(String.valueOf(mg));
+        LinearLayout box = Ui.vbox(c);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.addView(r, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 84)));
+        TextView sub = Ui.text(c, "mg today", 12, Ui.TEXT_2, Ui.REGULAR);
+        sub.setGravity(Gravity.CENTER);
+        box.addView(sub);
+        return box;
+    }
+
+    /** One tap logging for the two usual drinks, plus undo. The log goes to the sync folder for Healthbase. */
+    static View caffeineCard(final Context c, final Nav nav) {
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.caption(c, "Log caffeine now"));
+        card.addView(Ui.gap(c, 10));
+        LinearLayout row = Ui.hbox(c);
+        row.addView(drinkButton(c, nav, "Double espresso", "Double espresso", 126), Ui.weight(1));
+        row.addView(Ui.gap(c, 0), new LinearLayout.LayoutParams(Ui.dp(c, 10), 1));
+        row.addView(drinkButton(c, nav, "Pre-workout", "Bulk Nutrients Pre Workout 101, 1 serve (13.2 g)", 272), Ui.weight(1));
+        card.addView(row);
+        TextView undo = Ui.text(c, "Undo last entry", 13, Ui.TEXT_3, Ui.REGULAR);
+        undo.setPadding(0, Ui.dp(c, 12), 0, Ui.dp(c, 4));
+        undo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean gone = app.openring.data.Caffeine.undo(c);
+                android.widget.Toast.makeText(c, gone ? "Last entry removed" : "Nothing to undo", android.widget.Toast.LENGTH_SHORT).show();
+                saveAndRefresh(c, nav);
+            }
+        });
+        card.addView(undo);
+        return card;
+    }
+
+    private static View drinkButton(final Context c, final Nav nav, final String label, final String note, final int mg) {
+        TextView b = Ui.button(c, label + "\n" + mg + " mg", CAFFEINE_COLOR, false);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                app.openring.data.Caffeine.add(c, mg, note);
+                android.widget.Toast.makeText(c, label + " logged (" + mg + " mg). Today: " + app.openring.data.Caffeine.todayMg(c) + " mg", android.widget.Toast.LENGTH_SHORT).show();
+                saveAndRefresh(c, nav);
+            }
+        });
+        return b;
+    }
+
+    private static void saveAndRefresh(final Context c, Nav nav) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                app.openring.data.AutoExport.runCaffeine(c);
+            }
+        }).start();
+        nav.go(TODAY);
     }
 
     static View ringButton(Context c, double v, String label, int color, final Nav nav, final int tab) {

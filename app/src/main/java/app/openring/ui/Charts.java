@@ -43,6 +43,13 @@ public final class Charts {
         private String label;
         private final int color;
         private final boolean big;
+        private String text;
+
+        /** Shows this text in the middle instead of the rounded value (the arc still follows value, 0 to 100). */
+        public ScoreRing text(String t) {
+            text = t;
+            return this;
+        }
 
         public ScoreRing(Context c, double value, String label, int color, boolean big) {
             super(c);
@@ -78,7 +85,7 @@ public final class Charts {
                 cv.drawArc(oval, 135, (float) (270 * Math.min(1, value / 100.0)), false, arc);
             }
             num.setTextSize(size * (big ? 0.30f : 0.32f));
-            String t = Double.isNaN(value) || value < 0 ? "--" : String.valueOf(Math.round(value));
+            String t = text != null ? text : Double.isNaN(value) || value < 0 ? "--" : String.valueOf(Math.round(value));
             cv.drawText(t, w / 2, h / 2 + num.getTextSize() * 0.33f, num);
             if (label != null) {
                 lab.setTextSize(size * (big ? 0.075f : 0.105f));

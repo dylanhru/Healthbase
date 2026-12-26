@@ -1,0 +1,1 @@
+* Today shows a caffeine ring and one tap buttons for a double espresso and a pre-workout, with undo. The log goes to the sync folder for Healthbase on the Mac. The Screen ring moved off Today: the Screen tab is under More

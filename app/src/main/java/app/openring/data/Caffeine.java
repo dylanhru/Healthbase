@@ -1,0 +1,96 @@
+package app.openring.data;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+
+/**
+ * A caffeine log kept on the phone. Entries are lines "epochSeconds|mg|note" in a private
+ * preferences file. After every change the log goes to the sync folder as open-ring-caffeine.csv,
+ * where Healthbase on the Mac reads it. Nothing leaves the phone except through that folder.
+ */
+public final class Caffeine {
+    private Caffeine() {}
+
+    /** An intake before this hour belongs to the previous day, like in Healthbase. */
+    public static final int DAY_STARTS = 4;
+    public static final int LIMIT_MG = 400;
+    public static final String CSV = "open-ring-caffeine.csv";
+    /** Marks rows that came from the phone, so the Mac can replace them as a group. */
+    public static final String TAG = " (phone)";
+
+    private static final String KEY = "log";
+
+    private static SharedPreferences sp(Context c) {
+        return c.getApplicationContext().getSharedPreferences("openring_caffeine", Context.MODE_PRIVATE);
+    }
+
+    /** Appends an intake now. */
+    public static synchronized void add(Context c, int mg, String note) {
+        String line = (System.currentTimeMillis() / 1000) + "|" + mg + "|" + note.replace('|', ' ').replace('\n', ' ');
+        String cur = sp(c).getString(KEY, "");
+        sp(c).edit().putString(KEY, cur.isEmpty() ? line : cur + "\n" + line).apply();
+    }
+
+    /** Removes the newest entry; returns false when there is none. */
+    public static synchronized boolean undo(Context c) {
+        String cur = sp(c).getString(KEY, "");
+        if (cur.isEmpty()) return false;
+        int i = cur.lastIndexOf('\n');
+        sp(c).edit().putString(KEY, i < 0 ? "" : cur.substring(0, i)).apply();
+        return true;
+    }
+
+    /** Milligrams logged since the day started (04:00 local). */
+    public static int todayMg(Context c) {
+        return mgSince(sp(c).getString(KEY, ""), dayStart(Instant.now(), ZoneId.systemDefault()));
+    }
+
+    static long dayStart(Instant now, ZoneId z) {
+        java.time.ZonedDateTime t = now.atZone(z).minusHours(DAY_STARTS).toLocalDate().atStartOfDay(z).plusHours(DAY_STARTS);
+        return t.toEpochSecond();
+    }
+
+    static int mgSince(String log, long startSec) {
+        int sum = 0;
+        for (String line : log.split("\n")) {
+            String[] p = line.split("\\|", 3);
+            if (p.length < 2) continue;
+            try {
+                if (Long.parseLong(p[0]) >= startSec) sum += Integer.parseInt(p[1]);
+            } catch (NumberFormatException ignored) {
+                // a damaged line is skipped
+            }
+        }
+        return sum;
+    }
+
+    /** The log as CSV: ts (local, to the minute), mg, note. Same columns Healthbase stores. */
+    public static void csv(Context c, OutputStream os) throws IOException {
+        os.write(toCsv(sp(c).getString(KEY, ""), ZoneId.systemDefault()).getBytes(StandardCharsets.UTF_8));
+    }
+
+    static String toCsv(String log, ZoneId z) {
+        DateTimeFormatter f = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+        StringBuilder sb = new StringBuilder("ts,mg,note\n");
+        for (String line : log.split("\n")) {
+            String[] p = line.split("\\|", 3);
+            if (p.length < 2) continue;
+            try {
+                LocalDateTime t = LocalDateTime.ofInstant(Instant.ofEpochSecond(Long.parseLong(p[0])), z);
+                String note = (p.length > 2 ? p[2] : "").replace(',', ';').replace('"', ' ') + TAG;
+                sb.append(f.format(t)).append(',').append(Integer.parseInt(p[1])).append(',').append(note.trim()).append('\n');
+            } catch (NumberFormatException ignored) {
+                // skip damaged line
+            }
+        }
+        return sb.toString();
+    }
+}

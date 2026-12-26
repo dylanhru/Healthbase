@@ -28,15 +28,29 @@ public final class AutoExport {
         if (dir == null) return null;
         Uri tree = Uri.parse(dir);
         try {
-            write(c, tree, CSV, "text/csv", true);
-            write(c, tree, DB, "application/octet-stream", false);
+            write(c, tree, CSV, "text/csv", 0);
+            write(c, tree, Caffeine.CSV, "text/csv", 2);
+            write(c, tree, DB, "application/octet-stream", 1);
             return null;
         } catch (Exception e) {
             return "sync folder export failed: " + e;
         }
     }
 
-    private static void write(Context c, Uri tree, String name, String mime, boolean csv) throws Exception {
+    /** Writes only the caffeine log, so logging a drink does not rewrite the whole database. Returns null on success. */
+    public static String runCaffeine(Context c) {
+        String dir = Prefs.of(c).syncDir();
+        if (dir == null) return null;
+        try {
+            write(c, Uri.parse(dir), Caffeine.CSV, "text/csv", 2);
+            return null;
+        } catch (Exception e) {
+            return "caffeine export failed: " + e;
+        }
+    }
+
+    /** kind: 0 daily CSV, 1 database, 2 caffeine CSV. */
+    private static void write(Context c, Uri tree, String name, String mime, int kind) throws Exception {
         ContentResolver cr = c.getContentResolver();
         Uri file = find(cr, tree, name);
         if (file == null) {
@@ -47,8 +61,9 @@ public final class AutoExport {
         OutputStream os = cr.openOutputStream(file, "wt");
         if (os == null) throw new java.io.IOException("no stream for " + name);
         try {
-            if (csv) Exporter.dailyCsv(c, os);
-            else Exporter.database(c, os);
+            if (kind == 0) Exporter.dailyCsv(c, os);
+            else if (kind == 1) Exporter.database(c, os);
+            else Caffeine.csv(c, os);
         } finally {
             os.close();
         }
