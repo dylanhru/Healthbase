@@ -35,6 +35,8 @@ public final class AutoExport {
             write(c, tree, Workouts.CSV, "text/csv", 3);
             write(c, tree, Weights.CSV, "text/csv", 4);
             write(c, tree, Pressures.CSV, "text/csv", 11);
+            if (Mornings.on(c)) write(c, tree, Mornings.CSV, "text/csv", 12);
+            else clear(c, tree, Mornings.CSV);
             write(c, tree, Screens.GAMES, "text/csv", 5);
             write(c, tree, StressLog.CSV, "text/csv", 6);
             write(c, tree, Shared.FILE, "application/json", 7);
@@ -84,6 +86,8 @@ public final class AutoExport {
             changed(c, tree, Workouts.CSV, "text/csv", 3);
             changed(c, tree, Weights.CSV, "text/csv", 4);
             changed(c, tree, Pressures.CSV, "text/csv", 11);
+            if (Mornings.on(c)) changed(c, tree, Mornings.CSV, "text/csv", 12);
+            else clear(c, tree, Mornings.CSV);
             changed(c, tree, Screens.GAMES, "text/csv", 5);
             changed(c, tree, StressLog.CSV, "text/csv", 6);
             changed(c, tree, Shared.FILE, "application/json", 7);
@@ -113,6 +117,12 @@ public final class AutoExport {
         if (!new String(now.toByteArray(), StandardCharsets.UTF_8).equals(read(c, name))) write(c, tree, name, mime, kind);
     }
 
+    /** Takes a file of this app out of the folder again, once its switch is off. */
+    private static void clear(Context c, Uri tree, String name) throws Exception {
+        Uri f = find(c.getContentResolver(), tree, name);
+        if (f != null) DocumentsContract.deleteDocument(c.getContentResolver(), f);
+    }
+
     /** Copies one food photo into the sync folder. False when there is no such folder. */
     static boolean photo(Context c, String name, java.io.File from) throws Exception {
         String dir = Prefs.of(c).syncDir();
@@ -131,7 +141,7 @@ public final class AutoExport {
         return true;
     }
 
-    /** kind: 0 daily CSV, 1 database, 2 caffeine, 3 workouts, 4 weight, 5 gaming, 6 stress, 7 settings, 8 warm-up, 9 changes to workouts logged on the Mac, 10 food, 11 blood pressure. */
+    /** kind: 0 daily CSV, 1 database, 2 caffeine, 3 workouts, 4 weight, 5 gaming, 6 stress, 7 settings, 8 warm-up, 9 changes to workouts logged on the Mac, 10 food, 11 blood pressure, 12 morning appointments. */
     private static void write(Context c, Uri tree, String name, String mime, int kind) throws Exception {
         ContentResolver cr = c.getContentResolver();
         Uri file = find(cr, tree, name);
@@ -161,6 +171,7 @@ public final class AutoExport {
         else if (kind == 9) Workouts.editsCsv(c, os);
         else if (kind == 10) Food.csv(c, os);
         else if (kind == 11) Pressures.csv(c, os);
+        else if (kind == 12) Mornings.csv(c, os);
         else os.write(Shared.json(c).getBytes(StandardCharsets.UTF_8));
     }
 

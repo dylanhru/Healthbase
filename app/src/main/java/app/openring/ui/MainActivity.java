@@ -905,6 +905,29 @@ public final class MainActivity extends Activity implements RingManager.Listener
         if (part != null) scroll.smoothScrollTo(0, Math.max(0, part.getTop() - Ui.dp(this, 4)));
     }
 
+    private void calendarAnswered() {
+        Permissions.answered(this, new Runnable() {
+            @Override
+            public void run() {
+                reload();
+            }
+        });
+    }
+
+    /** On the Sleep page until morning appointments are on. */
+    private View calendarButton() {
+        if (Prefs.of(this).demo() || app.openring.data.Mornings.on(this)) return null;
+        TextView b = Ui.button(this, "Use my calendar", Ui.TEXT_2, false);
+        b.setContentDescription("Wake up in time for morning appointments in my calendar");
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (Permissions.mornings(MainActivity.this)) calendarAnswered();
+            }
+        });
+        return b;
+    }
+
     /** Every page starts with one goal for today; Train builds its own because it has a button. The overview has three, the most important first. */
     private java.util.List<View> northStars() {
         java.util.List<View> out = new java.util.ArrayList<View>();
@@ -912,7 +935,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         if (f == null || tab == Pages.TRAIN) return out;
         if (tab != Pages.TODAY) {
             NorthStar.Star[] of = {null, f.sleep, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live, null, tab == Pages.FOOD ? f.food(this) : null};
-            if (of[tab] != null) out.add(Cards.north(this, of[tab], of[tab].week, COLORS[tab], tab == Pages.CAFFEINE ? Cards.markButton(this, this, false) : tab == Pages.FOOD ? FoodPage.eating(this, f.eating(this)) : null));
+            if (of[tab] != null) out.add(Cards.north(this, of[tab], of[tab].week, COLORS[tab], tab == Pages.CAFFEINE ? Cards.markButton(this, this, false) : tab == Pages.FOOD ? FoodPage.eating(this, f.eating(this)) : tab == Pages.SLEEP ? calendarButton() : null));
             return out;
         }
         app.openring.core.training.Training.Plan plan = TrainPage.plan(this, data);
@@ -1148,6 +1171,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == Permissions.CALENDAR) {
+            if (results.length > 0) calendarAnswered();
+            return;
+        }
         if (Permissions.granted(this) && !RingManager.get(this).busy() && Prefs.of(this).lastSync() == 0) SyncService.start(this);
     }
 

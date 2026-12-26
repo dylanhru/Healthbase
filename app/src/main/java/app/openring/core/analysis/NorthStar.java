@@ -27,6 +27,8 @@ public final class NorthStar {
         public final int urgent;
         /** What to eat or do. */
         public final String[] ways;
+        /** {in bed, asleep, wake up} of the sleep goal, else null. */
+        public int[] times;
 
         public Star(String goal, String why, String week, int urgent) {
             this(goal, why, week, urgent, null);
@@ -39,6 +41,23 @@ public final class NorthStar {
             this.week = week;
             this.urgent = urgent;
         }
+    }
+
+    /** The first appointment of a morning: when it starts, when to get up for it, and its name. */
+    public static final class Morning {
+        public final int start, up;
+        public final String title;
+
+        public Morning(int start, int up, String title) {
+            this.start = start;
+            this.up = up;
+            this.title = title;
+        }
+    }
+
+    /** The time to get up for training or for an appointment, whichever is earlier; {@link #NEVER} without both. */
+    public static int wakeBy(int train, Morning first) {
+        return Math.min(train == NEVER ? NEVER : train - UP_BEFORE, first == null ? NEVER : first.up);
     }
 
     public static final class Night {
@@ -175,9 +194,15 @@ public final class NorthStar {
 
     /** {@code train}: the start of tomorrow's session, or {@link #NEVER}. {@code minute}: the time now, for a nap that still fits today. */
     public static Star sleep(List<Night> nights, int train, int minute) {
+        return sleep(nights, train, minute, null);
+    }
+
+    /** {@code first}: tomorrow's first appointment, or null. */
+    public static Star sleep(List<Night> nights, int train, int minute, Morning first) {
         Bed bed = bedtime(nights);
-        boolean early = bed != null && train != NEVER && train - UP_BEFORE < bed.wake;
-        if (early) bed = bedtime(nights, train - UP_BEFORE, 1);
+        int by = wakeBy(train, first);
+        boolean early = bed != null && by < bed.wake, meet = early && first != null && by == first.up;
+        if (early) bed = bedtime(nights, by, 1);
         if (bed == null) {
             return new Star("Wear your ring to bed tonight", "There is no night from the last 14 days, so there is nothing to work out a bedtime from yet.",
                     "Record five of the next seven nights. Then your bedtime comes from your own sleep.", 3);
@@ -200,13 +225,21 @@ public final class NorthStar {
                 : last.total < 360 || n.size() == 1 ? "You slept " + hm(last.total) + " last night."
                 : "Your last " + n.size() + " nights average " + hm(avg) + (naps ? ", naps included" : "") + ".";
         int nap = bed.goal + 1440 - NAP_BEFORE;
-        String why = seen + (early ? " You train at " + clock(train) + " tomorrow, so get up at " + clock(bed.wake) + ". This" : " You usually wake around " + clock(bed.wake) + ", so this") + " gives you about " + hm(bed.wake - bed.goal - bed.settle) + " of sleep.";
+        int wake = Math.floorDiv(bed.wake, 5) * 5, asleep = Math.floorDiv(bed.goal + Math.min(20, bed.settle), 5) * 5;
+        String day = minute < 240 ? "today" : "tomorrow", called = first == null ? "" : "\u201c" + first.title + "\u201d at " + clock(first.start);
+        String why = seen + (meet ? " You have " + called + " " + day + ", so get up at " + clock(wake) + ". This" : early ? " You train at " + clock(train) + " " + day + ", so get up at " + clock(wake) + ". This"
+                : " You usually wake around " + clock(wake) + ", so this") + " gives you about " + hm(bed.wake - bed.goal - bed.settle) + " of sleep.";
+        if (first != null && !meet) why += " Your first appointment " + day + ", " + called + ", leaves you enough time.";
         if (last.age == 0 && last.slept() < 420 && last.extra == 0 && minute + 30 <= nap) why += " A nap today helps too. Finish it by " + clock(nap) + ", so you still fall asleep tonight.";
         String week = bed.ideal < bed.goal ? "Move bedtime 15 minutes earlier each night until you reach " + clock(bed.ideal) + ". That gives you 7h 30m."
                 : avg < 420 ? "Keep this bedtime on five of the next seven nights and see your average climb above 7 hours."
                 : hi - lo > 90 ? "Get up within 30 minutes of " + clock(bed.wake) + " every day. Your wake-up time moved by " + hm(hi - lo) + "."
                 : "Keep this rhythm on five of the next seven nights. It works.";
-        return new Star((stale ? "Wear your ring and be" : "Be") + " in bed by " + clock(bed.goal), why, week, avg < 360 ? 3 : avg < 420 || stale ? 2 : 0);
+        Star s = new Star((stale ? "Wear your ring and be" : "Be") + " in bed by " + clock(bed.goal), why, week, avg < 360 ? 3 : avg < 420 || stale ? 2 : 0,
+                new String[] {"Set your alarm for " + clock(wake) + " and put your phone across the room.", "From " + clock(bed.goal - 60) + ", dim the lights and put every screen away.",
+                        "Take a warm shower and keep the room cool."});
+        s.times = new int[] {bed.goal, asleep, wake};
+        return s;
     }
 
     /** What stood out last night against the usual. */

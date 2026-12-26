@@ -240,6 +240,11 @@ public final class SettingsActivity extends Activity implements RingManager.List
         stagesCard = stageDetailCard(p);
         root.addView(stagesCard);
 
+        // ---- morning appointments ----
+        LinearLayout mornings = Ui.card(this);
+        fillMornings(mornings);
+        root.addView(mornings);
+
         // ---- screen time ----
         screenCard = Ui.card(this);
         fillScreenCard(p);
@@ -448,8 +453,8 @@ public final class SettingsActivity extends Activity implements RingManager.List
                 + "(MIT, Thomas Marchand), with notes from ringverse, OpenStrap, BrightOura and the Gadgetbridge Ring 4 work. The Screen tab follows the idea of ScreenTime by Markus Fisch. Not affiliated with Oura Health. "
                 + "Not a medical device."));
         root.addView(about);
-        String[] sections = {"Updates", "Ring", "Profile", "Sleep stages", "Screen time", "Games", "Measurements", "Key and backup", "Export", "Help", "Careful", "About"};
-        View[] targets = {updates, ring, prof, stagesCard, screenCard, gamesCard, feat, key, data, help, danger, about};
+        String[] sections = {"Updates", "Ring", "Profile", "Sleep stages", "Calendar", "Screen time", "Games", "Measurements", "Key and backup", "Export", "Help", "Careful", "About"};
+        View[] targets = {updates, ring, prof, stagesCard, mornings, screenCard, gamesCard, feat, key, data, help, danger, about};
         for (int i = 0; i < sections.length; i++) {
             final View t = targets[i];
             TextView chip = Ui.button(this, sections[i], Ui.TEXT_2, false);
@@ -635,6 +640,73 @@ public final class SettingsActivity extends Activity implements RingManager.List
     }
 
     /** Opens at a card when started with the extra {@code section} ("stages", "screen" or "games"), used by the screen test. */
+    private LinearLayout morningsCard;
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code == Permissions.CALENDAR && results.length > 0) morningsAnswered();
+    }
+
+    private void morningsAnswered() {
+        Permissions.answered(this, new Runnable() {
+            @Override
+            public void run() {
+                fillMornings(morningsCard);
+            }
+        });
+    }
+
+    /** Whether the first appointment of the morning counts, from which calendars, and how long getting ready takes. */
+    private void fillMornings(LinearLayout card) {
+        morningsCard = card;
+        card.removeAllViews();
+        final Prefs p = Prefs.of(this);
+        boolean on = app.openring.data.Mornings.on(this);
+        card.addView(Ui.caption(this, "Morning appointments"));
+        Switch sw = new Switch(this);
+        sw.setText("Get up in time for my calendar");
+        sw.setTextColor(Ui.TEXT);
+        sw.setChecked(on);
+        sw.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean yes) {
+                if (!yes) {
+                    p.setMornings(false);
+                    fillMornings(morningsCard);
+                } else if (Permissions.mornings(SettingsActivity.this)) {
+                    morningsAnswered();
+                }
+            }
+        });
+        card.addView(sw, Ui.matchWrap());
+        card.addView(Ui.text(this, "Healthbase reads the first appointment between 4 am and noon from the calendars on this phone and moves your wake up time and bedtime. All day events, events you declined and "
+                + "events marked as free do not count. It only reads, and only the time and name of that appointment go to your sync folder.", 12, Ui.TEXT_3, Ui.REGULAR));
+        if (!on) return;
+        int n = 0;
+        java.util.List<app.openring.data.Mornings.Cal> all = app.openring.data.Mornings.calendars(this);
+        for (app.openring.data.Mornings.Cal k : all) if (k.on) n++;
+        card.addView(line("Calendars", n + " of " + all.size()));
+        java.time.ZonedDateTime now = java.time.ZonedDateTime.now().minusHours(4); // before 4 am the coming morning is today's
+        app.openring.core.analysis.NorthStar.Morning m = app.openring.data.Mornings.first(this, now.toLocalDate().plusDays(1));
+        card.addView(line("Next morning", m == null ? "nothing" : app.openring.core.analysis.NorthStar.clock(m.start) + " " + m.title));
+        small(card, "Choose calendars", Ui.OXY, new Runnable() {
+            @Override
+            public void run() {
+                morningsAnswered();
+            }
+        });
+        final EditText lead = num(card, "Minutes from getting up to the appointment, travel included", p.morningLead());
+        small(card, "Save minutes", Ui.OXY, new Runnable() {
+            @Override
+            public void run() {
+                p.setMorningLead(SetupActivity.num(lead, 60, 0, 240));
+                fillMornings(morningsCard);
+                say("Saved");
+            }
+        });
+    }
+
     void scrollToSection() {
         String section = getIntent().getStringExtra("section");
         final View card = "stages".equals(section) ? stagesCard : "screen".equals(section) ? screenCard : "games".equals(section) ? gamesCard : null;

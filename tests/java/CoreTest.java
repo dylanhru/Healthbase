@@ -2201,6 +2201,7 @@ public class CoreTest {
         settingsScreen();
         trainingTimes();
         screens();
+        mornings();
         sleepSounds();
         sharedSettings();
         stress();
@@ -2603,6 +2604,22 @@ public class CoreTest {
         NorthStar.Star s = NorthStar.sleep(nights(7, 60, 480, 400), 420);
         check("bedtime before a training day", s.goal.equals("Be in bed by 12:15 am") && s.why.contains("You train at 7:00 am tomorrow, so get up at 6:15 am"));
         check("bedtimes before later sessions", late.bedBefore(3) == -15 && early.bedBefore(0) == NorthStar.NEVER);
+    }
+
+    /** The same examples as test_mornings.py on the Mac. */
+    static void mornings() {
+        List<NorthStar.Night> week = nights(7, -90, 422, 480);
+        NorthStar.Star s = NorthStar.sleep(week);
+        check("in bed, asleep, up", s.goal.equals("Be in bed by 10:30 pm") && java.util.Arrays.equals(s.times, new int[] {-90, -70, 420}));
+        check("an alarm to set", s.ways[0].equals("Set your alarm for 7:00 am and put your phone across the room.") && s.ways[1].startsWith("From 9:30 pm"));
+        check("no nights, no times", NorthStar.sleep(new ArrayList<NorthStar.Night>()).times == null);
+        s = NorthStar.sleep(week, NorthStar.NEVER, 1200, new NorthStar.Morning(420, 360, "Site visit"));
+        check("an early appointment", s.why.contains("You have \u201cSite visit\u201d at 7:00 am tomorrow, so get up at 6:00 am.") && s.times[2] == 360 && s.times[0] < -90);
+        check("after midnight it is today", NorthStar.sleep(week, NorthStar.NEVER, 60, new NorthStar.Morning(420, 360, "Site visit")).why.contains("at 7:00 am today"));
+        s = NorthStar.sleep(week, NorthStar.NEVER, 1200, new NorthStar.Morning(600, 540, "Call"));
+        check("a late one leaves the night alone", s.why.contains("You usually wake around 7:00 am") && s.why.contains("Your first appointment tomorrow, \u201cCall\u201d at 10:00 am, leaves you enough time."));
+        s = NorthStar.sleep(week, 420, 1200, new NorthStar.Morning(480, 420, "Call"));
+        check("training is earlier", s.why.contains("You train at 7:00 am tomorrow, so get up at 6:15 am.") && s.why.contains("leaves you enough time"));
     }
 
     static void sleepSounds() {

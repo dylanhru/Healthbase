@@ -1,0 +1,3 @@
+* The goal on the Sleep page shows three clear times: when to be in bed, when to be asleep and when to wake up, with the alarm to set
+* The app can read the first appointment of the morning from the calendars on this phone and get you up in time, with an earlier bedtime the evening before. Tap Use my calendar on the Sleep page. In Settings you choose which calendars count and how long you need to get ready
+* This is off until you switch it on, and Android asks you first. The app only reads the calendar, and it still has no internet access. If you use a sync folder, the time and name of each morning's first appointment go there for your own computer

@@ -56,6 +56,15 @@ public final class Prefs {
     public boolean screenAwake() { return sp.getBoolean("screen_awake", true); }
     public void setScreenAwake(boolean b) { sp.edit().putBoolean("screen_awake", b).apply(); }
     /** Whether something left playing to fall asleep is recognised and left out of screen time and of the time awake. */
+    /** The first appointment of the morning moves the sleep goal. */
+    public boolean mornings() { return sp.getBoolean("mornings", false); }
+    public void setMornings(boolean b) { sp.edit().putBoolean("mornings", b).apply(); }
+    /** Minutes between getting up and the first appointment. */
+    public int morningLead() { return sp.getInt("morning_lead", 60); }
+    public void setMorningLead(int m) { sp.edit().putInt("morning_lead", m).apply(); }
+    /** Ids of the calendars that count, or null for each account's own. */
+    public String morningCalendars() { return sp.getString("morning_calendars", null); }
+    public void setMorningCalendars(String ids) { sp.edit().putString("morning_calendars", ids).apply(); }
     /** Tends to have low blood pressure: changes the advice around training and meals. */
     public boolean lowBp() { return sp.getBoolean("low_bp", false); }
     public void setLowBp(boolean b) { sp.edit().putBoolean("low_bp", b).apply(); }

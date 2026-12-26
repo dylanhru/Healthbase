@@ -272,11 +272,13 @@ public final class Facts {
                 f.eating.change = change;
             }
         }
-        if (train && bed != null && f.gym.start - NorthStar.UP_BEFORE < bed.wake) bed = NorthStar.bedtime(nights, f.gym.start - NorthStar.UP_BEFORE, 1);
+        NorthStar.Morning early = Mornings.first(c, first.plusDays(1));
+        int by = NorthStar.wakeBy(train ? f.gym.start : NorthStar.NEVER, early);
+        if (bed != null && by < bed.wake) bed = NorthStar.bedtime(nights, by, 1);
         f.bed = bed;
         diet.wake = age == 0 ? nights.get(0).wake : bed == null ? 420 : bed.wake;
         diet.slept = age == 0 ? nights.get(0).slept() : -1;
-        f.sleep = NorthStar.sleep(nights, train ? f.gym.start : NorthStar.NEVER, minute);
+        f.sleep = NorthStar.sleep(nights, train ? f.gym.start : NorthStar.NEVER, minute, early);
         f.ready = NorthStar.ready(age, signs);
         f.body = NorthStar.body(age, mean(days, watch, today, 7, "rhr"), mean(days, watch, today, 30, "rhr"), mean(days, watch, today, 7, "hrv"), mean(days, watch, today, 30, "hrv"));
 

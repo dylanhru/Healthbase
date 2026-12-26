@@ -46,7 +46,7 @@ final class Cards {
 
     /** One goal for the next 24 hours and one suggestion for the next 7 days. {@code extra} sits between them, or null. */
     static LinearLayout north(Context c, NorthStar.Star s, String week, int color, View extra) {
-        return north(c, "\u2726 North Star, next 24 hours", s.goal, s.why, s.ways, week, color, extra);
+        return north(c, "\u2726 North Star, next 24 hours", s.goal, s.times, s.why, s.ways, week, color, extra);
     }
 
     static View bullet(Context c, String text, int color) {
@@ -58,7 +58,32 @@ final class Cards {
         return row;
     }
 
+    /** When to be in bed, asleep and up. */
+    private static View times(Context c, int[] t) {
+        String[] names = {"In bed", "Asleep by", "Wake up"};
+        LinearLayout row = Ui.hbox(c);
+        for (int i = 0; i < 3; i++) {
+            LinearLayout box = Ui.vbox(c);
+            box.setBackground(Ui.rounded(Ui.alpha(0xFFFFFFFF, 0.08f), Ui.dp(c, 16)));
+            int p = Ui.dp(c, 11);
+            box.setPadding(p, p, p, p);
+            box.addView(Ui.text(c, names[i], 12, Ui.TEXT_2, Ui.REGULAR));
+            TextView at = Ui.text(c, NorthStar.clock(t[i]), 18, Ui.TEXT, Ui.MEDIUM);
+            at.setSingleLine(true);
+            at.setAutoSizeTextTypeUniformWithConfiguration(12, 18, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            box.addView(at, Ui.matchWrap());
+            LinearLayout.LayoutParams lp = Ui.weight(1);
+            lp.rightMargin = i < 2 ? Ui.dp(c, 8) : 0;
+            row.addView(box, lp);
+        }
+        return row;
+    }
+
     static LinearLayout north(Context c, String eyebrow, String goal, String why, String[] ways, String week, int color, View extra) {
+        return north(c, eyebrow, goal, null, why, ways, week, color, extra);
+    }
+
+    private static LinearLayout north(Context c, String eyebrow, String goal, int[] times, String why, String[] ways, String week, int color, View extra) {
         LinearLayout card = Ui.card(c);
         android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.blend(Ui.CARD, color, 0.13f), Ui.dp(c, 26));
         bg.setStroke(Math.max(1, Ui.dp(c, 0.8f)), Ui.alpha(color, 0.45f));
@@ -79,6 +104,11 @@ final class Cards {
         words.addView(big);
         lead.addView(words, Ui.weight(1));
         card.addView(lead, Ui.matchWrap());
+        if (times != null) {
+            card.addView(Ui.gap(c, 14));
+            card.addView(times(c, times), Ui.matchWrap());
+            card.addView(Ui.gap(c, 4));
+        }
         card.addView(Ui.gap(c, 10));
         card.addView(Ui.body(c, why));
         if (ways != null && ways.length > 0) {

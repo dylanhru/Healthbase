@@ -19,6 +19,8 @@
          settings (usage access); it gives no network access. Android Studio's lint calls it
          a protected permission: that is expected for usage access. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <!-- asked for only when morning appointments are switched on -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <!-- App names for the list of apps not counted as screen time: Android 11 and newer only show
          an app the names of apps it declares interest in. Apps with a launcher icon are enough. -->
