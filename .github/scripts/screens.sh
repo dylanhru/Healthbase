@@ -91,7 +91,8 @@ launch --ei tab 3 --es day "$(date -d '32 days ago' +%F)"
 adb shell input swipe 30 1700 30 850 1500; adb shell input swipe 30 1700 30 850 1500
 shot activity-first-days 1
 launch --ei tab 4;                          shot body
-swipe_up; swipe_up;                       shot body-trends 1
+swipe_up;                                 shot body-pressure 1
+swipe_up;                                 shot body-trends 1
 launch --ei tab 5;                          shot screen
 swipe_up;                                 shot screen-hours 1
 swipe_up; swipe_up;                       shot screen-habits 1
@@ -138,6 +139,7 @@ if on_screen "Sync now"; then echo "::error::pulling the sheet down did not clos
 # pulling the page down shows the sign (the demo has nothing to sync)
 adb shell input swipe 540 700 540 1500 4000 & sleep 3; shot pull 0; wait $!; sleep 4
 tap_text Log;                             shot log-sheet 2
+tap_text "Blood pressure";                shot log-pressure 2
 adb shell input keyevent KEYCODE_BACK
 # the round plus logs anything, also from a page with its own button
 launch --ei tab 9; sleep 2

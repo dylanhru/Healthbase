@@ -22,17 +22,19 @@ import java.util.List;
 import java.util.Locale;
 
 import app.openring.core.analysis.AllScreens;
+import app.openring.core.analysis.BloodPressure;
 import app.openring.core.analysis.BodyWeight;
 import app.openring.core.analysis.NorthStar;
 import app.openring.core.analysis.Stress;
 import app.openring.core.analysis.TS;
 import app.openring.data.AutoExport;
 import app.openring.data.Prefs;
+import app.openring.data.Pressures;
 import app.openring.data.Screens;
 import app.openring.data.StressLog;
 import app.openring.data.Weights;
 
-/** Cards shared with Healthbase: the North Star, phone and Mac screen time, gaming, stress and weight. */
+/** Cards shared with Healthbase: the North Star, phone and Mac screen time, gaming, stress, weight and blood pressure. */
 final class Cards {
     private Cards() {}
 
@@ -801,6 +803,175 @@ final class Cards {
         });
         row.addView(save);
         return row;
+    }
+
+    // ---------------------------------------------------------- blood pressure
+
+    static View pressure(final Context c, final Pages.Nav nav, List<double[]> log) {
+        LinearLayout card = Ui.card(c);
+        LocalDate today = LocalDate.now();
+        ZoneId z = ZoneId.systemDefault();
+        card.addView(Ui.caption(c, "Blood pressure"));
+        if (log.isEmpty()) {
+            card.addView(Ui.gap(c, 6));
+            card.addView(Ui.body(c, "Nothing logged yet. Type in the numbers from your cuff to start."));
+        } else {
+            double[] last = log.get(log.size() - 1), week = BloodPressure.week(log, today, z);
+            LinearLayout line = Ui.hbox(c);
+            line.setGravity(Gravity.BOTTOM);
+            line.addView(Ui.text(c, week == null ? pair(last[1], last[2]) : pair(week[0], week[1]), 44, Ui.TEXT, Ui.LIGHT));
+            TextView unit = Ui.text(c, week == null ? " mmHg on " + Instant.ofEpochSecond((long) last[0]).atZone(z).format(DAY) : " mmHg, 7 day average", 14, Ui.TEXT_2, Ui.REGULAR);
+            unit.setPadding(0, 0, 0, Ui.dp(c, 9));
+            line.addView(unit);
+            card.addView(line);
+            boolean urgent = BloodPressure.urgent(last[1], last[2]) && System.currentTimeMillis() / 1000.0 - last[0] < 86400;
+            card.addView(Ui.text(c, urgent ? BloodPressure.URGENT : BloodPressure.advice(week), 14, urgent ? Ui.HEART : BloodPressure.high(week) ? Ui.WARN : Ui.TEXT_2, urgent ? Ui.MEDIUM : Ui.REGULAR));
+            if (week != null) {
+                List<View> tiles = new ArrayList<View>();
+                tiles.add(Ui.stat(c, "Readings", Ui.fmt(week[3], 0), "", 0));
+                tiles.add(Ui.stat(c, "Days", Ui.fmt(week[4], 0), "of 7", 0));
+                if (!Double.isNaN(week[2])) tiles.add(Ui.stat(c, "Pulse", Ui.fmt(week[2], 0), "bpm", 0));
+                card.addView(Ui.statRow(c, tiles.toArray(new View[0])));
+            }
+            String[] names = {"Upper number", "Lower number"};
+            int[] colors = {Ui.HEART, Ui.SLEEP};
+            for (int k = 0; k < 2; k++) {
+                card.addView(Ui.gap(c, 8));
+                card.addView(Ui.text(c, names[k], 12, colors[k], Ui.MEDIUM));
+                card.addView(new Charts.LineChart(c, daily(log, k + 1, z), Double.NaN, Double.NaN, colors[k]).daily(today, 365).noFill().unit(" mmHg"), Ui.sized(c, -1, 110));
+            }
+            card.addView(Ui.text(c, "Each point is the average of a day you measured. Touch a line to read any day.", 12, Ui.TEXT_3, Ui.REGULAR));
+            card.addView(Ui.gap(c, 8));
+            card.addView(Ui.text(c, "Newest readings", 13, Ui.TEXT, Ui.MEDIUM));
+            for (int i = log.size() - 1; i >= Math.max(0, log.size() - 5); i--) {
+                double[] e = log.get(i);
+                java.time.ZonedDateTime t = Instant.ofEpochSecond((long) e[0]).atZone(z);
+                LinearLayout row = Ui.hbox(c);
+                row.setPadding(0, Ui.dp(c, 5), 0, Ui.dp(c, 5));
+                row.addView(Ui.text(c, name(t.toLocalDate(), today) + ", " + NorthStar.clock(t.getHour() * 60 + t.getMinute()), 13, Ui.TEXT_2, Ui.REGULAR), Ui.weight(1));
+                row.addView(Ui.text(c, pair(e[1], e[2]) + (Double.isNaN(e[3]) ? "" : ", pulse " + Ui.fmt(e[3], 0)), 14, Ui.TEXT, Ui.REGULAR));
+                card.addView(row);
+            }
+        }
+        card.addView(Ui.gap(c, 12));
+        TextView add = Ui.button(c, "Log a reading", Ui.HEART, true);
+        add.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                logPressure(c, nav);
+            }
+        });
+        card.addView(add, Ui.matchWrap());
+        card.addView(Ui.gap(c, 8));
+        if (!log.isEmpty()) {
+            card.addView(act(c, nav, "Remove last reading", Ui.TEXT_3, false, new Runnable() {
+                @Override
+                public void run() {
+                    Pressures.undo(c);
+                }
+            }), Ui.matchWrap());
+            card.addView(Ui.gap(c, 8));
+        }
+        card.addView(Ui.text(c, "Sit quietly for five minutes, feet flat and arm at heart height. Take two readings a minute apart, morning and evening, before coffee or training. "
+                + "This is a log, not a diagnosis.", 12, Ui.TEXT_3, Ui.REGULAR));
+        return card;
+    }
+
+    private static String pair(double upper, double lower) {
+        return Ui.fmt(upper, 0) + "/" + Ui.fmt(lower, 0);
+    }
+
+    /** The mean of each day with a reading, at noon. {@code log} is sorted by time. */
+    private static TS daily(List<double[]> log, int field, ZoneId z) {
+        TS out = new TS();
+        for (int i = 0; i < log.size(); ) {
+            LocalDate d = Instant.ofEpochSecond((long) log.get(i)[0]).atZone(z).toLocalDate();
+            double sum = 0;
+            int n = 0;
+            for (; i < log.size() && Instant.ofEpochSecond((long) log.get(i)[0]).atZone(z).toLocalDate().equals(d); i++, n++) sum += log.get(i)[field];
+            out.add(d.atTime(12, 0).atZone(z).toEpochSecond(), Math.round(sum / n));
+        }
+        return out;
+    }
+
+    /** The three numbers of a cuff and when they were taken, now unless another time is picked. */
+    static void logPressure(final Context c, final Pages.Nav nav) {
+        LinearLayout box = Ui.vbox(c);
+        box.addView(Ui.h2(c, "Log your blood pressure"));
+        box.addView(Ui.gap(c, 4));
+        box.addView(Ui.text(c, "The numbers on your cuff. Leave the pulse empty if it shows none.", 13, Ui.TEXT_2, Ui.REGULAR));
+        box.addView(Ui.gap(c, 14));
+        String[] names = {"Upper", "Lower", "Pulse"}, hints = {"120", "80", "62"}, spoken = {"Upper number, systolic", "Lower number, diastolic", "Pulse, optional"};
+        final EditText[] in = new EditText[3];
+        LinearLayout row = Ui.hbox(c);
+        for (int i = 0; i < 3; i++) {
+            LinearLayout col = Ui.vbox(c);
+            col.addView(Ui.text(c, names[i], 12, Ui.TEXT_2, Ui.REGULAR));
+            col.addView(Ui.gap(c, 4));
+            in[i] = TrainPage.field(c, hints[i], "", InputType.TYPE_CLASS_NUMBER);
+            in[i].setContentDescription(spoken[i]);
+            col.addView(in[i], Ui.matchWrap());
+            LinearLayout.LayoutParams lp = Ui.weight(1);
+            lp.setMargins(0, 0, i < 2 ? Ui.dp(c, 8) : 0, 0);
+            row.addView(col, lp);
+        }
+        box.addView(row, Ui.matchWrap());
+        box.addView(Ui.gap(c, 12));
+        final long[] at = {0}; // 0 is now
+        final TextView when = Ui.smallButton(c, "Measured now", Ui.TEXT_2);
+        when.setContentDescription("When you measured, now");
+        when.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                java.time.ZonedDateTime was = at[0] == 0 ? java.time.ZonedDateTime.now() : Instant.ofEpochSecond(at[0]).atZone(ZoneId.systemDefault());
+                final LocalDate day = was.toLocalDate();
+                Pickers.time(c, "When did you measure?", was.getHour() * 60 + was.getMinute(), Ui.HEART, new Pickers.Time() {
+                    @Override
+                    public void picked(final int m) {
+                        Pickers.day(c, "On which day?", day, LocalDate.now(), Ui.HEART, new Pickers.Day() {
+                            @Override
+                            public void picked(LocalDate d) {
+                                long t = d.atTime(m / 60, m % 60).atZone(ZoneId.systemDefault()).toEpochSecond();
+                                if (t > System.currentTimeMillis() / 1000 + 300) {
+                                    Toast.makeText(c, "That is still to come. Pick an earlier time.", Toast.LENGTH_LONG).show();
+                                    return;
+                                }
+                                at[0] = t;
+                                when.setText(name(d, LocalDate.now()) + ", " + NorthStar.clock(m));
+                                when.setContentDescription("When you measured, " + when.getText());
+                            }
+                        });
+                    }
+                });
+            }
+        });
+        box.addView(when, Ui.matchWrap());
+        box.addView(Ui.gap(c, 10));
+        final android.app.Dialog[] open = new android.app.Dialog[1];
+        TextView save = Ui.button(c, "Save", Ui.HEART, true);
+        save.setContentDescription("Save blood pressure");
+        save.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (demo(c)) return;
+                final double[] r = BloodPressure.parse(in[0].getText().toString(), in[1].getText().toString(), in[2].getText().toString());
+                if (r == null) {
+                    Toast.makeText(c, "Check the numbers. The upper one is the larger.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                final long t = at[0] == 0 ? System.currentTimeMillis() / 1000 : at[0];
+                open[0].dismiss();
+                store(c, nav, null, new Runnable() {
+                    @Override
+                    public void run() {
+                        Pressures.add(c, t, r);
+                    }
+                });
+            }
+        });
+        box.addView(save, Ui.matchWrap());
+        open[0] = Sheet.form(c, box);
+        open[0].show();
     }
 
     // ------------------------------------------------- the same logs from the button above the footer

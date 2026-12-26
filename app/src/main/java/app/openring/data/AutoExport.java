@@ -34,6 +34,7 @@ public final class AutoExport {
             write(c, tree, Food.CSV, "text/csv", 10);
             write(c, tree, Workouts.CSV, "text/csv", 3);
             write(c, tree, Weights.CSV, "text/csv", 4);
+            write(c, tree, Pressures.CSV, "text/csv", 11);
             write(c, tree, Screens.GAMES, "text/csv", 5);
             write(c, tree, StressLog.CSV, "text/csv", 6);
             write(c, tree, Shared.FILE, "application/json", 7);
@@ -82,6 +83,7 @@ public final class AutoExport {
             FoodPhotos.send(c);
             changed(c, tree, Workouts.CSV, "text/csv", 3);
             changed(c, tree, Weights.CSV, "text/csv", 4);
+            changed(c, tree, Pressures.CSV, "text/csv", 11);
             changed(c, tree, Screens.GAMES, "text/csv", 5);
             changed(c, tree, StressLog.CSV, "text/csv", 6);
             changed(c, tree, Shared.FILE, "application/json", 7);
@@ -129,7 +131,7 @@ public final class AutoExport {
         return true;
     }
 
-    /** kind: 0 daily CSV, 1 database, 2 caffeine, 3 workouts, 4 weight, 5 gaming, 6 stress, 7 settings, 8 warm-up, 9 changes to workouts logged on the Mac, 10 food. */
+    /** kind: 0 daily CSV, 1 database, 2 caffeine, 3 workouts, 4 weight, 5 gaming, 6 stress, 7 settings, 8 warm-up, 9 changes to workouts logged on the Mac, 10 food, 11 blood pressure. */
     private static void write(Context c, Uri tree, String name, String mime, int kind) throws Exception {
         ContentResolver cr = c.getContentResolver();
         Uri file = find(cr, tree, name);
@@ -158,6 +160,7 @@ public final class AutoExport {
         else if (kind == 8) Workouts.warmCsv(c, os);
         else if (kind == 9) Workouts.editsCsv(c, os);
         else if (kind == 10) Food.csv(c, os);
+        else if (kind == 11) Pressures.csv(c, os);
         else os.write(Shared.json(c).getBytes(StandardCharsets.UTF_8));
     }
 

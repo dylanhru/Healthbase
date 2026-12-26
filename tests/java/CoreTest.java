@@ -2205,6 +2205,7 @@ public class CoreTest {
         sharedSettings();
         stress();
         bodyWeight();
+        bloodPressure();
     }
 
     static java.util.Map<String, Integer> best(Object... v) {
@@ -2639,6 +2640,23 @@ public class CoreTest {
         check("stressful days against the others", c[0] == 300 && c[1] == 400);
         v7.remove(day);
         check("three of each needed", Stress.compare(f7, v7) == null);
+    }
+
+    static void bloodPressure() {
+        java.time.ZoneId z = java.time.ZoneId.of("Australia/Perth");
+        java.time.LocalDate day = java.time.LocalDate.parse("2026-12-26");
+        check("a reading typed", BloodPressure.parse("120", " 80 ", "")[0] == 120 && Double.isNaN(BloodPressure.parse("120", "80", "")[2]) && BloodPressure.parse("120", "80", "62")[2] == 62);
+        check("no reading", BloodPressure.parse("80", "120", "") == null && BloodPressure.parse("300", "80", "") == null && BloodPressure.parse("", "80", "") == null
+                && BloodPressure.parse("120", "80", "500") == null && BloodPressure.parse("120.5", "80", "") == null);
+        String csv = "ts,sys,dia,pulse\n2026-12-25T07:00:00,130,82,60\n2026-12-25T07:00:01,126,80,\n2026-12-26T07:00:00,120,78,58\n";
+        List<double[]> log = BloodPressure.fromCsv(csv + "2026-12-26T07:02:00,80,120,\nbad,120,80,\n", z);
+        eq("readings written back without the damaged rows", BloodPressure.toCsv(log, z), csv);
+        check("the week's averages", java.util.Arrays.equals(BloodPressure.week(log, day, z), new double[] {125, 80, 59, 3, 2}) && BloodPressure.week(log, day.plusDays(30), z) == null);
+        check("two readings in one second both stay", BloodPressure.free(log, log.get(0)[0]) == log.get(0)[0] + 2);
+        check("at or above the limit", BloodPressure.advice(new double[] {135, 70, 60, 6, 3}).contains("at or above") && BloodPressure.high(new double[] {120, 85, 60, 6, 3}));
+        check("below, low, too few days and none", BloodPressure.advice(new double[] {134, 84, 60, 6, 3}).contains("is below 135/85") && BloodPressure.advice(new double[] {89, 65, 60, 6, 3}).contains("low side")
+                && BloodPressure.advice(new double[] {150, 95, 60, 4, 2}).contains("at least 3 days") && !BloodPressure.high(new double[] {150, 95, 60, 4, 2}) && BloodPressure.advice(null).startsWith("No reading"));
+        check("measure again", BloodPressure.urgent(180, 80) && BloodPressure.urgent(150, 110) && !BloodPressure.urgent(179, 109));
     }
 
     static void bodyWeight() {

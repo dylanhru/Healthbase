@@ -24,6 +24,8 @@ public final class DayData {
     public List<app.openring.core.training.Training.Entry> workouts = new ArrayList<app.openring.core.training.Training.Entry>();
     /** Logged body weight, {unix seconds, kg}, oldest first. */
     public List<double[]> weights = new ArrayList<double[]>();
+    /** Logged blood pressure, {unix seconds, upper, lower, pulse or NaN}, oldest first. */
+    public List<double[]> pressures = new ArrayList<double[]>();
     /** Phone and Mac screen time up to today and gaming; null if it could not be read. */
     public app.openring.data.Screens.Info screens;
     /** The North Star goals for today, whatever date is shown; null if they could not be worked out. */
@@ -94,6 +96,7 @@ public final class DayData {
         }
         try {
             d.weights = app.openring.data.Weights.load(c);
+            d.pressures = app.openring.data.Pressures.load(c);
             d.screens = app.openring.data.Screens.load(c, LocalDate.now());
         } catch (RuntimeException ignored) {
         }
