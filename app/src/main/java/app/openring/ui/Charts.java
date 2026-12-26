@@ -739,7 +739,7 @@ public final class Charts {
             r.set(0, y - Ui.dp(getContext(), 2), w, y + Ui.dp(getContext(), 2));
             cv.drawRoundRect(r, 4, 4, p);
             float x0 = (float) ((lo - min) / (max - min) * w), x1 = (float) ((hi - min) / (max - min) * w);
-            p.setColor(Ui.alpha(Ui.READY, 0.45f));
+            p.setColor(Ui.alpha(Ui.GOOD, 0.45f));
             r.set(x0, y - Ui.dp(getContext(), 4), x1, y + Ui.dp(getContext(), 4));
             cv.drawRoundRect(r, 8, 8, p);
             float xv = (float) ((value - min) / (max - min) * w);

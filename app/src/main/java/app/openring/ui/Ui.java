@@ -30,7 +30,7 @@ public final class Ui {
     public static final int TEXT_2 = 0xFFAEAEB4;
     public static final int TEXT_3 = 0xFF85858C;
     public static final int SLEEP = 0xFF7D7AFF;
-    public static final int READY = 0xFF30D158;
+    public static final int READY = 0xFFFFD60A;
     public static final int ACTIVE = 0xFFFF9F0A;
     public static final int HEART = 0xFFFF375F;
     public static final int TEMP = 0xFFFFD60A;

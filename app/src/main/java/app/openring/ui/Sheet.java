@@ -66,20 +66,23 @@ final class Sheet {
     static Dialog form(Context c, View content) {
         ScrollView sv = new ScrollView(c);
         int p = Ui.dp(c, 22);
-        content.setPadding(p, p, p, p);
+        content.setPadding(p, Ui.dp(c, 8), p, p);
         sv.addView(content);
         return frame(c, sv, false);
     }
 
-    private static Dialog frame(Context c, View content, boolean tall) {
+    static Dialog frame(Context c, View body, boolean tall) {
         final Dialog s = new Dialog(c);
         s.requestWindowFeature(Window.FEATURE_NO_TITLE);
         android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.blend(Ui.CARD, 0xFFFFFFFF, 0.07f), Ui.dp(c, 28));
         bg.setStroke(Ui.dp(c, 1), Ui.alpha(0xFFFFFFFF, 0.16f));
+        LinearLayout content = Ui.vbox(c);
+        content.addView(Drag.handle(c), Ui.sized(c, -1, Drag.HANDLE));
+        content.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, tall ? 0 : ViewGroup.LayoutParams.WRAP_CONTENT, tall ? 1 : 0));
         content.setBackground(bg);
         content.setClipToOutline(true);
         content.setClickable(true);
-        FrameLayout around = new FrameLayout(c);
+        Drag around = new Drag(c, s, content);
         int edge = Ui.dp(c, 12), wide = c.getResources().getDisplayMetrics().widthPixels, high = c.getResources().getDisplayMetrics().heightPixels;
         around.setPadding(edge, tall ? high / 9 : edge, edge, Ui.dp(c, 10));
         around.addView(content, new FrameLayout.LayoutParams(Math.min(wide - 2 * edge, Ui.dp(c, 480)), tall ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -95,6 +98,7 @@ final class Sheet {
         w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
         w.setGravity(Gravity.BOTTOM);
         w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, tall ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT);
+        w.setWindowAnimations(android.R.style.Animation_InputMethod); // slides up from the bottom, and down again
         // the list shrinks above the keyboard, which opens on a tap into the search field and not before
         w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
         return s;
@@ -105,7 +109,7 @@ final class Sheet {
         final Dialog s = frame(c, box, search);
         int p = Ui.dp(c, 22);
         LinearLayout head = Ui.hbox(c);
-        head.setPadding(p, Ui.dp(c, 14), Ui.dp(c, 10), 0);
+        head.setPadding(p, Ui.dp(c, 4), Ui.dp(c, 10), 0);
         LinearLayout words = Ui.vbox(c);
         words.addView(Ui.h2(c, title));
         if (sub != null) words.addView(Ui.text(c, sub, 13, Ui.TEXT_2, Ui.REGULAR));

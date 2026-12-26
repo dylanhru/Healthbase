@@ -261,7 +261,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
             row.setPadding(0, Ui.dp(this, 8), 0, 0);
             row.addView(Ui.text(this, names[i], 14, Ui.TEXT, Ui.REGULAR), Ui.weight(1));
             String state = featureModes[i] < 0 ? "?" : featureModes[i] == 0 ? "Off" : "On";
-            TextView t = Ui.smallButton(this, state, featureModes[i] > 0 ? Ui.READY : Ui.TEXT_2);
+            TextView t = Ui.smallButton(this, state, featureModes[i] > 0 ? Ui.GOOD : Ui.TEXT_2);
             t.setMinWidth(Ui.dp(this, 64));
             t.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -288,7 +288,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
             row.addView(t);
             feat.addView(row, Ui.matchWrap());
         }
-        small(feat, "Read from ring", Ui.READY, new Runnable() {
+        small(feat, "Read from ring", Ui.GOOD, new Runnable() {
             @Override
             public void run() {
                 readFromRing();
@@ -390,7 +390,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         help.addView(Ui.caption(this, "Help and diagnostics"));
         help.addView(Ui.body(this, "Data check follows your data from the ring to the screens and shows where it stops. Safe to share. "
                 + "Re analyse works out all nights and days again from the stored ring data. With a long history this can take a few minutes."));
-        pair(help, "Data check and log", Ui.READY, new Runnable() {
+        pair(help, "Data check and log", Ui.GOOD, new Runnable() {
             @Override
             public void run() {
                 startActivity(new Intent(SettingsActivity.this, LogActivity.class));

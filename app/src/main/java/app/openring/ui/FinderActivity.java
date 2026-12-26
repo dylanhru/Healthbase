@@ -630,7 +630,7 @@ public final class FinderActivity extends Activity implements SensorEventListene
         }
         if (linked()) {
             bandText.setText("Connected");
-            issue("The ring is connected to this phone right now (a sync, Live or another app), so it is within Bluetooth range, "
+            issue("The ring is connected to this phone right now (a sync, Live data or another app), so it is within Bluetooth range, "
                     + "about 10 m. While connected it stops sending the signal this meter listens to; the meter carries on when the connection ends.", null, null);
             return;
         }
@@ -846,7 +846,7 @@ public final class FinderActivity extends Activity implements SensorEventListene
         } else if (spot == null && walk.covered()) {
             // enough of the room, but the ring was hardly heard
             b.append("\nThe ring was heard for only ").append(Texts.count((long) Math.floor(walk.heardSeconds()), "second", "seconds")).append(" of the walk; the circle needs ")
-                    .append(SearchWalk.MIN_BINS / 2).append(". While a sync, Live or another app is connected to the ring, it sends no signal.");
+                    .append(SearchWalk.MIN_BINS / 2).append(". While a sync, Live data or another app is connected to the ring, it sends no signal.");
             if (linked()) b.append(" It is connected to this phone right now.");
             else if (prox.band() == Proximity.NOT_HEARD) b.append(" This phone does not hear it right now.");
         } else if (spot == null) {

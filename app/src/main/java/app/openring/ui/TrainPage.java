@@ -47,7 +47,7 @@ import app.openring.data.Workouts;
 final class TrainPage {
     private TrainPage() {}
 
-    static final int COLOR = Ui.READY;
+    static final int COLOR = Ui.GOOD;
     /** Lifts with their own progress tile. */
     private static final String[] KEY_LIFTS = {"pullup", "dip", "pseudo", "pike", "lsit", "squat", "rdl", "frontlever"};
     /** The session picked by hand, null for the suggested one. */

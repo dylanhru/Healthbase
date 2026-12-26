@@ -63,7 +63,7 @@ public final class LiveActivity extends Activity implements RingManager.LiveList
         LinearLayout tiles = Ui.card(this);
         LinearLayout r1 = Ui.hbox(this), r2 = Ui.hbox(this);
         hrV = tile(r1, "Heart rate", "bpm", Ui.HEART);
-        hrvV = tile(r1, "HRV (RMSSD)", "ms", Ui.READY);
+        hrvV = tile(r1, "HRV (RMSSD)", "ms", Ui.GOOD);
         spo2V = tile(r2, "Blood oxygen", "%", Ui.OXY);
         tempV = tile(r2, "Sensor temp", "°C", Ui.TEMP);
         tiles.addView(r1);

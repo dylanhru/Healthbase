@@ -17,7 +17,7 @@ import app.openring.data.Watch;
 final class Devices {
     private Devices() {}
 
-    static final int RING = Ui.SLEEP, WATCH = Ui.READY;
+    static final int RING = Ui.SLEEP, WATCH = Ui.GOOD;
     static final String[] ALL = {"asleep_min", "rhr", "hrv", "spo2", "breath", "temp_dev", "steps"};
 
     static String name(String field) {

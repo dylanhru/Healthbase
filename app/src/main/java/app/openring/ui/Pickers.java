@@ -5,7 +5,6 @@ import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
 import android.widget.LinearLayout;
 import android.widget.NumberPicker;
 import android.widget.TextView;
@@ -34,15 +33,10 @@ final class Pickers {
 
     /** The sheet with its bar; {@code save} runs before it closes. */
     private static Dialog sheet(Context c, String title, View content, int color, final Runnable save) {
-        final Dialog s = new Dialog(c);
-        s.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout box = Ui.vbox(c);
-        float r = Ui.dp(c, 28);
-        android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.CARD, 0);
-        bg.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
-        box.setBackground(bg);
+        final Dialog s = Sheet.frame(c, box, false);
         int p = Ui.dp(c, 18);
-        box.setPadding(p, Ui.dp(c, 12), p, Ui.dp(c, 22));
+        box.setPadding(p, 0, p, Ui.dp(c, 18));
         LinearLayout bar = Ui.hbox(c);
         bar.addView(end(c, "Close", Ui.TEXT_2, Gravity.START, new View.OnClickListener() {
             @Override
@@ -62,11 +56,6 @@ final class Pickers {
         }), Ui.sized(c, 72, 48));
         box.addView(bar, Ui.matchWrap());
         box.addView(content, Ui.matchWrap());
-        s.setContentView(box);
-        Window w = s.getWindow();
-        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
-        w.setGravity(Gravity.BOTTOM);
-        w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         return s;
     }
 

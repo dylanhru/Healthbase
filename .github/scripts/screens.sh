@@ -128,7 +128,14 @@ adb shell input keyevent KEYCODE_BACK; adb shell input keyevent KEYCODE_BACK
 launch --ei tab 9 --ei train_view 1 --es day "$(date -d '2 days' +%F)"; shot train-planned
 launch --ei tab 0; sleep 2
 tap_text More;                            shot more 2
-adb shell input keyevent KEYCODE_BACK
+# a short pull leaves a sheet open, a long one closes it
+on_screen() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | grep -q "text=\"$1\""; }
+adb shell input swipe 540 1500 540 1620 600; sleep 1
+on_screen "Sync now" || { echo "::error::a short pull closed the sheet"; exit 1; }
+adb shell input swipe 540 1300 540 2100 250; sleep 1
+if on_screen "Sync now"; then echo "::error::pulling the sheet down did not close it"; exit 1; fi
+# pulling the page down shows the sign (the demo has nothing to sync)
+adb shell input swipe 540 700 540 1500 4000 & sleep 3; shot pull 0; wait $!; sleep 4
 tap_text Log;                             shot log-sheet 2
 adb shell input keyevent KEYCODE_BACK
 launch --ei tab 9 --ei train_view 1 --es day "$(date -d 'yesterday' +%F)"; sleep 2

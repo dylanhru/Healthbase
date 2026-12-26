@@ -48,7 +48,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
 
     private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_sleep, R.drawable.ic_readiness, R.drawable.ic_activity, R.drawable.ic_heart, R.drawable.ic_screen, R.drawable.ic_combined,
             R.drawable.ic_caffeine, R.drawable.ic_live, R.drawable.ic_train};
-    private static final String[] LABELS = {"Overview", "Sleep", "Ready", "Activity", "Body", "Screen", "All", "Caffeine", "Live", "Train"};
+    private static final String[] LABELS = {"Overview", "Sleep", "Ready", "Activity", "Body", "Screen", "All", "Caffeine", "Live data", "Train"};
     private static final int[] COLORS = {Ui.TEXT, Ui.SLEEP, Ui.READY, Ui.ACTIVE, Ui.HEART, Ui.OXY, Ui.TEXT, Pages.CAFFEINE_COLOR, Ui.HEART, TrainPage.COLOR};
     /** The order they are shown in, the same as in Healthbase; the numbers stay because the screen test opens tabs by them. */
     private static final int[] ORDER = {Pages.TODAY, Pages.SLEEP, Pages.READINESS, Pages.TRAIN, Pages.ACTIVITY, Pages.BODY, Pages.CAFFEINE, Pages.LIVE, Pages.SCREEN, Pages.COMBINED};
@@ -80,7 +80,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         LinearLayout root = Ui.vbox(this);
         root.setBackgroundColor(Ui.BG);
 
-        // header: date navigation and sync; Settings is in the More sheet
+        // header: date navigation; Sync and Settings are in the More sheet
         LinearLayout header = Ui.hbox(this);
         int p = Ui.dp(this, 12);
         header.setPadding(p, Ui.dp(this, 10), p, Ui.dp(this, 4));
@@ -109,12 +109,6 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 stepDay(date.plusDays(1));
             }
         }));
-        header.addView(iconButton(R.drawable.ic_sync, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                sync();
-            }
-        }));
         root.addView(header);
 
         // status strip
@@ -133,7 +127,12 @@ public final class MainActivity extends Activity implements RingManager.Listener
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
-        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(new Pull(this, scroll, new Runnable() {
+            @Override
+            public void run() {
+                sync();
+            }
+        }), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         // the footer floats over the page as a glass pill; on a tablet it stays as wide as on a phone
         final android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
@@ -776,37 +775,29 @@ public final class MainActivity extends Activity implements RingManager.Listener
 
     /** Bottom sheet with the tabs that have no place in the footer. */
     private void showMore() {
-        final android.app.Dialog sheet = new android.app.Dialog(this);
-        sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout list = Ui.vbox(this);
-        float r = Ui.dp(this, 28);
-        android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.blend(Ui.CARD, 0xFFFFFFFF, 0.07f), r);
-        bg.setStroke(Ui.dp(this, 1), Ui.alpha(0xFFFFFFFF, 0.16f));
-        list.setBackground(bg);
-        list.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 20));
-        View grab = new View(this);
-        grab.setBackground(Ui.rounded(Ui.TEXT_3, Ui.dp(this, 3)));
-        LinearLayout.LayoutParams gp = Ui.sized(this, 38, 5);
-        gp.gravity = Gravity.CENTER_HORIZONTAL;
-        gp.setMargins(0, 0, 0, Ui.dp(this, 10));
-        list.addView(grab, gp);
-        for (int i = FOOTER_TABS; i <= ORDER.length; i++) {
-            final int t = i < ORDER.length ? ORDER[i] : -1; // after the tabs: Settings
+        list.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 14));
+        ScrollView all = new ScrollView(this);
+        all.addView(list);
+        final android.app.Dialog sheet = Sheet.frame(this, all, false);
+        for (int i = FOOTER_TABS; i <= ORDER.length + 1; i++) {
+            final int t = i < ORDER.length ? ORDER[i] : i == ORDER.length ? -2 : -1; // after the tabs: Sync, then Settings
             LinearLayout row = Ui.hbox(this);
             row.setPadding(Ui.dp(this, 24), Ui.dp(this, 14), Ui.dp(this, 24), Ui.dp(this, 14));
             row.setBackground(Ui.touch(this, 0));
             ImageView icon = new ImageView(this);
-            icon.setImageResource(t < 0 ? R.drawable.ic_settings : ICONS[t]);
+            icon.setImageResource(t == -2 ? R.drawable.ic_sync : t < 0 ? R.drawable.ic_settings : ICONS[t]);
             icon.setImageTintList(ColorStateList.valueOf(t < 0 ? Ui.TEXT_2 : COLORS[t]));
             row.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
-            TextView label = Ui.text(this, t < 0 ? "Settings" : LABELS[t], 16, t == tab ? COLORS[t] : Ui.TEXT, Ui.MEDIUM);
+            TextView label = Ui.text(this, t == -2 ? "Sync now" : t < 0 ? "Settings" : LABELS[t], 16, t == tab ? COLORS[t] : Ui.TEXT, Ui.MEDIUM);
             label.setPadding(Ui.dp(this, 18), 0, 0, 0);
             row.addView(label, Ui.weight(1));
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     sheet.dismiss();
-                    if (t < 0) startActivity(new Intent(MainActivity.this, SettingsActivity.class));
+                    if (t == -2) sync();
+                    else if (t < 0) startActivity(new Intent(MainActivity.this, SettingsActivity.class));
                     else go(t);
                 }
             });
@@ -835,21 +826,6 @@ public final class MainActivity extends Activity implements RingManager.Listener
             }
         });
         list.addView(close, Ui.matchWrap());
-        FrameLayout around = new FrameLayout(this);
-        int edge = Ui.dp(this, 12);
-        around.setPadding(edge, 0, edge, Ui.dp(this, 10));
-        around.addView(list, new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels - 2 * edge, Ui.dp(this, 480)), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
-        around.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                sheet.dismiss();
-            }
-        });
-        sheet.setContentView(around);
-        Window w = sheet.getWindow();
-        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
-        w.setGravity(Gravity.BOTTOM);
-        w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         sheet.show();
     }
 
@@ -933,7 +909,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     @Override
     public void live() {
         if (Prefs.of(this).demo()) {
-            android.widget.Toast.makeText(this, "Live needs a real ring. Leave the demo in Settings first.", android.widget.Toast.LENGTH_LONG).show();
+            android.widget.Toast.makeText(this, "This needs a real ring. Leave the demo in Settings first.", android.widget.Toast.LENGTH_LONG).show();
             return;
         }
         startActivity(new Intent(this, LiveActivity.class));

@@ -436,16 +436,16 @@ public final class SetupActivity extends Activity {
         final TextView[] buttons = new TextView[3];
         for (int i = 0; i < 3; i++) {
             final int k = i;
-            buttons[i] = Ui.button(this, names[i], i == sex[0] ? Ui.READY : Ui.TEXT_3, false);
+            buttons[i] = Ui.button(this, names[i], i == sex[0] ? Ui.GOOD : Ui.TEXT_3, false);
             buttons[i].setTextSize(13);
             buttons[i].setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     sex[0] = k;
                     for (int j = 0; j < 3; j++) {
-                        TextView nb = Ui.button(SetupActivity.this, names[j], j == k ? Ui.READY : Ui.TEXT_3, false);
+                        TextView nb = Ui.button(SetupActivity.this, names[j], j == k ? Ui.GOOD : Ui.TEXT_3, false);
                         buttons[j].setBackground(nb.getBackground());
-                        buttons[j].setTextColor(j == k ? Ui.READY : Ui.TEXT_3);
+                        buttons[j].setTextColor(j == k ? Ui.GOOD : Ui.TEXT_3);
                     }
                 }
             });

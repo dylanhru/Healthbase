@@ -131,7 +131,7 @@ public final class LogActivity extends Activity {
             card.addView(Ui.body(this, s.detail));
             content.addView(card);
         }
-        TextView repair = Ui.button(this, "Repair: re-date and re-analyse everything", Ui.READY, true);
+        TextView repair = Ui.button(this, "Repair: re-date and re-analyse everything", Ui.GOOD, true);
         repair.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
