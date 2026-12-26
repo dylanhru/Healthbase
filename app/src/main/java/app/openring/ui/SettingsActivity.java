@@ -741,7 +741,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
                 + "A higher version number there means an update; installing it keeps your data.", 12, Ui.TEXT_3, Ui.REGULAR));
     }
 
-    static final String RELEASES = "https://github.com/busssard/OpenRing/releases/latest";
+    static final String RELEASES = "https://github.com/dylanhru/OpenRing/releases/latest";
 
     String version() {
         try {
