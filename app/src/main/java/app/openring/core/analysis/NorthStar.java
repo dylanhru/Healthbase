@@ -16,6 +16,8 @@ public final class NorthStar {
     private NorthStar() {}
 
     public static final int SLEEP_NEED = 450, STEP_GOAL = 8000, CAFFEINE_HOURS = 9;
+    /** The last meal ends three hours before bed; under 200 kcal it is a snack or a drink. */
+    public static final int DINNER_BEFORE = 180, MEAL = 200;
     /** Sessions start between 6 and 7 am, 45 minutes after getting up. */
     public static final int TRAIN_FROM = 360, TRAIN_TO = 420, UP_BEFORE = 45;
 
@@ -303,6 +305,59 @@ public final class NorthStar {
                 : drinks.size() < 4 ? "Log every drink for seven days. Only then can late caffeine be compared with your sleep."
                 : "Stay under 400 mg a day, and try one day without.";
         return new Star(goal, why, week, urgent);
+    }
+
+    private static String tens(double kcal) {
+        return whole((int) (kcal / 10 + 0.5) * 10);
+    }
+
+    /** A time after midnight belongs to the evening before, because days start at 4 am. */
+    private static int evening(int minute) {
+        return minute < 240 ? minute + 1440 : minute;
+    }
+
+    /**
+     * {@code meals}: {days ago, minute of the day, kcal or NaN while unknown} of the last seven days, today
+     * included. No calorie target: that is for the person to set.
+     */
+    public static Star food(List<double[]> meals, Bed bed, int minute) {
+        int target = bed == null ? -60 : bed.goal, cut = 1440 + target - DINNER_BEFORE, logged = 0, late = 0, full = 0;
+        boolean[] any = new boolean[7], lateDay = new boolean[7], known = new boolean[7];
+        double[] total = new double[7];
+        for (double[] m : meals) {
+            int d = (int) m[0];
+            any[d] = true;
+            if (Double.isNaN(m[2])) continue;
+            known[d] = true;
+            total[d] += m[2];
+            lateDay[d] |= evening((int) m[1]) > cut && m[2] >= MEAL;
+        }
+        double avg = 0;
+        for (int d = 0; d < 7; d++) {
+            if (any[d]) logged++;
+            if (lateDay[d]) late++;
+            if (d > 0 && known[d]) {
+                full++;
+                avg += total[d];
+            }
+        }
+        if (logged < 3) {
+            return new Star(any[0] ? "Log your next meal too" : "Take a photo of your next meal",
+                    logged + " of the last 7 days " + (logged == 1 ? "has" : "have") + " food logged. One photo or a few words are enough, the calories follow later.",
+                    "Log food on five of the next seven days. Then the goals here come from your own meals.", 1);
+        }
+        String base = bed == null ? "a bedtime around 11 pm" : "your bedtime goal of " + clock(target), today = known[0] ? " Today stands at about " + tens(total[0]) + " kcal." : "", goal, why;
+        if (evening(minute) > cut) {
+            goal = "No more big meals tonight";
+            why = "It is past " + clock(cut) + ", three hours before " + base + ". Eating late can make sleep lighter, so keep it small if you are hungry." + today;
+        } else {
+            goal = "Finish dinner by " + clock(cut);
+            why = "That is three hours before " + base + ". Eating late can make sleep lighter." + today;
+        }
+        String week = late >= 2 ? "You had a meal after " + clock(cut) + " on " + late + " of the last 7 days. Move those earlier where you can."
+                : logged < 5 || full < 3 ? "Log food on five of the next seven days, so your average means something."
+                : "Your logged days average about " + tens(avg / full) + " kcal. Weigh yourself twice this week to see which way that takes you.";
+        return new Star(goal, why, week, late >= 4 ? 2 : late > 0 ? 1 : 0);
     }
 
     /** About a fifth less, in quarter hours. */

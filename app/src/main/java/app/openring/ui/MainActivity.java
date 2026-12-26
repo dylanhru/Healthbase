@@ -797,7 +797,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private View northStar() {
         app.openring.data.Facts f = data.facts;
         if (f == null || tab == Pages.TRAIN) return null;
-        NorthStar.Star[] of = {null, f.sleep, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live, null, null};
+        NorthStar.Star[] of = {null, f.sleep, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live, null, tab == Pages.FOOD ? f.food(this) : null};
         if (tab != Pages.TODAY) return of[tab] == null ? null : Cards.north(this, of[tab], of[tab].week, COLORS[tab], null);
         // the overview shows what matters most: the goal of one page and the week of the next
         NorthStar.Star[] ranked = f.ranked(app.openring.data.Facts.train(TrainPage.plan(this, data), data.workouts, LocalDate.now(), java.time.ZoneId.systemDefault()));
