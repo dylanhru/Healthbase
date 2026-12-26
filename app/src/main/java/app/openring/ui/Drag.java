@@ -75,8 +75,8 @@ final class Drag extends FrameLayout {
                 if (off || dragging) break;
                 if (dy > slop && dy > Math.abs(dx)) {
                     dragging = true;
-                    downY = e.getY();
-                    dy = 0;
+                    downY += slop; // a quick flick may only report one or two points: none of its way is lost
+                    dy -= slop;
                     // whatever was pressed lets go
                     MotionEvent stop = MotionEvent.obtain(e);
                     stop.setAction(MotionEvent.ACTION_CANCEL);
@@ -94,6 +94,7 @@ final class Drag extends FrameLayout {
         if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
             move(Math.max(0, dy));
         } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+            move(Math.max(0, dy)); // where the finger left, not where it was last seen moving
             speed.computeCurrentVelocity(1000);
             float v = speed.getYVelocity();
             if (v > Ui.dp(getContext(), 700) || v > -Ui.dp(getContext(), 300) && sheet.getTranslationY() > sheet.getHeight() / 3f) close(v);
