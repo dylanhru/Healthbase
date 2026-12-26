@@ -229,7 +229,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
      * and for a new intent, not when a turned screen is recreated:
      * demo (boolean) starts demo mode, tab (int) opens a tab, train_view (int) a view of the Train page, analysis (boolean) unfolds
      * Further analysis on the Sleep page, period (int) picks its range, day (yyyy-mm-dd) a date,
-     * food (boolean) opens the Food page and listens, finder (boolean) opens Find my ring, finder_turn (boolean) with it shows the demo's turn on the
+     * food (boolean) opens the Food page and listens, food_photo (boolean) opens the camera for it, finder (boolean) opens Find my ring, finder_turn (boolean) with it shows the demo's turn on the
      * spot instead of its walk.
      */
     void handleExtras(Intent i) {
@@ -253,6 +253,11 @@ public final class MainActivity extends Activity implements RingManager.Listener
             tab = Pages.FOOD;
             FoodPage.speak(this, this);
         }
+        if (i.getBooleanExtra("food_photo", false)) {
+            i.removeExtra("food_photo");
+            tab = Pages.FOOD;
+            FoodPage.shoot(this);
+        }
         // screen test: open Settings at a card ("stages")
         String section = i.getStringExtra("settings");
         if (section != null) startActivity(new Intent(this, SettingsActivity.class).putExtra("section", section));
@@ -265,6 +270,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     @Override
     protected void onActivityResult(int request, int result, Intent d) {
         super.onActivityResult(request, result, d);
+        if (request == FoodPage.SHOOT) FoodPage.shot(this, this, result);
         if (request == FoodPage.SPEAK) FoodPage.heard(this, this, result, d);
     }
 
@@ -674,10 +680,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
                     }
                 });
             case Pages.FOOD:
-                return new TrainPage.Act(R.drawable.ic_add, "Log food", FoodPage.COLOR, null, new Runnable() {
+                return new TrainPage.Act(R.drawable.ic_camera, "Food photo", FoodPage.COLOR, null, new Runnable() {
                     @Override
                     public void run() {
-                        FoodPage.speak(MainActivity.this, me);
+                        FoodPage.shoot(MainActivity.this);
                     }
                 });
             case Pages.LIVE:
@@ -698,6 +704,12 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private void logSheet() {
         final Pages.Nav me = this;
         java.util.List<Sheet.Item> items = new java.util.ArrayList<Sheet.Item>();
+        items.add(new Sheet.Item(R.drawable.ic_camera, FoodPage.COLOR, "Food photo", "Take a picture, the calories follow later", null, new Runnable() {
+            @Override
+            public void run() {
+                FoodPage.shoot(MainActivity.this);
+            }
+        }));
         items.add(new Sheet.Item(R.drawable.ic_food, FoodPage.COLOR, "Food or drink", "Say what you had, with rough calories", null, new Runnable() {
             @Override
             public void run() {

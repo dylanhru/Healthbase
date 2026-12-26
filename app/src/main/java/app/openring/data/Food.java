@@ -43,6 +43,17 @@ public final class Food {
         sp(c).edit().putString(KEY, FoodLog.add(sp(c).getString(KEY, ""), System.currentTimeMillis(), said)).apply();
     }
 
+    /** Adds a note that is only a photo and returns its id. */
+    static synchronized String addPhoto(Context c) {
+        String own = FoodLog.add(sp(c).getString(KEY, ""), System.currentTimeMillis(), FoodLog.PHOTO);
+        sp(c).edit().putString(KEY, own).commit(); // on disk before the photo gets this name
+        return FoodLog.newest(own);
+    }
+
+    static void forget(Context c, String id) {
+        for (FoodLog.Entry e : entries(c)) if (e.id.equals(id)) change(c, e, null);
+    }
+
     /** A total typed in by hand, or null to delete the note. */
     public static synchronized void change(Context c, FoodLog.Entry e, Integer kcal) {
         sp(c).edit().putString(KEY, FoodLog.change(sp(c).getString(KEY, ""), e, kcal, System.currentTimeMillis() / 1000)).apply();
