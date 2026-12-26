@@ -2364,6 +2364,7 @@ public class CoreTest {
         for (String other : new String[] {"KFC chicken burger", "chicken burger and half my mate's chips", "large chips", "chicken burger without the bun", ""})
             check("not guessed: " + other, FoodWords.match(other, known) == null);
 
+        eating();
         String shot = FoodLog.add("", 1000000000L, "soup"), photoMac = FoodLog.HEAD + "\nl|photo|1|1|Photo\n";
         shot = FoodLog.add(shot, 1000000000L, FoodLog.PHOTO);
         eq("the photo gets the id of its note", FoodLog.newest(shot), "p1000000001");
@@ -2796,5 +2797,70 @@ public class CoreTest {
                 && ClockChange.zone("Asia/Tokyo") != null);
         eq("minutes alone", ClockChange.travel("Asia/Kolkata", "Asia/Kathmandu", oct),
                 "Times this night are in Kathmandu time, 15 minutes ahead of where you slept the night before.");
+    }
+
+    private static java.util.List<Eating.Note> week(double kcal, int from, int to, String text, int... times) {
+        java.util.List<Eating.Note> out = new java.util.ArrayList<Eating.Note>();
+        for (int d = from; d <= to; d++) for (int m : times) out.add(new Eating.Note(d, m, kcal / times.length, text));
+        return out;
+    }
+
+    private static Eating.Facts moves() {
+        Eating.Facts f = new Eating.Facts();
+        for (int i = 0; i < 6; i++) f.active.add(700.0);
+        f.rest = 1800;
+        f.kg = 75;
+        return f;
+    }
+
+    /** The same examples as Healthbase's test_eating.py. */
+    private static void eating() {
+        String food = "Rice and beans";
+        int[] three = {480, 780, 1110};
+        Eating.Facts f = moves();
+        Eating.Summary s = Eating.summary(week(0, 1, 0, food, three), new Eating.Facts());
+        eq("nothing known", s.why, "This needs three complete days of food and your weight. You have 0 complete days of food.");
+        java.util.List<Eating.Note> two = week(2000, 1, 2, food, three);
+        two.add(new Eating.Note(0, 480, 512, "Oats"));
+        s = Eating.summary(two, f);
+        eq("two days are too few", s.why, "This needs three complete days of food. You have 2 complete days of food. So far today you ate about 500 of the 2,500 kcal you burn on a normal day.");
+        eq("no habits yet", s.habits.toString(), "[Too few complete days to judge your habits yet.]");
+        s = Eating.summary(week(2100, 1, 6, food, three), f);
+        eq("the log alone makes it likely", s.title, "You are likely in a calorie deficit");
+        check("numbers of the log", s.why.startsWith("Your 6 complete days average about 2,100 kcal and you burn about 2,500. That is about 400 kcal a day less than you burn."));
+        check("a small deficit", s.todo.startsWith("A small deficit is fine") && s.todo.endsWith("to confirm it.") && s.habits.toString().equals("[Nothing stands out this week.]"));
+        check("a large deficit", Eating.summary(week(1800, 1, 6, food, three), f).todo.startsWith("Eat more. A deficit this large"));
+        eq("balanced", Eating.summary(week(2400, 1, 6, food, three), f).title, "Your calories look balanced");
+        eq("excess", Eating.summary(week(2900, 1, 6, food, three), f).title, "You are likely in a calorie excess");
+        f.light = true;
+        check("light: eat more", Eating.summary(week(2100, 1, 6, food, three), f).todo.startsWith("Eat more. You are light"));
+        check("light: never less", !Eating.summary(week(2900, 1, 6, food, three), f).todo.contains("smaller"));
+        f = moves();
+        f.change = 1.5;
+        s = Eating.summary(week(2000, 1, 6, food, three), f);
+        check("weight goes before the log", s.title.equals("You are in a calorie excess") && s.why.contains("rose by 1.5 kg in four weeks. That is about 400 kcal a day more") && s.why.contains("some food is probably missing") && !s.todo.contains("confirm"));
+        f.change = -2;
+        s = Eating.summary(week(0, 1, 0, food, three), f);
+        check("weight alone", s.title.equals("You are in a calorie deficit") && s.why.contains("about 550 kcal a day less") && s.todo.startsWith("Eat more."));
+        f.change = 0.4;
+        s = Eating.summary(week(3000, 1, 6, food, three), f);
+        check("steady weight", s.title.equals("Your calories are in balance") && s.why.contains("estimates are probably too high"));
+        f = moves();
+        f.late = 3;
+        f.fibre = 12;
+        f.lowBp = true;
+        s = Eating.summary(week(2400, 1, 6, food, 780, 1200), f);
+        check("habits", s.habits.size() == 3 && s.habits.get(0).startsWith("You ate only once or twice on 6 days") && s.habits.get(0).contains("low blood pressure") && s.habits.get(1).contains("on 3 of 7 days") && s.habits.get(2).contains("12 of 30 g"));
+        check("20 minutes later is the same meal", Eating.summary(week(2400, 1, 6, food, 780, 800, 1200), moves()).habits.get(0).startsWith("You ate only"));
+        java.util.List<Eating.Note> low = week(700, 1, 2, food, three);
+        low.addAll(week(2400, 3, 5, food, three));
+        check("low days", Eating.summary(low, moves()).habits.get(0).startsWith("2 days show under 1,000 kcal"));
+        eq("treats", Eating.summary(week(2400, 1, 6, "Burger and chips", three), moves()).habits.toString(), "[You had sweets, soft drinks or fried food on 6 of 7 days. Swap one for fruit, nuts or yoghurt.]");
+        eq("alcohol", Eating.summary(week(2400, 1, 3, "Pasta and a glass of wine", three), moves()).habits.toString(), "[You had alcohol on 3 of 7 days. Keep at least four days without it.]");
+        for (String x : new String[] {"Two beers", "a Gin & tonic"}) check(x, Eating.alcohol(x));
+        for (String x : new String[] {"ginger beer", "salad with red-wine vinegar", "alcohol-free beer"}) check(x, !Eating.alcohol(x));
+        for (String x : new String[] {"Fish and chips", "ice-cream", "Doughnuts"}) check(x, Eating.treat(x));
+        for (String x : new String[] {"rice cakes", "stir-fried beef", "Coke Zero"}) check(x, !Eating.treat(x));
+        eq("energy at rest", Math.round(Wellness.bmr(35, 0, 70)) + " " + Math.round(Wellness.bmr(35, 1, 70)), "1676 1414");
     }
 }

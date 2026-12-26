@@ -17,6 +17,7 @@ import java.util.Map;
 
 import app.openring.core.analysis.AllScreens;
 import app.openring.core.analysis.Combine;
+import app.openring.core.analysis.Eating;
 import app.openring.core.analysis.NorthStar;
 import app.openring.core.analysis.Sleeps;
 import app.openring.core.training.Training;
@@ -35,8 +36,8 @@ public final class Facts {
     private NorthStar.Diet diet = new NorthStar.Diet();
     private int after = NorthStar.NEVER;
 
-    /** A day with fewer kcal logged is most likely missing meals. */
-    private static final int FULL_DAY = 1000;
+    /** Energy burned and weight, for the calorie balance. */
+    private final Eating.Facts eating = new Eating.Facts();
     private final NorthStar.Signs signs = new NorthStar.Signs();
 
     /** This week in numbers, food read fresh so a meal just logged counts at once. */
@@ -48,7 +49,7 @@ public final class Facts {
         double sum = 0, grams = 0;
         int known = 0;
         for (int i = 1; i < 7; i++) {
-            if (kcal[i] < FULL_DAY) continue;
+            if (kcal[i] < Eating.FULL_DAY) continue;
             signs.full++;
             sum += kcal[i];
             if (Double.isNaN(fibre[i])) continue;
@@ -100,8 +101,25 @@ public final class Facts {
         return new NorthStar.Star(p.goal, p.why, p.week, p.state != Training.Plan.GO ? 0 : gap >= 4 ? 2 : 1);
     }
 
+    /** Deficit or excess, and the habits to watch. Worked out when it is shown, like {@link #food}. */
+    public Eating.Summary eating(Context c) {
+        NorthStar.Signs s = signs(c);
+        eating.late = s.late;
+        eating.fibre = s.fibre;
+        eating.fibreGoal = diet.fibre;
+        eating.lowBp = diet.lowBp;
+        List<Eating.Note> notes = new ArrayList<Eating.Note>();
+        meals(c, notes);
+        return Eating.summary(notes, eating);
+    }
+
     /** Food eaten in the last seven days as {days ago, minute, kcal}. */
     private static List<double[]> meals(Context c) {
+        return meals(c, new ArrayList<Eating.Note>());
+    }
+
+    /** The same with its words added to {@code notes}. */
+    private static List<double[]> meals(Context c, List<Eating.Note> notes) {
         ZoneId z = ZoneId.systemDefault();
         ZonedDateTime t = ZonedDateTime.now(z);
         LocalDate day = t.minusHours(Caffeine.DAY_STARTS).toLocalDate();
@@ -109,7 +127,10 @@ public final class Facts {
         for (app.openring.core.analysis.FoodLog.Entry e : Food.entries(c)) {
             ZonedDateTime at = Instant.ofEpochSecond(e.at).atZone(z);
             long ago = ChronoUnit.DAYS.between(at.minusHours(Caffeine.DAY_STARTS).toLocalDate(), day);
-            if (ago >= 0 && ago < 7) meals.add(new double[] {ago, at.getHour() * 60 + at.getMinute(), (e.low + e.high) / 2});
+            if (ago < 0 || ago >= 7) continue;
+            int m = at.getHour() * 60 + at.getMinute();
+            meals.add(new double[] {ago, m, (e.low + e.high) / 2});
+            notes.add(new Eating.Note((int) ago, m, (e.low + e.high) / 2, e.said + " " + e.foods));
         }
         return meals;
     }
@@ -209,6 +230,10 @@ public final class Facts {
         if (train) diet.then = f.gym.start;
         if (planned.contains(first.plusDays(2))) f.after = f.gym.start;
         diet.day = first.toEpochDay();
+        for (int i = 1; i < 8; i++) {
+            double burned = Json.d(days.get(first.minusDays(i).toString()), "active_kcal");
+            if (burned > 0) f.eating.active.add(burned);
+        }
         diet.fibre = Prefs.of(c).sex() == 1 ? 25 : 30; // Australian advice: 30 g for men, 25 g for women
         diet.lowBp = Prefs.of(c).lowBp();
         NorthStar.Signs s = f.signs;
@@ -237,9 +262,15 @@ public final class Facts {
             diet.kg = Double.isNaN(mean) ? weights.get(weights.size() - 1)[1] : mean;
             diet.trend = Double.isNaN(change) ? 0 : change / diet.kg * 100;
             double tall = Prefs.of(c).heightCm() / 100.0;
-            if (diet.kg / (tall * tall) < 20) diet.trend = Math.min(diet.trend, 0); // light already: never a reason to eat less
+            f.eating.kg = diet.kg;
+            f.eating.light = diet.kg / (tall * tall) < 20;
+            f.eating.rest = app.openring.core.analysis.Wellness.bmr(Prefs.of(c).age(), Prefs.of(c).sex(), diet.kg);
+            if (f.eating.light) diet.trend = Math.min(diet.trend, 0); // light already: never a reason to eat less
             s.kg = diet.kg;
-            if (System.currentTimeMillis() / 1000.0 - weights.get(weights.size() - 1)[0] < 15 * 86400) s.trend = diet.trend;
+            if (System.currentTimeMillis() / 1000.0 - weights.get(weights.size() - 1)[0] < 15 * 86400) {
+                s.trend = diet.trend;
+                f.eating.change = change;
+            }
         }
         if (train && bed != null && f.gym.start - NorthStar.UP_BEFORE < bed.wake) bed = NorthStar.bedtime(nights, f.gym.start - NorthStar.UP_BEFORE, 1);
         f.bed = bed;

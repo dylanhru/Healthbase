@@ -49,6 +49,15 @@ final class Cards {
         return north(c, "\u2726 North Star, next 24 hours", s.goal, s.why, s.ways, week, color, extra);
     }
 
+    static View bullet(Context c, String text, int color) {
+        LinearLayout row = Ui.hbox(c);
+        row.setGravity(Gravity.TOP);
+        row.setPadding(0, Ui.dp(c, 5), 0, 0);
+        row.addView(Ui.text(c, "\u2022", 14, color == Ui.TEXT ? Ui.TEXT_2 : color, Ui.MEDIUM), new LinearLayout.LayoutParams(Ui.dp(c, 16), LinearLayout.LayoutParams.WRAP_CONTENT));
+        row.addView(Ui.text(c, text, 14, Ui.TEXT, Ui.REGULAR), Ui.weight(1));
+        return row;
+    }
+
     static LinearLayout north(Context c, String eyebrow, String goal, String why, String[] ways, String week, int color, View extra) {
         LinearLayout card = Ui.card(c);
         android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.blend(Ui.CARD, color, 0.13f), Ui.dp(c, 26));
@@ -75,14 +84,7 @@ final class Cards {
         if (ways != null && ways.length > 0) {
             card.addView(Ui.gap(c, 12));
             card.addView(Ui.text(c, app.openring.core.analysis.Goals.heading(goal), 13, Ui.TEXT, Ui.MEDIUM));
-            for (String w : ways) {
-                LinearLayout row = Ui.hbox(c);
-                row.setGravity(Gravity.TOP);
-                row.setPadding(0, Ui.dp(c, 5), 0, 0);
-                row.addView(Ui.text(c, "\u2022", 14, color == Ui.TEXT ? Ui.TEXT_2 : color, Ui.MEDIUM), new LinearLayout.LayoutParams(Ui.dp(c, 16), LinearLayout.LayoutParams.WRAP_CONTENT));
-                row.addView(Ui.text(c, w, 14, Ui.TEXT, Ui.REGULAR), Ui.weight(1));
-                card.addView(row, Ui.matchWrap());
-            }
+            for (String w : ways) card.addView(bullet(c, w, color), Ui.matchWrap());
         }
         if (extra != null) {
             card.addView(Ui.gap(c, 14));

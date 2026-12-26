@@ -217,6 +217,23 @@ final class FoodPage {
         return card;
     }
 
+    /** Deficit or excess, and the habits to watch, inside the page's North Star. */
+    static View eating(Context c, app.openring.core.analysis.Eating.Summary s) {
+        LinearLayout box = Ui.vbox(c);
+        box.addView(Ui.divider(c));
+        box.addView(Ui.text(c, "Calories this week", 13, Ui.TEXT, Ui.MEDIUM));
+        box.addView(Ui.gap(c, 4));
+        box.addView(Ui.text(c, s.title, 17, Ui.TEXT, Ui.MEDIUM));
+        box.addView(Ui.gap(c, 4));
+        box.addView(Ui.body(c, s.why));
+        box.addView(Ui.gap(c, 6));
+        box.addView(Ui.body(c, s.todo));
+        box.addView(Ui.gap(c, 14));
+        box.addView(Ui.text(c, "Habits to watch", 13, Ui.TEXT, Ui.MEDIUM));
+        for (String h : s.habits) box.addView(Cards.bullet(c, h, COLOR), Ui.matchWrap());
+        return box;
+    }
+
     /** Fibre today against the target, a hint for the rest, and the last two weeks. */
     private static View fibre(Context c, List<FoodLog.Entry> all, app.openring.data.Facts facts) {
         double[] about = facts.fibreAverage(c), days = new double[14];

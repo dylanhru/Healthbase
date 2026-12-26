@@ -912,7 +912,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         if (f == null || tab == Pages.TRAIN) return out;
         if (tab != Pages.TODAY) {
             NorthStar.Star[] of = {null, f.sleep, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live, null, tab == Pages.FOOD ? f.food(this) : null};
-            if (of[tab] != null) out.add(Cards.north(this, of[tab], of[tab].week, COLORS[tab], tab == Pages.CAFFEINE ? Cards.markButton(this, this, false) : null));
+            if (of[tab] != null) out.add(Cards.north(this, of[tab], of[tab].week, COLORS[tab], tab == Pages.CAFFEINE ? Cards.markButton(this, this, false) : tab == Pages.FOOD ? FoodPage.eating(this, f.eating(this)) : null));
             return out;
         }
         app.openring.core.training.Training.Plan plan = TrainPage.plan(this, data);
