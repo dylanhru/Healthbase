@@ -26,7 +26,7 @@ public final class MotionCheck extends Game {
 
     @Override
     public void draw(Canvas c) {
-        c.drawColor(0xFF0A0E17);
+        c.drawColor(0xFF08080A);
         float cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.42f;
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(2);

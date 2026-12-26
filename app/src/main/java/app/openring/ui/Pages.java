@@ -125,6 +125,7 @@ public final class Pages {
             });
             e.addView(b, Ui.matchWrap());
             root.addView(e);
+            if (d.hasWatch()) root.addView(keyMetrics(c, d)); // the watch can have a day the ring missed
         } else {
             LinearLayout digest = Ui.card(c);
             digest.addView(Ui.caption(c, "Your day"));
@@ -134,20 +135,7 @@ public final class Pages {
             digest.addView(Ui.body(c, digest(d)));
             root.addView(digest);
 
-            LinearLayout stats = Ui.card(c);
-            stats.addView(Ui.caption(c, "Key metrics"));
-            JSONObject n = d.night;
-            stats.addView(Ui.statRow(c,
-                    Ui.stat(c, "Total sleep", n == null ? "--" : Ui.hm(Json.d(n, "asleep_min")), "", Ui.SLEEP, "Time asleep last night, naps not counted"),
-                    Ui.stat(c, "Resting HR", Ui.fmt(Json.d(n, "lowest_hr"), 0), "bpm", Ui.HEART, "Lowest heart rate while asleep")));
-            stats.addView(Ui.statRow(c,
-                    Ui.stat(c, "HRV", Ui.fmt(Json.d(n, "avg_hrv"), 0), "ms", Ui.READY, "Average while asleep, higher is calmer"),
-                    // temp_dev is a difference from the usual skin temperature, not a body temperature (issue #32)
-                    Ui.stat(c, "Temp vs usual", signed(Json.d(d.day, "temp_dev")), "°C", Ui.TEMP, "Skin temperature compared with your usual")));
-            stats.addView(Ui.statRow(c,
-                    Ui.stat(c, "Steps", Ui.fmt(Json.d(d.day, "steps"), 0), "est.", Ui.ACTIVE, "Estimated from your movement"),
-                    Ui.stat(c, "Active burn", Ui.fmt(Json.d(d.day, "active_kcal"), 0), "kcal", Ui.ACTIVE, "Calories burned by moving")));
-            root.addView(stats);
+            root.addView(keyMetrics(c, d));
 
             JSONObject radar = d.day == null ? null : d.day.optJSONObject("radar");
             if (radar != null && radar.optBoolean("available")) {
@@ -161,6 +149,9 @@ public final class Pages {
                 root.addView(r);
             }
         }
+
+        root.addView(Devices.averages(c, d));
+        root.addView(Devices.status(c, d));
 
         LinearLayout live = Ui.card(c);
         LinearLayout lr = Ui.hbox(c);
@@ -184,6 +175,27 @@ public final class Pages {
         foot.setPadding(0, Ui.dp(c, 4), 0, Ui.dp(c, 16));
         root.addView(foot);
         return root;
+    }
+
+    /** The day's main numbers from ring and watch together; the line under each says which device it is from. */
+    static View keyMetrics(Context c, DayData d) {
+        LinearLayout stats = Ui.card(c);
+        stats.addView(Ui.caption(c, "Key metrics, ring and watch"));
+        stats.addView(Ui.statRow(c, metric(c, d, "asleep_min", "Total sleep", "", Ui.SLEEP), metric(c, d, "rhr", "Resting HR", "bpm", Ui.HEART)));
+        stats.addView(Ui.statRow(c, metric(c, d, "hrv", "HRV", "ms", Ui.READY),
+                // a difference from the usual skin temperature, not a body temperature (issue #32)
+                metric(c, d, "temp_dev", "Temp vs usual", "\u00b0C", Ui.TEMP)));
+        stats.addView(Ui.statRow(c, metric(c, d, "steps", "Steps", "", Ui.ACTIVE),
+                Ui.stat(c, "Active burn", Ui.fmt(Json.d(d.day, "active_kcal"), 0), "kcal", Ui.ACTIVE, "Ring only")));
+        return stats;
+    }
+
+    private static View metric(Context c, DayData d, String field, String label, String unit, int color) {
+        return Ui.stat(c, label, Devices.show(field, d.both(field)), unit, color, Devices.source(d, field));
+    }
+
+    private static void addDevices(LinearLayout root, View card) {
+        if (card != null) root.addView(card);
     }
 
     static final int CAFFEINE_COLOR = 0xFFC9A27A;
@@ -396,6 +408,7 @@ public final class Pages {
         root.addView(hero(c, d.score("sleep"), "Sleep", Ui.SLEEP,
                 n == null ? "No main sleep recorded for this day" : "Total sleep " + Ui.hm(Json.d(n, "asleep_min"))
                         + "  ·  " + Charts.clock(Json.d(n, "start"), nz) + " to " + Charts.clock(Json.d(n, "end"), nz)));
+        addDevices(root, Devices.day(c, d, "asleep_min", "rhr", "hrv", "spo2", "breath"));
         if (!d.recent.isEmpty()) root.addView(recentNights(c, d, nav));
         if (n == null) {
             root.addView(infoCard(c, "About sleep", Explain.SLEEP));
@@ -903,6 +916,7 @@ public final class Pages {
         double active = Json.d(day, "active_kcal"), target = Json.d(day, "target_kcal");
         root.addView(hero(c, d.score("activity_score"), "Activity", Ui.ACTIVE,
                 day == null ? "No activity data for this day" : Ui.fmt(active, 0) + " of " + Ui.fmt(target, 0) + " kcal goal"));
+        addDevices(root, Devices.day(c, d, "steps"));
         if (day == null) return root;
 
         LinearLayout goal = Ui.card(c);
@@ -1264,6 +1278,7 @@ public final class Pages {
         LinearLayout root = Ui.vbox(c);
         JSONObject day = d.day;
         root.addView(rightNow(c, d.now));
+        addDevices(root, Devices.day(c, d, "rhr", "hrv", "spo2", "breath", "temp_dev"));
         LinearLayout hr = Ui.card(c);
         hr.addView(Ui.caption(c, "Heart rate today"));
         // the day's own hours, midnight to midnight as the analysis counted them (23 or 25 on a clock change, issue #22)

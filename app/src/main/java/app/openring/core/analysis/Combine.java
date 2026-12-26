@@ -1,0 +1,37 @@
+package app.openring.core.analysis;
+
+/** Puts the ring's and the watch's value for one day together. NaN means that device has no value. */
+public final class Combine {
+    private Combine() {}
+
+    /** The mean when both devices measured, else the one that did. */
+    public static double average(double ring, double watch) {
+        if (Double.isNaN(ring)) return watch;
+        if (Double.isNaN(watch)) return ring;
+        return (ring + watch) / 2;
+    }
+
+    /** For counts such as steps: a device that was not worn counts too little, so the higher one is closer. */
+    public static double highest(double ring, double watch) {
+        if (Double.isNaN(ring)) return watch;
+        if (Double.isNaN(watch)) return ring;
+        return Math.max(ring, watch);
+    }
+
+    /** True when both measured and they are further apart than the limit. */
+    public static boolean differ(double ring, double watch, double limit) {
+        return Math.abs(ring - watch) > limit;
+    }
+
+    /** Mean of the days that have a value, NaN when none has. */
+    public static double mean(double[] days) {
+        double sum = 0;
+        int n = 0;
+        for (double v : days) {
+            if (Double.isNaN(v)) continue;
+            sum += v;
+            n++;
+        }
+        return n == 0 ? Double.NaN : sum / n;
+    }
+}

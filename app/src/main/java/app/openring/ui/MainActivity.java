@@ -85,7 +85,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 stepDay(date.minusDays(1));
             }
         }));
-        dateLabel = Ui.text(this, "", 18, Ui.TEXT, Ui.MEDIUM);
+        dateLabel = Ui.text(this, "", 20, Ui.TEXT, Ui.MEDIUM);
         dateLabel.setGravity(Gravity.CENTER);
         dateLabel.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -134,9 +134,12 @@ public final class MainActivity extends Activity implements RingManager.Listener
         scroll.setVerticalScrollBarEnabled(false);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
+        View edge = new View(this);
+        edge.setBackgroundColor(Ui.LINE);
+        root.addView(edge, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
         nav = Ui.hbox(this);
-        nav.setBackgroundColor(Ui.CARD);
-        nav.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        nav.setBackgroundColor(Ui.blend(Ui.BG, Ui.CARD, 0.6f));
+        nav.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
         for (int i = 0; i < FOOTER_TABS; i++) nav.addView(navItem(i), Ui.weight(1));
         nav.addView(footerItem(R.drawable.ic_more, "More", new View.OnClickListener() {
             @Override
@@ -533,11 +536,17 @@ public final class MainActivity extends Activity implements RingManager.Listener
         final android.app.Dialog sheet = new android.app.Dialog(this);
         sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout list = Ui.vbox(this);
-        float r = Ui.dp(this, 20);
+        float r = Ui.dp(this, 28);
         android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.CARD, 0);
         bg.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
         list.setBackground(bg);
-        list.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 16));
+        list.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 20));
+        View grab = new View(this);
+        grab.setBackground(Ui.rounded(Ui.TEXT_3, Ui.dp(this, 3)));
+        LinearLayout.LayoutParams gp = Ui.sized(this, 38, 5);
+        gp.gravity = Gravity.CENTER_HORIZONTAL;
+        gp.setMargins(0, 0, 0, Ui.dp(this, 10));
+        list.addView(grab, gp);
         for (int i = FOOTER_TABS; i < ICONS.length; i++) {
             final int t = i;
             int col = i == tab ? COLORS[i] : Ui.TEXT_2;

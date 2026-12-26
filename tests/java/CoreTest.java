@@ -2187,6 +2187,21 @@ public class CoreTest {
         check("text two hours", ClockChange.text(120, "02:00", "04:00").contains("forward 2 hours"));
         check("text without stored times", ClockChange.text(-60, "", null).startsWith("The clocks went back one hour that night. Sleep"));
         travel();
+        combine();
+    }
+
+    static void combine() {
+        double none = Double.NaN;
+        check("both devices: average", app.openring.core.analysis.Combine.average(420, 400) == 410);
+        check("one device: its own value", app.openring.core.analysis.Combine.average(none, 72) == 72
+                && app.openring.core.analysis.Combine.average(50, none) == 50);
+        check("no device: no value", Double.isNaN(app.openring.core.analysis.Combine.average(none, none)));
+        check("steps: the higher count", app.openring.core.analysis.Combine.highest(890, 8938) == 8938
+                && app.openring.core.analysis.Combine.highest(230, none) == 230);
+        check("differ needs both", app.openring.core.analysis.Combine.differ(50, 72, 10)
+                && !app.openring.core.analysis.Combine.differ(50, 55, 10) && !app.openring.core.analysis.Combine.differ(50, none, 10));
+        check("mean skips missing days", app.openring.core.analysis.Combine.mean(new double[] {4000, none, 6000}) == 5000
+                && Double.isNaN(app.openring.core.analysis.Combine.mean(new double[] {none})));
     }
 
     static void travel() {

@@ -16,6 +16,8 @@ import app.openring.data.Json;
 /** Everything one screen needs for a date: the day summary, its main sleep, naps and history. */
 public final class DayData {
     public LocalDate date;
+    /** Pixel Watch day summaries by ISO date (never null). */
+    public JSONObject watchDays = new JSONObject();
     public JSONObject day;
     public JSONObject night;
     public final List<JSONObject> naps = new ArrayList<JSONObject>();
@@ -63,7 +65,55 @@ public final class DayData {
             JSONObject o = Json.parse(r[1]);
             if (o != null) d.history.put(r[0], o);
         }
+        try {
+            d.watchDays = app.openring.data.Prefs.of(c).demo() ? app.openring.data.Watch.demo(d.history) : app.openring.data.Watch.days(c);
+        } catch (RuntimeException ignored) {
+        }
         return d;
+    }
+
+    public double ring(String field) {
+        return Json.d(day, field);
+    }
+
+    public double watch(String field) {
+        return Json.d(watchDays.optJSONObject(date.toString()), field);
+    }
+
+    /** Ring and watch together for the selected day. */
+    public double both(String field) {
+        return combine(field, ring(field), watch(field));
+    }
+
+    private static double combine(String field, double r, double w) {
+        return "steps".equals(field) ? app.openring.core.analysis.Combine.highest(r, w) : app.openring.core.analysis.Combine.average(r, w);
+    }
+
+    /** True when the watch has anything for the selected day. */
+    public boolean hasWatch() {
+        return watchDays.optJSONObject(date.toString()) != null;
+    }
+
+    public double[] ringSeries(String field, int n) {
+        return finished(field, series(field, n));
+    }
+
+    public double[] watchSeries(String field, int n) {
+        double[] out = new double[n];
+        for (int i = 0; i < n; i++) out[i] = Json.d(watchDays.optJSONObject(date.minusDays(n - 1 - i).toString()), field);
+        return finished(field, out);
+    }
+
+    public double[] bothSeries(String field, int n) {
+        double[] r = ringSeries(field, n), w = watchSeries(field, n);
+        for (int i = 0; i < n; i++) r[i] = combine(field, r[i], w[i]);
+        return r;
+    }
+
+    /** Today's step count still grows, so it is no full day for an average. */
+    private double[] finished(String field, double[] days) {
+        if ("steps".equals(field) && date.equals(LocalDate.now())) days[days.length - 1] = Double.NaN;
+        return days;
     }
 
     /** Values of a day field for the {@code n} days ending at the selected date (NaN if missing). */

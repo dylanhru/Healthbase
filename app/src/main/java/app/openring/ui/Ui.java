@@ -21,27 +21,27 @@ import java.util.Locale;
 public final class Ui {
     private Ui() {}
 
-    // palette: calm deep night, one accent per pillar
-    public static final int BG = 0xFF0A0E17;
-    public static final int CARD = 0xFF131A27;
-    public static final int CARD_HI = 0xFF1A2333;
-    public static final int LINE = 0xFF263044;
-    public static final int TEXT = 0xFFEEF1F6;
-    public static final int TEXT_2 = 0xFF98A2B5;
-    public static final int TEXT_3 = 0xFF5F6A80;
-    public static final int SLEEP = 0xFF8E9BFF;
-    public static final int READY = 0xFF6BD3B4;
-    public static final int ACTIVE = 0xFFFFB46B;
-    public static final int HEART = 0xFFFF6F86;
-    public static final int TEMP = 0xFFFFD27A;
-    public static final int OXY = 0xFF7CC8FF;
-    public static final int WARN = 0xFFFF8A65;
-    public static final int GOOD = 0xFF6BD3B4;
+    // palette: near black with soft grey surfaces, one bright accent per pillar (the same as Healthbase)
+    public static final int BG = 0xFF08080A;
+    public static final int CARD = 0xFF1A1A1D;
+    public static final int CARD_HI = 0xFF2A2A2E;
+    public static final int LINE = 0xFF35353A;
+    public static final int TEXT = 0xFFF5F5F7;
+    public static final int TEXT_2 = 0xFFAEAEB4;
+    public static final int TEXT_3 = 0xFF85858C;
+    public static final int SLEEP = 0xFF7D7AFF;
+    public static final int READY = 0xFF30D158;
+    public static final int ACTIVE = 0xFFFF9F0A;
+    public static final int HEART = 0xFFFF375F;
+    public static final int TEMP = 0xFFFFD60A;
+    public static final int OXY = 0xFF64D2FF;
+    public static final int WARN = 0xFFFF6961;
+    public static final int GOOD = 0xFF30D158;
 
     public static final int STAGE_AWAKE = 0xFFE9ECF2;
-    public static final int STAGE_REM = 0xFF9CC6FF;
-    public static final int STAGE_LIGHT = 0xFF5D79F2;
-    public static final int STAGE_DEEP = 0xFF2E3B9E;
+    public static final int STAGE_REM = 0xFFA7C7FF;
+    public static final int STAGE_LIGHT = 0xFF7D7AFF;
+    public static final int STAGE_DEEP = 0xFF4B49C8;
 
     public static final Typeface LIGHT = Typeface.create("sans-serif-light", Typeface.NORMAL);
     public static final Typeface REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
@@ -85,8 +85,8 @@ public final class Ui {
     }
 
     public static TextView h1(Context c, String s) {
-        TextView t = text(c, s, 26, TEXT, LIGHT);
-        t.setLetterSpacing(-0.01f);
+        TextView t = text(c, s, 30, TEXT, MEDIUM);
+        t.setLetterSpacing(-0.02f);
         return t;
     }
 
@@ -119,11 +119,19 @@ public final class Ui {
         return l;
     }
 
+    /** Card surface: a faint light from above and a hairline edge. */
+    public static GradientDrawable surface(Context c, float radiusDp) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {blend(CARD, 0xFFFFFFFF, 0.045f), CARD});
+        g.setCornerRadius(dp(c, radiusDp));
+        g.setStroke(Math.max(1, dp(c, 0.6f)), alpha(0xFFFFFFFF, 0.09f));
+        return g;
+    }
+
     /** A rounded surface with padding; children are stacked vertically. */
     public static LinearLayout card(Context c) {
         LinearLayout l = vbox(c);
-        l.setBackground(rounded(CARD, dp(c, 18)));
-        int p = dp(c, 18);
+        l.setBackground(surface(c, 26));
+        int p = dp(c, 20);
         l.setPadding(p, p, p, p);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, 0, 0, dp(c, 12));
@@ -172,7 +180,7 @@ public final class Ui {
 
     /** Pill shaped button. */
     public static TextView button(Context c, String label, int color, boolean filled) {
-        TextView b = text(c, label, 15, filled ? 0xFF0A0E17 : color, MEDIUM);
+        TextView b = text(c, label, 15, filled ? BG : color, MEDIUM);
         b.setGravity(Gravity.CENTER);
         int ph = dp(c, 20), pv = dp(c, 12);
         b.setPadding(ph, pv, ph, pv);
@@ -210,7 +218,8 @@ public final class Ui {
         l.addView(caption(c, label));
         LinearLayout row = hbox(c);
         row.setGravity(Gravity.BOTTOM);
-        TextView v = text(c, value, 24, value.equals("--") ? TEXT_3 : TEXT, LIGHT);
+        TextView v = text(c, value, 28, value.equals("--") ? TEXT_3 : TEXT, LIGHT);
+        v.setLetterSpacing(-0.03f);
         row.addView(v);
         if (unit != null && !unit.isEmpty()) {
             TextView u = text(c, " " + unit, 13, TEXT_2, REGULAR);

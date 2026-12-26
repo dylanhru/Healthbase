@@ -1,6 +1,6 @@
 <resources>
-    <color name="bg">#FF0A0E17</color>
-    <color name="accent">#FF8E9BFF</color>
+    <color name="bg">#FF08080A</color>
+    <color name="accent">#FF7D7AFF</color>
     <color name="icon_bg">#111830</color>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
@@ -9,7 +9,7 @@
         <item name="android:colorPrimaryDark">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
-        <item name="android:textColorPrimary">#FFEEF1F6</item>
-        <item name="android:textColorSecondary">#FF98A2B5</item>
+        <item name="android:textColorPrimary">#FFF5F5F7</item>
+        <item name="android:textColorSecondary">#FFAEAEB4</item>
     </style>
 </resources>

@@ -86,10 +86,15 @@ public final class AutoExport {
 
     /** The dashboard page from the sync folder as text, or null when there is none. */
     public static String dashboard(Context c) {
+        return read(c, DASHBOARD);
+    }
+
+    /** A file of the sync folder as text, or null when there is none. */
+    static String read(Context c, String name) {
         String dir = Prefs.of(c).syncDir();
         if (dir == null) return null;
         try {
-            Uri f = find(c.getContentResolver(), Uri.parse(dir), DASHBOARD);
+            Uri f = find(c.getContentResolver(), Uri.parse(dir), name);
             if (f == null) return null;
             InputStream in = c.getContentResolver().openInputStream(f);
             if (in == null) return null;

@@ -78,7 +78,7 @@ public final class OrbCatcher extends Game {
 
     @Override
     public void draw(Canvas c) {
-        c.drawColor(0xFF0A0E17);
+        c.drawColor(0xFF08080A);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(2);
         p.setColor(0xFF1E2738);

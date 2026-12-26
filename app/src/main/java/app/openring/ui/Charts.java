@@ -59,6 +59,7 @@ public final class Charts {
             this.big = big;
             track.setStyle(Paint.Style.STROKE);
             track.setColor(Ui.LINE);
+            track.setStrokeCap(Paint.Cap.ROUND);
             arc.setStyle(Paint.Style.STROKE);
             arc.setStrokeCap(Paint.Cap.ROUND);
             num.setColor(Ui.TEXT);
@@ -77,12 +78,19 @@ public final class Charts {
             float stroke = size * (big ? 0.06f : 0.085f);
             track.setStrokeWidth(stroke);
             arc.setStrokeWidth(stroke);
-            float pad = stroke / 2 + 2;
+            float pad = stroke * 0.85f + 2; // room for the glow
             oval.set((w - size) / 2 + pad, (h - size) / 2 + pad, (w + size) / 2 - pad, (h + size) / 2 - pad);
             cv.drawArc(oval, 135, 270, false, track);
             if (!Double.isNaN(value) && value >= 0) {
                 arc.setShader(new LinearGradient(oval.left, oval.bottom, oval.right, oval.top, Ui.alpha(color, 0.55f), color, Shader.TileMode.CLAMP));
-                cv.drawArc(oval, 135, (float) (270 * Math.min(1, value / 100.0)), false, arc);
+                float sweep = (float) (270 * Math.min(1, value / 100.0));
+                // a soft glow: the same arc, wider and faint, under the bright one
+                arc.setAlpha(45);
+                arc.setStrokeWidth(stroke * 1.7f);
+                cv.drawArc(oval, 135, sweep, false, arc);
+                arc.setAlpha(255);
+                arc.setStrokeWidth(stroke);
+                cv.drawArc(oval, 135, sweep, false, arc);
             }
             num.setTextSize(size * (big ? 0.30f : 0.32f));
             String t = text != null ? text : Double.isNaN(value) || value < 0 ? "--" : String.valueOf(Math.round(value));
