@@ -845,6 +845,14 @@ public final class MainActivity extends Activity implements RingManager.Listener
     }
 
     /** Bottom sheet with the tabs that have no place in the footer. */
+    private String version() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return ""; // the app always finds itself
+        }
+    }
+
     private void showMore() {
         LinearLayout list = Ui.vbox(this);
         list.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 14));
@@ -853,6 +861,11 @@ public final class MainActivity extends Activity implements RingManager.Listener
         final android.app.Dialog sheet = Sheet.frame(this, all, false);
         for (int i = FOOTER_TABS; i <= ORDER.length + 1; i++) {
             final int t = i < ORDER.length ? ORDER[i] : i == ORDER.length ? -2 : -1; // after the tabs: Sync, then Settings
+            if (t == -2) {
+                TextView version = Ui.text(this, "Version " + version() + " \u00b7 Android", 12, Ui.TEXT_3, Ui.REGULAR);
+                version.setPadding(Ui.dp(this, 24), Ui.dp(this, 10), Ui.dp(this, 24), Ui.dp(this, 4));
+                list.addView(version, Ui.matchWrap());
+            }
             LinearLayout row = Ui.hbox(this);
             row.setPadding(Ui.dp(this, 24), Ui.dp(this, 14), Ui.dp(this, 24), Ui.dp(this, 14));
             row.setBackground(Ui.touch(this, 0));
