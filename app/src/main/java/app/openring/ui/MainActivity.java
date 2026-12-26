@@ -28,7 +28,7 @@ import app.openring.data.Prefs;
 import app.openring.sync.SyncJob;
 import app.openring.sync.SyncService;
 
-/** Home: date navigation, the six tabs (the last one is screen time) and the sync status strip. */
+/** Home: date navigation, the tabs (the later ones behind More) and the sync status strip. */
 public final class MainActivity extends Activity implements RingManager.Listener, Pages.Nav {
     private LocalDate date = LocalDate.now();
     private int tab = Pages.TODAY;
@@ -47,6 +47,8 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_sleep, R.drawable.ic_readiness, R.drawable.ic_activity, R.drawable.ic_heart, R.drawable.ic_screen, R.drawable.ic_combined};
     private static final String[] LABELS = {"Today", "Sleep", "Ready", "Activity", "Body", "Screen", "All"};
     private static final int[] COLORS = {Ui.TEXT, Ui.SLEEP, Ui.READY, Ui.ACTIVE, Ui.HEART, Ui.OXY, Ui.TEXT};
+    /** Tabs with their own place in the footer; the rest are listed in the More sheet. */
+    private static final int FOOTER_TABS = 4;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -135,7 +137,13 @@ public final class MainActivity extends Activity implements RingManager.Listener
         nav = Ui.hbox(this);
         nav.setBackgroundColor(Ui.CARD);
         nav.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
-        for (int i = 0; i < ICONS.length; i++) nav.addView(navItem(i), Ui.weight(1));
+        for (int i = 0; i < FOOTER_TABS; i++) nav.addView(navItem(i), Ui.weight(1));
+        nav.addView(footerItem(R.drawable.ic_more, "More", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showMore();
+            }
+        }), Ui.weight(1));
         root.addView(nav);
         setContentView(root);
         if (demoRun.running) {
@@ -474,7 +482,9 @@ public final class MainActivity extends Activity implements RingManager.Listener
         });
         for (int i = 0; i < nav.getChildCount(); i++) {
             LinearLayout item = (LinearLayout) nav.getChildAt(i);
-            int col = i == tab ? COLORS[i] : Ui.TEXT_3;
+            // the last place is More: lit in the colour of the open tab when that tab lives in the sheet
+            boolean on = i < FOOTER_TABS ? i == tab : tab >= FOOTER_TABS;
+            int col = on ? COLORS[i < FOOTER_TABS ? i : tab] : Ui.TEXT_3;
             ((ImageView) item.getChildAt(0)).setImageTintList(ColorStateList.valueOf(col));
             ((TextView) item.getChildAt(1)).setTextColor(col);
         }
@@ -494,20 +504,68 @@ public final class MainActivity extends Activity implements RingManager.Listener
     }
 
     View navItem(final int i) {
-        LinearLayout item = Ui.vbox(this);
-        item.setGravity(Gravity.CENTER);
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(ICONS[i]);
-        item.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
-        TextView t = Ui.text(this, LABELS[i], 11, Ui.TEXT_3, Ui.MEDIUM);
-        item.addView(t);
-        item.setOnClickListener(new View.OnClickListener() {
+        return footerItem(ICONS[i], LABELS[i], new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 go(i);
             }
         });
+    }
+
+    private View footerItem(int iconRes, String label, View.OnClickListener l) {
+        LinearLayout item = Ui.vbox(this);
+        item.setGravity(Gravity.CENTER_HORIZONTAL);
+        item.setMinimumHeight(Ui.dp(this, 48));
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(iconRes);
+        icon.setImageTintList(ColorStateList.valueOf(Ui.TEXT_3));
+        item.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
+        TextView t = Ui.text(this, label, 11, Ui.TEXT_3, Ui.MEDIUM);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        item.addView(t, Ui.matchWrap());
+        item.setOnClickListener(l);
         return item;
+    }
+
+    /** Bottom sheet with the tabs that have no place in the footer. */
+    private void showMore() {
+        final android.app.Dialog sheet = new android.app.Dialog(this);
+        sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout list = Ui.vbox(this);
+        float r = Ui.dp(this, 20);
+        android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.CARD, 0);
+        bg.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
+        list.setBackground(bg);
+        list.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 16));
+        for (int i = FOOTER_TABS; i < ICONS.length; i++) {
+            final int t = i;
+            int col = i == tab ? COLORS[i] : Ui.TEXT_2;
+            LinearLayout row = Ui.hbox(this);
+            row.setPadding(Ui.dp(this, 24), Ui.dp(this, 14), Ui.dp(this, 24), Ui.dp(this, 14));
+            row.setBackgroundResource(android.R.drawable.list_selector_background);
+            ImageView icon = new ImageView(this);
+            icon.setImageResource(ICONS[i]);
+            icon.setImageTintList(ColorStateList.valueOf(col));
+            row.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
+            TextView label = Ui.text(this, LABELS[i], 16, col, Ui.MEDIUM);
+            label.setPadding(Ui.dp(this, 18), 0, 0, 0);
+            row.addView(label, Ui.weight(1));
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    sheet.dismiss();
+                    go(t);
+                }
+            });
+            list.addView(row, Ui.matchWrap());
+        }
+        sheet.setContentView(list);
+        Window w = sheet.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        w.setGravity(Gravity.BOTTOM);
+        w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sheet.show();
     }
 
     View iconButton(int res, View.OnClickListener l) {
