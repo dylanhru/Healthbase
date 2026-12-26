@@ -34,7 +34,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private LocalDate date = LocalDate.now();
     private int tab = Pages.TODAY;
     private ScrollView scroll;
-    private TextView dateLabel, statusText;
+    private TextView pageLabel, dateLabel, statusText;
     private ImageView before, after, back, forward;
     private ProgressBar statusBar;
     private LinearLayout statusStrip;
@@ -110,7 +110,12 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 stepDay(date.minusDays(1));
             }
         }));
-        dateLabel = Ui.text(this, "", 20, Ui.TEXT, Ui.MEDIUM);
+        LinearLayout titles = Ui.vbox(this); // the page, and under it the day
+        pageLabel = Ui.text(this, "", 20, Ui.TEXT, Ui.MEDIUM);
+        pageLabel.setGravity(Gravity.CENTER);
+        pageLabel.setSingleLine(true);
+        titles.addView(pageLabel, Ui.matchWrap());
+        dateLabel = Ui.text(this, "", 13, Ui.TEXT_2, Ui.REGULAR);
         dateLabel.setGravity(Gravity.CENTER);
         dateLabel.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -120,7 +125,8 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 setDate(LocalDate.now());
             }
         });
-        header.addView(dateLabel, Ui.weight(1));
+        titles.addView(dateLabel, Ui.matchWrap());
+        header.addView(titles, Ui.weight(1));
         header.addView(after = (ImageView) iconButton(R.drawable.ic_chevron_right, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -183,6 +189,12 @@ public final class MainActivity extends Activity implements RingManager.Listener
         fp.setMargins(0, 0, Ui.dp(this, 16), Ui.dp(this, 88));
         frame.addView(fab, fp);
         footer();
+        scroll.getViewTreeObserver().addOnScrollChangedListener(new android.view.ViewTreeObserver.OnScrollChangedListener() {
+            @Override
+            public void onScrollChanged() {
+                narrow();
+            }
+        });
         setContentView(frame);
         // while the keyboard is open the footer would cover the box being typed in
         frame.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
@@ -596,7 +608,9 @@ public final class MainActivity extends Activity implements RingManager.Listener
     /** Back and forward between pages, then the date with its arrows or the name of the page inside a tab. */
     private void header() {
         String sub = subPage();
-        dateLabel.setText(sub == null ? dateTitle(date) : sub);
+        pageLabel.setText(sub == null ? LABELS[tab] : sub);
+        dateLabel.setText(dateTitle(date));
+        dateLabel.setVisibility(sub == null ? View.VISIBLE : View.GONE);
         before.setContentDescription("Day before");
         before.setVisibility(sub == null ? View.VISIBLE : View.GONE);
         boolean older = hop > 0 || sub != null, newer = hop + 1 < stops.size();
@@ -722,6 +736,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
 
     private void button() {
         fab.removeAllViews();
+        fabRest = fabLine = null;
         final TrainPage.Act a = action();
         fab.setVisibility(anything() ? View.VISIBLE : View.GONE);
         if (!anything()) return;
@@ -746,7 +761,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 ip.rightMargin = Ui.dp(this, 8);
                 main.addView(icon, ip);
             }
-            main.addView(Ui.text(this, a.label, 15, ink, Ui.MEDIUM));
+            boolean plain = a.icon == R.drawable.ic_add;
+            TextView fabWords = Ui.text(this, a.label, 15, ink, Ui.MEDIUM);
+            main.addView(fabWords);
+            fabRest = plain ? main : fabWords; // without an icon of its own only the plus is left
             main.setContentDescription(a.label);
             main.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -758,6 +776,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
             View line = new View(this);
             line.setBackgroundColor(Ui.alpha(ink, 0.28f));
             fab.addView(line, new LinearLayout.LayoutParams(Ui.dp(this, 1), Ui.dp(this, 24)));
+            if (fabRest == main) fabLine = line;
         }
         ImageView plus = new ImageView(this);
         int in = Ui.dp(this, 15);
@@ -773,6 +792,16 @@ public final class MainActivity extends Activity implements RingManager.Listener
             }
         });
         fab.addView(plus, Ui.sized(this, 52, 52));
+        narrow();
+    }
+
+    /** Parts of the floating button that go while you read further down, so it covers less of the page. */
+    private View fabRest, fabLine;
+
+    private void narrow() {
+        int want = scroll.getScrollY() > Ui.dp(this, 48) ? View.GONE : View.VISIBLE;
+        if (fabRest != null && fabRest.getVisibility() != want) fabRest.setVisibility(want);
+        if (fabLine != null && fabLine.getVisibility() != want) fabLine.setVisibility(want);
     }
 
     /** One half of the capsule under a finger or a mouse: lighter, in the capsule's own colour. */

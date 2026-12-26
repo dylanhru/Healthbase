@@ -9,6 +9,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
@@ -160,8 +161,8 @@ final class FoodPage {
 
     // ------------------------------------------------- page
 
-    /** Two buttons and today's total, on the Overview and on top of the Food page. */
-    static View card(final Activity a, final Pages.Nav nav, List<FoodLog.Entry> all) {
+    /** Today's total and the buttons to log. {@code photos}: with one for the camera, where the floating button is not that already. */
+    static View card(final Activity a, final Pages.Nav nav, List<FoodLog.Entry> all, boolean photos) {
         LinearLayout card = Ui.card(a);
         card.addView(Ui.caption(a, "Food today"));
         card.addView(Ui.gap(a, 6));
@@ -190,10 +191,63 @@ final class FoodPage {
             }
         });
         for (TextView b : new TextView[] {photo, write}) b.setPadding(Ui.dp(a, 6), b.getPaddingTop(), Ui.dp(a, 6), b.getPaddingBottom());
-        row.addView(photo, Ui.weight(1));
-        row.addView(Ui.gap(a, 0), new LinearLayout.LayoutParams(Ui.dp(a, 8), 1));
+        if (photos) {
+            row.addView(photo, Ui.weight(1));
+            row.addView(Ui.gap(a, 0), new LinearLayout.LayoutParams(Ui.dp(a, 8), 1));
+        }
         row.addView(write, Ui.weight(1));
         card.addView(row);
+        return card;
+    }
+
+    /** Entries that look like one meal logged more than once, each with a button to remove it. */
+    private static View same(final Context c, final Pages.Nav nav, final List<FoodLog.Entry> group) {
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.caption(c, "Same meal?"));
+        card.addView(Ui.gap(c, 6));
+        card.addView(Ui.text(c, "These " + group.size() + " entries look alike", 18, Ui.TEXT, Ui.MEDIUM));
+        double low = 0, high = 0;
+        for (FoodLog.Entry e : group) {
+            low += e.known() ? e.low : 0;
+            high += e.known() ? e.high : 0;
+        }
+        card.addView(Ui.gap(c, 4));
+        card.addView(Ui.body(c, "Together they count as " + FoodLog.span(low, high) + " kcal. Remove what is double."));
+        card.addView(Ui.gap(c, 6));
+        for (final FoodLog.Entry e : group) {
+            LinearLayout row = Ui.hbox(c);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 8));
+            LinearLayout words = Ui.vbox(c);
+            words.addView(Ui.text(c, e.said.equals(FoodLog.PHOTO) && !e.foods.isEmpty() ? e.foods : e.said, 15, Ui.TEXT, Ui.REGULAR));
+            words.addView(Ui.text(c, MainActivity.dateTitle(Instant.ofEpochSecond(e.at).atZone(ZoneId.systemDefault()).toLocalDate()) + ", " + NorthStar.clock(Instant.ofEpochSecond(e.at).atZone(ZoneId.systemDefault()).toLocalTime().toSecondOfDay() / 60)
+                    + (e.known() ? ", " + FoodLog.span(e.low, e.high) + " kcal" : ""), 12, Ui.TEXT_3, Ui.REGULAR));
+            row.addView(words, Ui.weight(1));
+            TextView remove = Ui.smallButton(c, "Remove", Ui.HEART);
+            remove.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (Cards.demo(c)) return;
+                    Food.change(c, e, null);
+                    share(c, nav);
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.leftMargin = Ui.dp(c, 12);
+            row.addView(remove, lp);
+            card.addView(row, Ui.matchWrap());
+        }
+        card.addView(Ui.gap(c, 8));
+        TextView keep = Ui.button(c, "Keep them all", Ui.TEXT_2, false);
+        keep.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (Cards.demo(c)) return;
+                Food.apart(c, group);
+                share(c, nav);
+            }
+        });
+        card.addView(keep, Ui.matchWrap());
         return card;
     }
 
@@ -296,7 +350,8 @@ final class FoodPage {
     static View build(Activity a, Pages.Nav nav, app.openring.data.Facts facts) {
         LinearLayout root = Ui.vbox(a);
         List<FoodLog.Entry> all = Food.entries(a);
-        root.addView(card(a, nav, all));
+        for (List<FoodLog.Entry> g : Food.repeats(a, all)) root.addView(same(a, nav, g));
+        root.addView(card(a, nav, all, false));
         if (facts != null) {
             root.addView(fibre(a, all, facts));
             root.addView(menu(a, facts));

@@ -353,6 +353,11 @@ public final class Facts {
     private static double both(Map<String, JSONObject> days, JSONObject watch, LocalDate d, String field) {
         JSONObject w = watch == null ? null : watch.optJSONObject(d.toString());
         double r = Json.d(days.get(d.toString()), field), v = Json.d(w, field);
+        if ("rhr".equals(field)) {
+            boolean ring = false;
+            for (JSONObject o : days.values()) ring |= !Double.isNaN(Json.d(o, field)); // the last 30 days
+            return Combine.alone(r, v, ring);
+        }
         return "steps".equals(field) ? Combine.steps(r, v, Json.d(w, "ring_only_steps")) : Combine.average(r, v);
     }
 

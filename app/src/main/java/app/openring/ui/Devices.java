@@ -40,7 +40,6 @@ final class Devices {
     /** How far apart the two may be before the average is marked; 0 means never marked. */
     private static double limit(String field) {
         if ("asleep_min".equals(field)) return 90;
-        if ("rhr".equals(field)) return 10;
         if ("hrv".equals(field)) return 25;
         if ("spo2".equals(field) || "breath".equals(field)) return 3;
         if ("temp_dev".equals(field)) return 0.7;
@@ -51,6 +50,7 @@ final class Devices {
     static String source(DayData d, String field) {
         double r = d.ring(field), w = d.watch(field);
         if (Double.isNaN(r) && Double.isNaN(w)) return "No data from ring or watch";
+        if ("rhr".equals(field) && d.ringAround()) return (Double.isNaN(r) ? "No ring night" : "Ring, while asleep") + (Double.isNaN(w) ? "" : ". Watch " + show(field, w));
         if (Double.isNaN(w)) return "Ring only";
         if (Double.isNaN(r)) return "Watch only";
         double only = d.ringOnlySteps(d.date);
@@ -90,7 +90,7 @@ final class Devices {
                     show(f, Combine.mean(d.ringSeries(f, 30))), show(f, Combine.mean(d.watchSeries(f, 30)))));
         }
         card.addView(note(c, "Days with both devices are averaged. Steps are matched by time: the watch count, plus ring steps from times the watch was off. Today's unfinished steps are left out. "
-                + "The ring's resting HR is your lowest while asleep, so the watch normally reads higher."));
+                + "Resting HR is never mixed: the ring gives your lowest while asleep and the watch normally reads higher, so the ring counts and the watch only without one."));
         return card;
     }
 

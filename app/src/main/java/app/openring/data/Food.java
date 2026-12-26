@@ -39,6 +39,17 @@ public final class Food {
         return FoodLog.entries(sp(c).getString(KEY, ""), sp(c).getString(MAC_KEY, null));
     }
 
+    /** Groups of notes that look like one meal logged more than once. */
+    public static List<List<FoodLog.Entry>> repeats(Context c, List<FoodLog.Entry> all) {
+        if (Prefs.of(c).demo()) return FoodLog.repeats("", demo(), all);
+        return FoodLog.repeats(sp(c).getString(KEY, ""), sp(c).getString(MAC_KEY, null), all);
+    }
+
+    /** These notes are different meals after all. */
+    public static synchronized void apart(Context c, List<FoodLog.Entry> notes) {
+        sp(c).edit().putString(KEY, FoodLog.apart(sp(c).getString(KEY, ""), notes, System.currentTimeMillis() / 1000)).apply();
+    }
+
     public static synchronized void add(Context c, String said) {
         if (!app.openring.core.analysis.CaffeineLog.inWords(said).isEmpty()) Prefs.of(c).setNoCoffee(0);
         sp(c).edit().putString(KEY, FoodLog.add(sp(c).getString(KEY, ""), System.currentTimeMillis(), said)).apply();
@@ -86,6 +97,9 @@ public final class Food {
                 }
             }
         }
+        // yesterday's lunch again a few minutes later, for the question about it
+        long at = dayStart(1) + 9 * 3600 + 600;
+        sb.append("\ne|m900|").append(at).append("|700|900|0|Chicken burger||Chicken burger\ns|m11|m900");
         return sb.toString();
     }
 }

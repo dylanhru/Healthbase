@@ -2202,6 +2202,7 @@ public class CoreTest {
         trainingTimes();
         screens();
         mornings();
+        sameMeal();
         sleepSounds();
         sharedSettings();
         stress();
@@ -2606,6 +2607,22 @@ public class CoreTest {
         check("bedtimes before later sessions", late.bedBefore(3) == -15 && early.bedBefore(0) == NorthStar.NEVER);
     }
 
+    /** One meal logged more than once: the lines from the Mac, and what is settled here. */
+    static void sameMeal() {
+        String mac = FoodLog.HEAD + "\ne|m1|1000|100|200|0|Toast||toast\ne|p2|1100|100|200|0|Toast||more toast\ne|p3|1200|300|400|0|Soup||soup\ns|m1|p2", own = "p2|1100||0|more toast";
+        List<FoodLog.Entry> all = FoodLog.entries(own, mac);
+        List<List<FoodLog.Entry>> g = FoodLog.repeats(own, mac, all);
+        check("found, oldest first", g.size() == 1 && g.get(0).size() == 2 && g.get(0).get(0).id.equals("m1"));
+        String gone = FoodLog.change(own, g.get(0).get(0), null, 2000);
+        check("one removed", FoodLog.repeats(gone, mac, FoodLog.entries(gone, mac)).isEmpty());
+        String kept = FoodLog.apart(own, g.get(0), 2000);
+        check("kept", FoodLog.repeats(kept, mac, FoodLog.entries(kept, mac)).isEmpty() && FoodLog.entries(kept, mac).size() == 3);
+        check("told to the Mac", FoodLog.toCsv(kept).contains("\na,m1,2000,,\n") && FoodLog.toCsv(kept).contains("\na,p2,2000,,\n"));
+        kept = FoodLog.change(FoodLog.add(kept, 3000000, "tea"), all.get(0), 350, 3000);
+        check("remembered after other changes", FoodLog.repeats(kept, mac, FoodLog.entries(kept, mac)).isEmpty());
+        check("nothing without the Mac", FoodLog.repeats(own, null, all).isEmpty());
+    }
+
     /** The same examples as test_mornings.py on the Mac. */
     static void mornings() {
         List<NorthStar.Night> week = nights(7, -90, 422, 480);
@@ -2772,6 +2789,8 @@ public class CoreTest {
         check("one device: its own value", app.openring.core.analysis.Combine.average(none, 72) == 72
                 && app.openring.core.analysis.Combine.average(50, none) == 50);
         check("no device: no value", Double.isNaN(app.openring.core.analysis.Combine.average(none, none)));
+        check("resting heart rate is not mixed", app.openring.core.analysis.Combine.alone(50, 72, true) == 50 && Double.isNaN(app.openring.core.analysis.Combine.alone(none, 72, true))
+                && app.openring.core.analysis.Combine.alone(none, 72, false) == 72);
         check("steps: the higher count", app.openring.core.analysis.Combine.highest(890, 9000) == 9000
                 && app.openring.core.analysis.Combine.highest(230, none) == 230);
         check("steps: watch plus ring while the watch was off", app.openring.core.analysis.Combine.steps(300, 5000, 200) == 5200);

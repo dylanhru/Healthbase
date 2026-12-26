@@ -121,6 +121,7 @@ public final class DayData {
 
     /** Ring and watch together for the selected day. */
     public double both(String field) {
+        if ("rhr".equals(field)) return app.openring.core.analysis.Combine.alone(ring(field), watch(field), ringAround());
         return combine(field, ring(field), watch(field), ringOnlySteps(date)) + ("asleep_min".equals(field) ? otherSleep(date) : 0);
     }
 
@@ -133,6 +134,12 @@ public final class DayData {
     /** Ring steps of a day from times the watch recorded nothing, NaN when that is not known. */
     double ringOnlySteps(LocalDate day) {
         return Json.d(watchDays.optJSONObject(day.toString()), "ring_only_steps");
+    }
+
+    /** Whether the ring gave a resting heart rate in the days up to the selected one. */
+    boolean ringAround() {
+        for (double v : series("rhr", app.openring.core.analysis.Combine.ALONE_DAYS)) if (!Double.isNaN(v)) return true;
+        return false;
     }
 
     private static double combine(String field, double r, double w, double ringOnly) {
@@ -156,6 +163,10 @@ public final class DayData {
 
     public double[] bothSeries(String field, int n) {
         double[] r = ringSeries(field, n), w = watchSeries(field, n);
+        if ("rhr".equals(field)) {
+            for (int i = 0; i < n; i++) r[i] = app.openring.core.analysis.Combine.alone(r[i], w[i], ringAround());
+            return r;
+        }
         for (int i = 0; i < n; i++) r[i] = combine(field, r[i], w[i], ringOnlySteps(date.minusDays(n - 1 - i))) + ("asleep_min".equals(field) ? otherSleep(date.minusDays(n - 1 - i)) : 0);
         return r;
     }

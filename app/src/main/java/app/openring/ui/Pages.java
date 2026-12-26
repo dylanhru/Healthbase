@@ -101,7 +101,7 @@ public final class Pages {
         rings.addView(find, fl);
         root.addView(rings);
         if (d.facts != null) root.addView(week(c, d, nav));
-        root.addView(FoodPage.card(c, nav, app.openring.data.Food.entries(c)));
+        root.addView(FoodPage.card(c, nav, app.openring.data.Food.entries(c), true));
         root.addView(caffeineCard(c, nav));
 
         if (d.empty()) {

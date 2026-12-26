@@ -12,7 +12,8 @@ import java.util.Set;
 
 /**
  * Food notes. The phone keeps lines "id|time|kcal|changed|words": kcal is a total typed in here, no words
- * means deleted. Lines "t|id|eaten|changed" move a note to another time. Healthbase sends back every note with its calories, the notes deleted there, and the food library.
+ * means deleted. Lines "t|id|eaten|changed" move a note to another time, lines "a|id|time" say that a note
+ * is a different meal although it looks like another one. Healthbase sends back every note with its calories, the notes deleted there, and the food library.
  */
 public final class FoodLog {
     private FoodLog() {}
@@ -51,6 +52,7 @@ public final class FoodLog {
         StringBuilder sb = new StringBuilder();
         long id = millis, oldest = millis / 1000 - KEEP_DAYS * 86400L;
         for (String[] t : moves(own)) if (number(t[3]) >= oldest) sb.append(String.join("|", t)).append('\n');
+        for (String a : aparts(own)) if (number(a.split("\\|")[2]) >= oldest) sb.append(a).append('\n');
         for (String[] p : rows(own)) {
             if (p[0].equals("p" + id)) id++;
             if (number(p[1]) >= oldest) sb.append(String.join("|", p)).append('\n');
@@ -68,6 +70,7 @@ public final class FoodLog {
     public static String change(String own, Entry e, Integer kcal, long now) {
         StringBuilder sb = new StringBuilder();
         for (String[] t : moves(own)) sb.append(String.join("|", t)).append('\n');
+        for (String a : aparts(own)) sb.append(a).append('\n');
         long at = e.at;
         for (String[] p : rows(own)) {
             if (p[0].equals(e.id)) at = (long) number(p[1]);
@@ -81,6 +84,41 @@ public final class FoodLog {
         StringBuilder sb = new StringBuilder("t|" + e.id + "|" + eaten + "|" + now);
         for (String line : own.split("\n")) if (!line.isEmpty() && !line.startsWith("t|" + e.id + "|")) sb.append('\n').append(line);
         return sb.toString();
+    }
+
+    private static List<String> aparts(String own) {
+        List<String> out = new ArrayList<String>();
+        for (String line : own.split("\n")) if (line.matches("a\\|[pm]\\d+\\|\\d+")) out.add(line);
+        return out;
+    }
+
+    /** These notes are different meals: they are not asked about again. */
+    public static String apart(String own, List<Entry> notes, long now) {
+        StringBuilder sb = new StringBuilder();
+        for (Entry e : notes) sb.append("a|").append(e.id).append('|').append(now).append('\n');
+        return sb.append(own).toString();
+    }
+
+    /** Notes that look like one meal logged more than once, as Healthbase found them, without those removed or settled here since. */
+    public static List<List<Entry>> repeats(String own, String mac, List<Entry> entries) {
+        List<List<Entry>> out = new ArrayList<List<Entry>>();
+        if (mac == null || !mac.startsWith(HEAD)) return out;
+        Set<String> fine = new HashSet<String>();
+        for (String a : aparts(own)) fine.add(a.split("\\|")[1]);
+        for (String line : mac.split("\\r?\\n")) {
+            if (!line.startsWith("s|")) continue;
+            Set<String> ids = new HashSet<String>(java.util.Arrays.asList(line.substring(2).split("\\|")));
+            List<Entry> group = new ArrayList<Entry>();
+            boolean open = false;
+            for (int i = entries.size() - 1; i >= 0; i--) {
+                Entry e = entries.get(i);
+                if (!ids.contains(e.id)) continue;
+                group.add(e);
+                open |= !fine.contains(e.id);
+            }
+            if (open && group.size() > 1) out.add(group);
+        }
+        return out;
     }
 
     private static List<String[]> moves(String own) {
@@ -114,6 +152,7 @@ public final class FoodLog {
         StringBuilder sb = new StringBuilder("id,logged,kcal,kcal_at,said\n");
         for (String[] p : rows(own)) sb.append(String.join(",", p)).append('\n');
         for (String[] t : moves(own)) sb.append(String.join(",", t)).append(",\n");
+        for (String a : aparts(own)) sb.append(a.replace('|', ',')).append(",,\n");
         return sb.toString();
     }
 

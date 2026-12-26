@@ -11,6 +11,13 @@ public final class Combine {
         return (ring + watch) / 2;
     }
 
+    /** Resting heart rate is never mixed: the ring's value, or the watch's while the ring has none within {@link #ALONE_DAYS} days. */
+    public static double alone(double ring, double watch, boolean ringAround) {
+        return ringAround || !Double.isNaN(ring) ? ring : watch;
+    }
+
+    public static final int ALONE_DAYS = 30;
+
     /** For counts such as steps: a device that was not worn counts too little, so the higher one is closer. */
     public static double highest(double ring, double watch) {
         if (Double.isNaN(ring)) return watch;
