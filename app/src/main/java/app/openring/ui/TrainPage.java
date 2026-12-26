@@ -473,19 +473,27 @@ final class TrainPage {
         card.addView(Ui.caption(c, "Today's workout, " + days + (days == 1 ? " day" : " days") + " trained this week"));
         card.addView(Ui.h1(c, longDay(LocalDate.now())));
         card.addView(Ui.gap(c, 10));
-        List<TextView> chips = new ArrayList<TextView>();
-        for (final String[] s : Training.sessions()) {
-            TextView chip = Ui.smallButton(c, s[1], s[0].equals(show) ? COLOR : Ui.TEXT_3);
-            chip.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    picked = s[0];
-                    nav.redraw();
+        // the name of the open session; a tap lists the others
+        TextView which = Ui.button(c, Training.sessionName(show) + "  \u25be", COLOR, false);
+        which.setContentDescription(Training.sessionName(show) + ", choose another workout");
+        which.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                List<Sheet.Item> all = new ArrayList<Sheet.Item>();
+                Training.Goal g = Workouts.goal(c);
+                for (final String[] s : Training.sessions()) {
+                    all.add(new Sheet.Item(R.drawable.ic_train, COLOR, s[1], Training.helps(g, s[0]), null, new Runnable() {
+                        @Override
+                        public void run() {
+                            picked = s[0];
+                            nav.redraw();
+                        }
+                    }));
                 }
-            });
-            chips.add(chip);
-        }
-        card.addView(chips(c, chips));
+                Sheet.pick(c, "Choose a workout", longDay(LocalDate.now()), all, true);
+            }
+        });
+        card.addView(which, Ui.matchWrap());
         return card;
     }
 

@@ -74,7 +74,7 @@ final class Sheet {
     private static Dialog frame(Context c, View content, boolean tall) {
         final Dialog s = new Dialog(c);
         s.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.alpha(Ui.blend(Ui.CARD, 0xFFFFFFFF, 0.07f), 0.97f), Ui.dp(c, 28));
+        android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.blend(Ui.CARD, 0xFFFFFFFF, 0.07f), Ui.dp(c, 28));
         bg.setStroke(Ui.dp(c, 1), Ui.alpha(0xFFFFFFFF, 0.16f));
         content.setBackground(bg);
         content.setClipToOutline(true);

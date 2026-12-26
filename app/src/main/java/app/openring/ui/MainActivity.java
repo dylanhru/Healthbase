@@ -594,7 +594,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         // tinted glass: the only filled button that floats, so it reads as the thing to do here
         int ink = Ui.blend(a.color, 0xFF000000, 0.82f);
         android.graphics.drawable.GradientDrawable glass = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] {Ui.alpha(Ui.blend(a.color, 0xFFFFFFFF, 0.24f), 0.94f), Ui.alpha(a.color, 0.92f)});
+                new int[] {Ui.blend(a.color, 0xFFFFFFFF, 0.24f), a.color});
         glass.setCornerRadius(Ui.dp(this, 26));
         glass.setStroke(Ui.dp(this, 1), Ui.alpha(0xFFFFFFFF, 0.45f));
         fab.setBackground(new android.graphics.drawable.LayerDrawable(new Drawable[] {glass, Ui.touch(this, 26)}));
@@ -773,7 +773,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout list = Ui.vbox(this);
         float r = Ui.dp(this, 28);
-        android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.alpha(Ui.blend(Ui.CARD, 0xFFFFFFFF, 0.07f), 0.96f), r);
+        android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.blend(Ui.CARD, 0xFFFFFFFF, 0.07f), r);
         bg.setStroke(Ui.dp(this, 1), Ui.alpha(0xFFFFFFFF, 0.16f));
         list.setBackground(bg);
         list.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 20));
