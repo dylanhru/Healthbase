@@ -24,6 +24,7 @@ import java.time.format.FormatStyle;
 
 import app.openring.R;
 import app.openring.ble.RingManager;
+import app.openring.core.analysis.NorthStar;
 import app.openring.data.Prefs;
 import app.openring.sync.SyncJob;
 import app.openring.sync.SyncService;
@@ -34,6 +35,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private int tab = Pages.TODAY;
     private ScrollView scroll;
     private TextView dateLabel, statusText;
+    private ImageView before, after;
     private ProgressBar statusBar;
     private LinearLayout statusStrip;
     private LinearLayout nav;
@@ -44,10 +46,13 @@ public final class MainActivity extends Activity implements RingManager.Listener
     /** True until the person picks a date: the screen then follows the newest day with data. */
     private boolean autoDate = true;
 
-    private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_sleep, R.drawable.ic_readiness, R.drawable.ic_activity, R.drawable.ic_heart, R.drawable.ic_screen, R.drawable.ic_combined};
-    private static final String[] LABELS = {"Today", "Sleep", "Ready", "Activity", "Body", "Screen", "All"};
-    private static final int[] COLORS = {Ui.TEXT, Ui.SLEEP, Ui.READY, Ui.ACTIVE, Ui.HEART, Ui.OXY, Ui.TEXT};
-    /** Tabs with their own place in the footer; the rest are listed in the More sheet. */
+    private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_sleep, R.drawable.ic_readiness, R.drawable.ic_activity, R.drawable.ic_heart, R.drawable.ic_screen, R.drawable.ic_combined,
+            R.drawable.ic_caffeine, R.drawable.ic_live, R.drawable.ic_train};
+    private static final String[] LABELS = {"Overview", "Sleep", "Ready", "Activity", "Body", "Screen", "All", "Caffeine", "Live", "Train"};
+    private static final int[] COLORS = {Ui.TEXT, Ui.SLEEP, Ui.READY, Ui.ACTIVE, Ui.HEART, Ui.OXY, Ui.TEXT, Pages.CAFFEINE_COLOR, Ui.HEART, TrainPage.COLOR};
+    /** The order they are shown in, the same as in Healthbase; the numbers stay because the screen test opens tabs by them. */
+    private static final int[] ORDER = {Pages.TODAY, Pages.SLEEP, Pages.READINESS, Pages.TRAIN, Pages.ACTIVITY, Pages.BODY, Pages.CAFFEINE, Pages.LIVE, Pages.SCREEN, Pages.COMBINED};
+    /** How many of them have their own place in the footer; the rest are listed in the More sheet. */
     private static final int FOOTER_TABS = 4;
 
     @Override
@@ -79,9 +84,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
         LinearLayout header = Ui.hbox(this);
         int p = Ui.dp(this, 12);
         header.setPadding(p, Ui.dp(this, 10), p, Ui.dp(this, 4));
-        header.addView(iconButton(R.drawable.ic_chevron_left, new View.OnClickListener() {
+        header.addView(before = (ImageView) iconButton(R.drawable.ic_chevron_left, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (tab == Pages.TRAIN && TrainPage.back(MainActivity.this)) return;
                 stepDay(date.minusDays(1));
             }
         }));
@@ -90,12 +96,13 @@ public final class MainActivity extends Activity implements RingManager.Listener
         dateLabel.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (subPage() != null) return;
                 autoDate = true;
                 setDate(LocalDate.now());
             }
         });
         header.addView(dateLabel, Ui.weight(1));
-        header.addView(iconButton(R.drawable.ic_chevron_right, new View.OnClickListener() {
+        header.addView(after = (ImageView) iconButton(R.drawable.ic_chevron_right, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (!date.isBefore(LocalDate.now())) return;
@@ -140,7 +147,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         nav = Ui.hbox(this);
         nav.setBackgroundColor(Ui.blend(Ui.BG, Ui.CARD, 0.6f));
         nav.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
-        for (int i = 0; i < FOOTER_TABS; i++) nav.addView(navItem(i), Ui.weight(1));
+        for (int i = 0; i < FOOTER_TABS; i++) nav.addView(navItem(ORDER[i]), Ui.weight(1));
         nav.addView(footerItem(R.drawable.ic_more, "More", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -190,6 +197,9 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private boolean preparingDemo;
     /** Scroll position to return to while stepping through days, -1 when none is pending. */
     private int wantedY = -1;
+    /** Where the Train page was left for a page inside it, and whether one is open. */
+    private int trainY;
+    private boolean insideTab;
 
     void stepDay(LocalDate d) {
         if (wantedY < 0) wantedY = scroll.getScrollY();
@@ -200,7 +210,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     /**
      * Extras used by the setup screen and by the emulator screenshot test, read on a fresh start
      * and for a new intent, not when a turned screen is recreated:
-     * demo (boolean) starts demo mode, tab (int) opens a tab, analysis (boolean) unfolds
+     * demo (boolean) starts demo mode, tab (int) opens a tab, train_view (int) a view of the Train page, analysis (boolean) unfolds
      * Further analysis on the Sleep page, period (int) picks its range, day (yyyy-mm-dd) a date,
      * finder (boolean) opens Find my ring, finder_turn (boolean) with it shows the demo's turn on the
      * spot instead of its walk.
@@ -208,6 +218,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     void handleExtras(Intent i) {
         if (i == null) return;
         if (i.hasExtra("tab")) tab = i.getIntExtra("tab", tab);
+        TrainPage.show(i.getIntExtra("train_view", TrainPage.MAIN));
         if (i.getBooleanExtra("analysis", false)) Pages.analysisOpen = true;
         if (i.hasExtra("period")) Pages.analysisPeriod = i.getIntExtra("period", 1);
         String day = i.getStringExtra("day");
@@ -365,13 +376,25 @@ public final class MainActivity extends Activity implements RingManager.Listener
         wasBusy = RingManager.get(this).busy();
         updateStatus();
         load();
+        scroll.removeCallbacks(refreshLive);
+        scroll.postDelayed(refreshLive, 60000);
         long since = System.currentTimeMillis() / 1000 - Math.max(prefs.lastSync(), prefs.lastAttempt());
         if (!prefs.demo() && since > 30 * 60 && !RingManager.get(this).busy() && Permissions.granted(this)) SyncService.start(this);
     }
 
+    /** The Live page looks for new readings every minute while it is open. */
+    private final Runnable refreshLive = new Runnable() {
+        @Override
+        public void run() {
+            if (tab == Pages.LIVE && !preparingDemo) load();
+            scroll.postDelayed(this, 60000);
+        }
+    };
+
     @Override
     protected void onPause() {
         super.onPause();
+        scroll.removeCallbacks(refreshLive);
         RingManager.get(this).removeListener(this);
     }
 
@@ -381,7 +404,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     }
 
     void load() {
-        dateLabel.setText(dateTitle(date));
+        header();
         final int token = ++loadToken;
         final LocalDate d = date;
         new AsyncTask<Void, Void, DayData>() {
@@ -430,6 +453,21 @@ public final class MainActivity extends Activity implements RingManager.Listener
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
 
+    /** The name of an open page inside a tab, null on the tab itself. */
+    private String subPage() {
+        return tab == Pages.TRAIN ? TrainPage.title() : null;
+    }
+
+    /** The date with its arrows, or a back arrow and the name of the page inside a tab. */
+    private void header() {
+        String sub = subPage();
+        dateLabel.setText(sub == null ? dateTitle(date) : sub);
+        before.setImageResource(sub == null ? R.drawable.ic_chevron_left : R.drawable.ic_back);
+        before.setContentDescription(sub == null ? "Day before" : "Back to Train");
+        after.setContentDescription("Day after");
+        after.setVisibility(sub == null ? View.VISIBLE : View.INVISIBLE);
+    }
+
     static String dateTitle(LocalDate d) {
         LocalDate today = LocalDate.now();
         if (d.equals(today)) return "Today";
@@ -438,6 +476,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     }
 
     void render() {
+        header();
         if (data == null) return;
         View content;
         switch (tab) {
@@ -445,7 +484,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 content = Pages.sleep(this, data, this);
                 break;
             case Pages.READINESS:
-                content = Pages.readiness(this, data);
+                content = Pages.readiness(this, data, this);
                 break;
             case Pages.ACTIVITY:
                 content = Pages.activity(this, data);
@@ -459,9 +498,20 @@ public final class MainActivity extends Activity implements RingManager.Listener
             case Pages.COMBINED:
                 content = Pages.combined(this);
                 break;
+            case Pages.CAFFEINE:
+                content = Pages.caffeine(this, this);
+                break;
+            case Pages.LIVE:
+                content = LivePage.build(this, data, this, syncLine());
+                break;
+            case Pages.TRAIN:
+                content = TrainPage.build(this, data, this);
+                break;
             default:
                 content = Pages.today(this, data, this, syncLine());
         }
+        View star = northStar();
+        if (star != null && content instanceof LinearLayout) ((LinearLayout) content).addView(star, 0);
         if (Prefs.of(this).demo() && content instanceof LinearLayout) {
             LinearLayout banner = Ui.card(this);
             banner.setBackground(Ui.rounded(Ui.alpha(Ui.OXY, 0.14f), Ui.dp(this, 14)));
@@ -483,14 +533,47 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 if (scroll.getScrollY() >= y) wantedY = -1;
             }
         });
+        boolean inFooter = false;
+        for (int i = 0; i < FOOTER_TABS; i++) inFooter |= ORDER[i] == tab;
         for (int i = 0; i < nav.getChildCount(); i++) {
             LinearLayout item = (LinearLayout) nav.getChildAt(i);
             // the last place is More: lit in the colour of the open tab when that tab lives in the sheet
-            boolean on = i < FOOTER_TABS ? i == tab : tab >= FOOTER_TABS;
-            int col = on ? COLORS[i < FOOTER_TABS ? i : tab] : Ui.TEXT_3;
+            boolean on = i < FOOTER_TABS ? ORDER[i] == tab : !inFooter;
+            int col = on ? COLORS[tab] : Ui.TEXT_3;
             ((ImageView) item.getChildAt(0)).setImageTintList(ColorStateList.valueOf(col));
             ((TextView) item.getChildAt(1)).setTextColor(col);
         }
+    }
+
+    /** Every page starts with one goal for today; Train builds its own because it has a button. */
+    private View northStar() {
+        app.openring.data.Facts f = data.facts;
+        if (f == null || tab == Pages.TRAIN) return null;
+        NorthStar.Star[] of = {null, f.sleep, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live};
+        if (tab != Pages.TODAY) return of[tab] == null ? null : Cards.north(this, of[tab], of[tab].week, COLORS[tab], null);
+        // the overview shows what matters most: the goal of one page and the week of the next
+        NorthStar.Star[] ranked = f.ranked(app.openring.data.Facts.train(TrainPage.plan(this, data), data.workouts, LocalDate.now(), java.time.ZoneId.systemDefault()));
+        int[] top = NorthStar.overview(ranked);
+        if (top[0] < 0) return null;
+        final int to = STARS[top[0]];
+        View card = Cards.north(this, ranked[top[0]], ranked[top[1]].week, COLORS[to], null);
+        card.setContentDescription(ranked[top[0]].goal + ". Opens " + LABELS[to]);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                go(to);
+            }
+        });
+        return card;
+    }
+
+    /** The pages behind {@code Facts.ranked}. */
+    private static final int[] STARS = {Pages.SLEEP, Pages.SCREEN, Pages.READINESS, Pages.TRAIN, Pages.ACTIVITY, Pages.CAFFEINE, Pages.BODY};
+
+    @Override
+    public void onBackPressed() {
+        if (tab == Pages.TRAIN && TrainPage.back(this)) return;
+        super.onBackPressed();
     }
 
     String syncLine() {
@@ -528,6 +611,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         t.setSingleLine(true);
         item.addView(t, Ui.matchWrap());
         item.setOnClickListener(l);
+        item.setBackground(Ui.touch(this, 14));
         return item;
     }
 
@@ -547,17 +631,17 @@ public final class MainActivity extends Activity implements RingManager.Listener
         gp.gravity = Gravity.CENTER_HORIZONTAL;
         gp.setMargins(0, 0, 0, Ui.dp(this, 10));
         list.addView(grab, gp);
-        for (int i = FOOTER_TABS; i < ICONS.length; i++) {
-            final int t = i;
-            int col = i == tab ? COLORS[i] : Ui.TEXT_2;
+        for (int i = FOOTER_TABS; i < ORDER.length; i++) {
+            final int t = ORDER[i];
+            int col = t == tab ? COLORS[t] : Ui.TEXT_2;
             LinearLayout row = Ui.hbox(this);
             row.setPadding(Ui.dp(this, 24), Ui.dp(this, 14), Ui.dp(this, 24), Ui.dp(this, 14));
-            row.setBackgroundResource(android.R.drawable.list_selector_background);
+            row.setBackground(Ui.touch(this, 0));
             ImageView icon = new ImageView(this);
-            icon.setImageResource(ICONS[i]);
+            icon.setImageResource(ICONS[t]);
             icon.setImageTintList(ColorStateList.valueOf(col));
             row.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
-            TextView label = Ui.text(this, LABELS[i], 16, col, Ui.MEDIUM);
+            TextView label = Ui.text(this, LABELS[t], 16, col, Ui.MEDIUM);
             label.setPadding(Ui.dp(this, 18), 0, 0, 0);
             row.addView(label, Ui.weight(1));
             row.setOnClickListener(new View.OnClickListener() {
@@ -569,6 +653,29 @@ public final class MainActivity extends Activity implements RingManager.Listener
             });
             list.addView(row, Ui.matchWrap());
         }
+        // always last: close without going anywhere, right above the thumb
+        View line = new View(this);
+        line.setBackgroundColor(Ui.LINE);
+        LinearLayout.LayoutParams lp = Ui.sized(this, -1, 1);
+        lp.setMargins(Ui.dp(this, 24), Ui.dp(this, 6), Ui.dp(this, 24), Ui.dp(this, 6));
+        list.addView(line, lp);
+        LinearLayout close = Ui.hbox(this);
+        close.setPadding(Ui.dp(this, 24), Ui.dp(this, 14), Ui.dp(this, 24), Ui.dp(this, 14));
+        close.setBackground(Ui.touch(this, 0));
+        ImageView cross = new ImageView(this);
+        cross.setImageResource(R.drawable.ic_close);
+        cross.setImageTintList(ColorStateList.valueOf(Ui.TEXT_2));
+        close.addView(cross, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
+        TextView word = Ui.text(this, "Close", 16, Ui.TEXT_2, Ui.MEDIUM);
+        word.setPadding(Ui.dp(this, 18), 0, 0, 0);
+        close.addView(word, Ui.weight(1));
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                sheet.dismiss();
+            }
+        });
+        list.addView(close, Ui.matchWrap());
         sheet.setContentView(list);
         Window w = sheet.getWindow();
         w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
@@ -584,7 +691,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         int p = Ui.dp(this, 9);
         v.setPadding(p, p, p, p);
         v.setOnClickListener(l);
-        v.setBackgroundResource(android.R.drawable.list_selector_background);
+        v.setBackground(Ui.touch(this, 21));
         v.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
         return v;
     }
@@ -626,15 +733,26 @@ public final class MainActivity extends Activity implements RingManager.Listener
     // ---- Pages.Nav ----
     @Override
     public void go(int t) {
+        // back from a workout or the library: the Train page as it was left
+        boolean inside = tab == Pages.TRAIN && t == Pages.TRAIN;
+        if (inside && !insideTab) trainY = scroll.getScrollY();
+        TrainPage.entered();
         tab = t;
-        wantedY = -1;
-        scroll.scrollTo(0, 0);
+        boolean returned = inside && insideTab && subPage() == null;
+        insideTab = subPage() != null;
+        wantedY = returned ? trainY : -1;
+        if (!returned) scroll.scrollTo(0, 0);
         render();
     }
 
     @Override
     public void reload() {
         load();
+    }
+
+    @Override
+    public void redraw() {
+        render();
     }
 
     @Override

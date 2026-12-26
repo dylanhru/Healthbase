@@ -92,6 +92,9 @@ public final class Analyzer {
         // the rule for which steps phone use marks awake changed (issue #41): nights with screen data
         // are analysed again once; databases from before the version existed read as rule 1
         if (screenAwake == 1 && db.kvLong("phone_awake", 1) != ScreenTime.AWAKE_RULE && firstScreen >= 0) db.reanalyseFrom(firstScreen);
+        // sleep sounds (a video left playing) are recognised, or no longer: those nights began too late before
+        long sounds = prefs.sleepSounds() ? ScreenTime.SOUND_RULE : 0;
+        if (screenAwake == 1 && db.kvLong("sleep_sounds", 0) != sounds && firstScreen >= 0) db.reanalyseFrom(firstScreen);
         db.put("dated_count", t.datedAfter);
         db.put("event_count", t.total);
         double[] range = db.datedRange();
@@ -114,6 +117,7 @@ public final class Analyzer {
         db.put("day_heart", DayHeart.VERSION);
         db.put("screen_awake", screenAwake);
         db.put("phone_awake", ScreenTime.AWAKE_RULE);
+        db.put("sleep_sounds", sounds);
         db.put("last_analysis", now);
     }
 
@@ -258,7 +262,8 @@ public final class Analyzer {
         List<double[]> screen = new ArrayList<double[]>();
         if (prefs.screenAwake()) {
             // a session of many hours is most likely a lost "off" (or a video left playing): not used for sleep
-            for (double[] s : db.screen(from - 36 * 3600, to + 3600)) if (s[1] - s[0] <= ScreenTime.MAX_NIGHT_SESSION_S) screen.add(s);
+            double a = from - 36 * 3600, b = to + 3600;
+            for (double[] s : ScreenTime.subtract(db.screen(a, b), ScreenDays.sounds(db, prefs.sleepSounds(), a, b))) if (s[1] - s[0] <= ScreenTime.MAX_NIGHT_SESSION_S) screen.add(s);
         }
 
         List<Night> nights = new ArrayList<Night>();
@@ -306,12 +311,22 @@ public final class Analyzer {
             }
             days.put(n, d);
         }
-        // main sleep per day = the longest one
+        // main sleep per day = the longest one, but a nap never beats a short night
         Map<String, Night> main = new HashMap<String, Night>();
-        for (Night n : nights) {
-            String d = days.get(n);
-            Night m = main.get(d);
-            if (m == null || n.asleepMin > m.asleepMin) main.put(d, n);
+        for (String d : new java.util.HashSet<String>(days.values())) {
+            List<Night> same = new ArrayList<Night>();
+            List<double[]> pieces = new ArrayList<double[]>();
+            double asleep = 0;
+            for (Night n : nights) {
+                if (!d.equals(days.get(n))) continue;
+                double midnight = LocalDate.parse(d).atStartOfDay(zoneOf(zoneIds.get(n))).toEpochSecond();
+                same.add(n);
+                pieces.add(new double[] {(n.start - midnight) / 60, (n.end - midnight) / 60, n.asleepMin});
+                asleep += n.asleepMin;
+            }
+            Night m = same.get(app.openring.core.analysis.Sleeps.main(pieces));
+            m.extraMin = asleep - m.asleepMin;
+            main.put(d, m);
         }
         List<Object[]> out = new ArrayList<Object[]>();
         for (Night n : nights) {
@@ -621,6 +636,7 @@ public final class Analyzer {
             Json.put(out, "temp", Json.d(mainNight, "temp"));
             Json.put(out, "temp_dev", tempDev);
             Json.put(out, "asleep_min", Json.d(mainNight, "asleep_min"));
+            Json.put(out, "extra_min", Json.d(mainNight, "extra_min"));
             JSONObject sc = mainNight.optJSONObject("score");
             if (sc != null && sc.has("value")) Json.put(out, "sleep_score", sc.optInt("value"));
             Json.put(out, "vo2max", Wellness.vo2maxUth(prefs.age(), Json.d(mainNight, "lowest_hr")));

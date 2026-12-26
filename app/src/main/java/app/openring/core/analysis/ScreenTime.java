@@ -345,6 +345,34 @@ public final class ScreenTime {
         }
     };
 
+    /** Changes when the rule for sleep sounds changes, so the nights are analysed again. */
+    public static final int SOUND_RULE = 1;
+    /** Apps people leave playing to fall asleep. */
+    private static final String[] SOUNDS = {"com.brave.browser", "com.google.android.youtube", "com.google.android.apps.youtube.music", "com.spotify.music", "com.netflix.mediaclient",
+            "com.android.chrome", "com.duckduckgo.mobile.android", "com.sec.android.app.sbrowser", "com.calm.android", "com.getsomeheadspace.android", "com.audible.application"};
+    private static final double SOUND_MIN_S = 3600, SOUND_LONG_S = 3 * 3600, LEFT_ALONE_S = 3600;
+
+    /**
+     * Something left playing to fall asleep: one app in front for an hour or more without a break, begun
+     * between 8 pm and 5 am, and the phone left alone for an hour afterwards. Three hours without a break
+     * is enough on its own. The same rule as Healthbase's screen.py.
+     */
+    public static List<double[]> sleepSounds(Map<String, List<double[]>> apps, List<double[]> phone, double now, java.time.ZoneId zone) {
+        List<double[]> out = new ArrayList<double[]>();
+        for (String app : SOUNDS) {
+            List<double[]> ranges = apps.get(app);
+            if (ranges == null) continue;
+            for (double[] r : mergeRanges(ranges)) {
+                int hour = java.time.Instant.ofEpochSecond((long) r[0]).atZone(zone).getHour();
+                if (r[1] - r[0] < SOUND_MIN_S || hour >= 5 && hour < 20) continue;
+                double after = now;
+                for (double[] s : phone) if (s[0] >= r[1]) after = Math.min(after, s[0]);
+                if (r[1] - r[0] >= SOUND_LONG_S || after - r[1] >= LEFT_ALONE_S) out.add(r);
+            }
+        }
+        return mergeRanges(out);
+    }
+
     /** All ranges of the given apps in one list (the apps not in {@code which} are left out). */
     public static List<double[]> ranges(Map<String, List<double[]>> apps, Set<String> which) {
         List<double[]> out = new ArrayList<double[]>();

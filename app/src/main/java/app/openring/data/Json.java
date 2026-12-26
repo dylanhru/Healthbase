@@ -106,6 +106,7 @@ public final class Json {
         put(o, "stage_detail", n.stageDetail);
         put(o, "in_bed_min", n.inBedMin);
         put(o, "asleep_min", n.asleepMin);
+        put(o, "extra_min", n.extraMin);
         put(o, "deep_min", n.deepMin);
         put(o, "light_min", n.lightMin);
         put(o, "rem_min", n.remMin);

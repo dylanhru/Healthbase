@@ -49,11 +49,11 @@ public final class Scores {
 
     public static Night.Score sleep(Night n, int tzOffsetS, double age) {
         Night.Score sc = new Night.Score();
-        double h = n.asleepMin / 60.0;
+        double h = (n.asleepMin + n.extraMin) / 60.0;
         double shift = age >= 65 ? -0.5 : (age < 18 ? 1.0 : 0.0);
         add(sc, "total", "Total sleep", Stats.curve(h - shift, new double[][] {
             {3, 10}, {5, 40}, {6, 62}, {7, 85}, {7.5, 95}, {8, 100}, {9, 100}, {10, 92}, {11, 80}}),
-            35, hm(n.asleepMin));
+            35, hm(n.asleepMin + n.extraMin) + (n.extraMin > 0 ? ", " + hm(n.extraMin) + " of it outside the night" : ""));
         add(sc, "efficiency", "Efficiency", Stats.curve(n.efficiency, new double[][] {
             {60, 20}, {70, 45}, {80, 70}, {85, 85}, {90, 95}, {95, 100}}),
             10, Double.isNaN(n.efficiency) ? "" : Math.round(n.efficiency) + "%");

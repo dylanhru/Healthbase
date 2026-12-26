@@ -70,6 +70,7 @@ public final class LiveActivity extends Activity implements RingManager.LiveList
         tiles.addView(Ui.gap(this, 10));
         tiles.addView(r2);
         root.addView(tiles);
+        hrBox = chartCard(root, "Heart rate");
 
         LinearLayout opt = Ui.card(this);
         Switch sw = new Switch(this);
@@ -107,7 +108,6 @@ public final class LiveActivity extends Activity implements RingManager.LiveList
                 + "Ring blood oxygen lags 10 to 30 seconds behind your body and is not a safety device.", 12, Ui.WARN, Ui.REGULAR));
         root.addView(hold);
 
-        hrBox = chartCard(root, "Heart rate");
         spo2Box = chartCard(root, "Blood oxygen");
         summary = Ui.body(this, "");
         root.addView(summary);

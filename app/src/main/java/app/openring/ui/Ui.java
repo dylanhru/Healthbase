@@ -178,6 +178,16 @@ public final class Ui {
         return s;
     }
 
+    /** Background of a row or icon that can be tapped: a ripple, and lit while a mouse pointer or the keyboard is on it. */
+    public static android.graphics.drawable.Drawable touch(Context c, int radius) {
+        android.graphics.drawable.StateListDrawable s = new android.graphics.drawable.StateListDrawable();
+        GradientDrawable lit = rounded(alpha(TEXT, 0.08f), dp(c, radius));
+        s.addState(new int[] {android.R.attr.state_hovered}, lit);
+        s.addState(new int[] {android.R.attr.state_focused}, lit);
+        s.addState(new int[0], rounded(0x00000000, dp(c, radius)));
+        return new RippleDrawable(ColorStateList.valueOf(alpha(TEXT, 0.14f)), s, rounded(0xFFFFFFFF, dp(c, radius)));
+    }
+
     /** Pill shaped button. */
     public static TextView button(Context c, String label, int color, boolean filled) {
         TextView b = text(c, label, 15, filled ? BG : color, MEDIUM);

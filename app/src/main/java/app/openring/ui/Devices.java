@@ -53,6 +53,8 @@ final class Devices {
         if (Double.isNaN(r) && Double.isNaN(w)) return "No data from ring or watch";
         if (Double.isNaN(w)) return "Ring only";
         if (Double.isNaN(r)) return "Watch only";
+        double only = d.ringOnlySteps(d.date);
+        if ("steps".equals(field) && !Double.isNaN(only)) return "Watch " + show(field, w) + ", ring while the watch was off " + show(field, only);
         return ("steps".equals(field) ? "Highest of ring " : "Average of ring ") + show(field, r) + " and watch " + show(field, w);
     }
 
@@ -87,7 +89,7 @@ final class Devices {
             card.addView(row(c, false, name(f), show(f, Combine.mean(d.bothSeries(f, 7))), show(f, month),
                     show(f, Combine.mean(d.ringSeries(f, 30))), show(f, Combine.mean(d.watchSeries(f, 30)))));
         }
-        card.addView(note(c, "Days with both devices are averaged, steps use the higher count, and today's unfinished steps are left out. "
+        card.addView(note(c, "Days with both devices are averaged. Steps are matched by time: the watch count, plus ring steps from times the watch was off. Today's unfinished steps are left out. "
                 + "The ring's resting HR is your lowest while asleep, so the watch normally reads higher."));
         return card;
     }

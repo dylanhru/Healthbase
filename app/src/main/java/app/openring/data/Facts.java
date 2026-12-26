@@ -1,0 +1,165 @@
+package app.openring.data;
+
+import android.content.Context;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import app.openring.core.analysis.AllScreens;
+import app.openring.core.analysis.Combine;
+import app.openring.core.analysis.NorthStar;
+import app.openring.core.analysis.Sleeps;
+import app.openring.core.training.Training;
+
+/** Turns the stored days into the numbers the North Star rules read. Always about today, whatever day a page shows. */
+public final class Facts {
+    /** Goals per page, null where there is none. Training is separate because it depends on the picked goal. */
+    public NorthStar.Star sleep, screen, ready, activity, caffeine, body, live, coverage;
+    /** Last night showed strain: no hard session today. */
+    public boolean tired;
+    /** When to train, from the last nights. */
+    public NorthStar.Gym gym;
+
+    /** The order of importance on the overview, the training goal goes to place 3. */
+    public NorthStar.Star[] ranked(NorthStar.Star train) {
+        return new NorthStar.Star[] {sleep, screen, ready, train, activity, caffeine, body};
+    }
+
+    /** The training plan as a goal for its page and the overview. */
+    public static NorthStar.Star train(Training.Plan p, List<Training.Entry> log, LocalDate today, ZoneId z) {
+        long gap = 14;
+        for (Training.Entry e : log) gap = Math.min(gap, ChronoUnit.DAYS.between(Training.day(e, z), today));
+        return new NorthStar.Star(p.goal, p.why, p.week, p.state != Training.Plan.GO ? 0 : gap >= 4 ? 2 : 1);
+    }
+
+    /** Reads the database and the caffeine log, so call it from a worker thread. */
+    public static Facts load(Context c, JSONObject watch, JSONObject watchLive, RightNow now, Screens.Info screens, List<Training.Entry> log) {
+        Facts f = new Facts();
+        ZoneId z = ZoneId.systemDefault();
+        ZonedDateTime t = ZonedDateTime.now(z);
+        LocalDate today = t.toLocalDate();
+        int minute = t.getHour() * 60 + t.getMinute();
+        Db db = Db.get(c);
+
+        List<NorthStar.Night> nights = new ArrayList<NorthStar.Night>();
+        for (int age = 0; age < 14; age++) {
+            LocalDate day = today.minusDays(age);
+            double[] first = null;
+            List<double[]> others = new ArrayList<double[]>();
+            for (String row : db.nightsJson(day.toString(), day.toString(), false)) {
+                JSONObject o = Json.parse(row);
+                double[] p = o == null ? null : piece(o, day, z);
+                if (p == null) continue;
+                if (o.optBoolean("main")) first = p;
+                else others.add(p);
+            }
+            NorthStar.Night n = first == null ? null : Sleeps.night(age, first, others);
+            if (n != null) nights.add(n);
+        }
+        java.util.Collections.sort(nights, new java.util.Comparator<NorthStar.Night>() {
+            @Override
+            public int compare(NorthStar.Night a, NorthStar.Night b) {
+                return a.age - b.age;
+            }
+        });
+        NorthStar.Bed bed = NorthStar.bedtime(nights);
+        int age = nights.isEmpty() ? -1 : nights.get(0).age;
+        f.gym = NorthStar.gym(nights);
+
+        Map<String, JSONObject> days = new HashMap<String, JSONObject>();
+        for (String[] r : db.daysJson(today.minusDays(29).toString(), today.toString())) {
+            JSONObject o = Json.parse(r[1]);
+            if (o != null) days.put(r[0], o);
+        }
+        List<String> signs = new ArrayList<String>();
+        if (age == 0 || age == 1) {
+            LocalDate d = today.minusDays(age);
+            signs = NorthStar.strain(both(days, watch, d, "hrv"), mean(days, watch, today, 30, "hrv"), both(days, watch, d, "rhr"), mean(days, watch, today, 30, "rhr"),
+                    both(days, watch, d, "temp_dev"), nights.get(0).slept());
+        }
+        // one night under 5 hours is reason enough to move a hard session
+        f.tired = signs.size() >= 2 || (age == 0 && nights.get(0).slept() < 300);
+        // before 4 am, "tomorrow" is the day that has just begun
+        boolean train = Training.recommend(log, today, Workouts.goal(c), f.tired, f.gym, minute, z).days.contains(t.minusHours(4).toLocalDate().plusDays(1));
+        if (train && bed != null && f.gym.start - NorthStar.UP_BEFORE < bed.wake) bed = NorthStar.bedtime(nights, f.gym.start - NorthStar.UP_BEFORE, 1);
+        f.sleep = NorthStar.sleep(nights, train ? f.gym.start : NorthStar.NEVER, minute);
+        f.ready = NorthStar.ready(age, signs);
+        f.body = NorthStar.body(age, mean(days, watch, today, 7, "rhr"), mean(days, watch, today, 30, "rhr"), mean(days, watch, today, 7, "hrv"), mean(days, watch, today, 30, "hrv"));
+
+        List<Integer> steps = new ArrayList<Integer>();
+        int haveNights = 0, haveSteps = 0;
+        for (int i = 0; i <= 7; i++) {
+            double v = both(days, watch, today.minusDays(i), "steps");
+            if (i > 0 && !Double.isNaN(v)) steps.add((int) v);
+            if (i < 7 && !Double.isNaN(v)) haveSteps++;
+            if (i < 7 && !Double.isNaN(both(days, watch, today.minusDays(i), "asleep_min"))) haveNights++;
+        }
+        double sofar = both(days, watch, today, "steps");
+        f.activity = NorthStar.activity(Double.isNaN(sofar) ? 0 : (int) sofar, steps, minute);
+        f.coverage = NorthStar.coverage(haveNights, haveSteps);
+
+        List<int[]> drinks = new ArrayList<int[]>();
+        LocalDate caffeineDay = t.minusHours(Caffeine.DAY_STARTS).toLocalDate();
+        for (String[] e : Caffeine.recent(c, 60)) {
+            ZonedDateTime at = Instant.ofEpochSecond(Long.parseLong(e[0])).atZone(z);
+            long ago = ChronoUnit.DAYS.between(at.minusHours(Caffeine.DAY_STARTS).toLocalDate(), caffeineDay);
+            if (ago < 0 || ago >= 7 || !e[1].matches("\\d{1,6}")) continue;
+            drinks.add(new int[] {(int) ago, at.getHour() * 60 + at.getMinute(), Integer.parseInt(e[1])});
+        }
+        f.caffeine = NorthStar.caffeine(Caffeine.todayMg(c), drinks, bed, minute);
+
+        if (screens != null && screens.days.length >= 8) {
+            int n = screens.days.length, full = 0;
+            double[] total = new double[7], scroll = new double[7];
+            double game = 0;
+            for (int i = 0; i < 7; i++) {
+                AllScreens.Day x = screens.days[n - 2 - i];
+                total[i] = x.total;
+                scroll[i] = x.scroll;
+                if (!Double.isNaN(x.total)) full++;
+                game += screens.days[n - 1 - i].game;
+            }
+            List<AllScreens.Night> late = new ArrayList<AllScreens.Night>();
+            for (AllScreens.Night x : screens.nights) if (x.wake.isAfter(today.minusDays(14))) late.add(x);
+            double[] before = new double[Math.min(7, late.size())];
+            for (int i = 0; i < before.length; i++) before[i] = late.get(late.size() - 1 - i).bed;
+            double now2 = screens.days[n - 1].scroll;
+            f.screen = NorthStar.screen(AllScreens.mean(total), AllScreens.mean(scroll), Double.isNaN(now2) ? 0 : now2, full, AllScreens.mean(before), bed, game, screens.lateNights);
+        }
+
+        double unix = System.currentTimeMillis() / 1000.0, ring = now == null ? Double.NaN : now.hrAt;
+        JSONArray last = watchLive == null ? null : watchLive.optJSONArray("last");
+        f.live = NorthStar.live((unix - ring) / 3600, last == null ? Double.NaN : (unix - last.optDouble(0)) / 3600);
+        return f;
+    }
+
+    /** A sleep as {start, end, asleep} in minutes from midnight of its day, null when a time is missing. */
+    public static double[] piece(JSONObject o, LocalDate day, ZoneId z) {
+        double a = Json.d(o, "start"), b = Json.d(o, "end"), asleep = Json.d(o, "asleep_min");
+        if (Double.isNaN(a) || !(b > a) || Double.isNaN(asleep)) return null;
+        double midnight = day.atStartOfDay(Json.zone(o, z)).toEpochSecond();
+        return new double[] {(a - midnight) / 60, (b - midnight) / 60, asleep};
+    }
+
+    private static double both(Map<String, JSONObject> days, JSONObject watch, LocalDate d, String field) {
+        JSONObject w = watch == null ? null : watch.optJSONObject(d.toString());
+        double r = Json.d(days.get(d.toString()), field), v = Json.d(w, field);
+        return "steps".equals(field) ? Combine.steps(r, v, Json.d(w, "ring_only_steps")) : Combine.average(r, v);
+    }
+
+    private static double mean(Map<String, JSONObject> days, JSONObject watch, LocalDate today, int n, String field) {
+        double[] v = new double[n];
+        for (int i = 0; i < n; i++) v[i] = both(days, watch, today.minusDays(i), field);
+        return AllScreens.mean(v);
+    }
+}

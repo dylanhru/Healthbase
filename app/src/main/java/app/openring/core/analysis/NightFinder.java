@@ -32,7 +32,7 @@ public final class NightFinder {
      */
     static final int WAKE_FROM_MIN = 22 * 60, WAKE_TO_MIN = 6 * 60 + 30, SLEEP_FROM_MIN = 21 * 60;
     /** Version of these rules; a new one makes the app analyse all nights again. */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
 
     /** Local clock of the phone, so the finder can tell night from day without Android. */
     public interface LocalClock {

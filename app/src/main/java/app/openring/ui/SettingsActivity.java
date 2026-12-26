@@ -352,7 +352,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         // ---- sync folder (healthbase) ----
         LinearLayout sync = Ui.card(this);
         sync.addView(Ui.caption(this, "Sync folder"));
-        sync.addView(Ui.body(this, "After every ring sync the daily CSV and the database are written into this folder. Share it with your computer (for example with Syncthing) and put the dashboard.html it builds back in the same folder: the Combined tab shows it."));
+        sync.addView(Ui.body(this, "After every ring sync the daily CSV and the database are written into this folder. Share it with your computer (for example with Syncthing) and put the dashboard.html it builds back in the same folder: the All page shows it. Profile, goals and the screen time switches are kept the same in Healthbase, and the newest change wins."));
         final String dir = Prefs.of(this).syncDir();
         sync.addView(Ui.text(this, dir == null ? "No folder chosen" : "Folder: " + android.net.Uri.parse(dir).getLastPathSegment(), 12, Ui.TEXT_3, Ui.REGULAR));
         sync.addView(Ui.gap(this, 6));
@@ -525,7 +525,21 @@ public final class SettingsActivity extends Activity implements RingManager.List
         swl.setMargins(0, Ui.dp(this, 14), 0, 0);
         card.addView(sw, swl);
         card.addView(Ui.text(this, "When the screen is on during a night, that time counts as awake, and a night does not start while "
-                + "you use the phone. Switch it off if you often fall asleep with a video playing.", 12, Ui.TEXT_3, Ui.REGULAR));
+                + "you use the phone.", 12, Ui.TEXT_3, Ui.REGULAR));
+        Switch sounds = new Switch(this);
+        sounds.setText("Recognise sleep sounds");
+        sounds.setTextColor(Ui.TEXT);
+        sounds.setChecked(p.sleepSounds());
+        sounds.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
+                p.setSleepSounds(on);
+                updateNights("Updating the nights with sleep sounds");
+            }
+        });
+        card.addView(sounds, swl);
+        card.addView(Ui.text(this, "A video or music app that plays for an hour or more without a touch, starts between 8 pm and 5 am, and is followed by an hour of "
+                + "leaving the phone alone, counts as sleep sounds. It is not screen time and not time awake.", 12, Ui.TEXT_3, Ui.REGULAR));
     }
 
     /** Reads new screen time and analyses the nights it touches, in the background. */

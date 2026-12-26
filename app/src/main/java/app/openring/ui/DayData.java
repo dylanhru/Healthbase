@@ -18,6 +18,18 @@ public final class DayData {
     public LocalDate date;
     /** Pixel Watch day summaries by ISO date (never null). */
     public JSONObject watchDays = new JSONObject();
+    /** The watch's newest minutes from Healthbase (never null). */
+    public JSONObject watchLive = new JSONObject();
+    /** Every logged workout, phone and Mac, oldest first. */
+    public List<app.openring.core.training.Training.Entry> workouts = new ArrayList<app.openring.core.training.Training.Entry>();
+    /** Logged body weight, {unix seconds, kg}, oldest first. */
+    public List<double[]> weights = new ArrayList<double[]>();
+    /** Phone and Mac screen time up to today and gaming; null if it could not be read. */
+    public app.openring.data.Screens.Info screens;
+    /** The North Star goals for today, whatever date is shown; null if they could not be worked out. */
+    public app.openring.data.Facts facts;
+    /** How stressed the last 28 days felt and what the body showed; null if it could not be read. */
+    public app.openring.data.StressLog.Info stress;
     public JSONObject day;
     public JSONObject night;
     public final List<JSONObject> naps = new ArrayList<JSONObject>();
@@ -58,7 +70,7 @@ public final class DayData {
         try {
             app.openring.data.Prefs p = app.openring.data.Prefs.of(c);
             d.screen = app.openring.data.ScreenDays.info(db, date, d.zone, p.screenGoalMin(), p.screenExcluded(),
-                    p.screenMinShowMin() * 60.0);
+                    p.screenMinShowMin() * 60.0, p.sleepSounds());
         } catch (RuntimeException ignored) {
         }
         for (String[] r : db.daysJson(date.minusDays(29).toString(), key)) {
@@ -66,7 +78,27 @@ public final class DayData {
             if (o != null) d.history.put(r[0], o);
         }
         try {
+            app.openring.data.Shared.take(c);
             d.watchDays = app.openring.data.Prefs.of(c).demo() ? app.openring.data.Watch.demo(d.history) : app.openring.data.Watch.days(c);
+        } catch (RuntimeException ignored) {
+        }
+        try {
+            d.watchLive = app.openring.data.Watch.live(c);
+            d.workouts = app.openring.data.Workouts.load(c);
+            app.openring.data.Photos.update(c);
+        } catch (RuntimeException ignored) {
+        }
+        try {
+            d.weights = app.openring.data.Weights.load(c);
+            d.screens = app.openring.data.Screens.load(c, LocalDate.now());
+        } catch (RuntimeException ignored) {
+        }
+        try {
+            d.stress = app.openring.data.StressLog.load(c, d.watchDays);
+        } catch (RuntimeException ignored) {
+        }
+        try {
+            d.facts = app.openring.data.Facts.load(c, d.watchDays, d.watchLive, d.now, d.screens, d.workouts);
         } catch (RuntimeException ignored) {
         }
         return d;
@@ -82,11 +114,22 @@ public final class DayData {
 
     /** Ring and watch together for the selected day. */
     public double both(String field) {
-        return combine(field, ring(field), watch(field));
+        return combine(field, ring(field), watch(field), ringOnlySteps(date)) + ("asleep_min".equals(field) ? otherSleep(date) : 0);
     }
 
-    private static double combine(String field, double r, double w) {
-        return "steps".equals(field) ? app.openring.core.analysis.Combine.highest(r, w) : app.openring.core.analysis.Combine.average(r, w);
+    /** Minutes asleep outside the night, from the device that recorded most of them, so nothing counts twice. */
+    double otherSleep(LocalDate day) {
+        double r = Json.d(history.get(day.toString()), "extra_min"), w = Json.d(watchDays.optJSONObject(day.toString()), "extra_min");
+        return Math.max(Double.isNaN(r) ? 0 : r, Double.isNaN(w) ? 0 : w);
+    }
+
+    /** Ring steps of a day from times the watch recorded nothing, NaN when that is not known. */
+    double ringOnlySteps(LocalDate day) {
+        return Json.d(watchDays.optJSONObject(day.toString()), "ring_only_steps");
+    }
+
+    private static double combine(String field, double r, double w, double ringOnly) {
+        return "steps".equals(field) ? app.openring.core.analysis.Combine.steps(r, w, ringOnly) : app.openring.core.analysis.Combine.average(r, w);
     }
 
     /** True when the watch has anything for the selected day. */
@@ -106,7 +149,7 @@ public final class DayData {
 
     public double[] bothSeries(String field, int n) {
         double[] r = ringSeries(field, n), w = watchSeries(field, n);
-        for (int i = 0; i < n; i++) r[i] = combine(field, r[i], w[i]);
+        for (int i = 0; i < n; i++) r[i] = combine(field, r[i], w[i], ringOnlySteps(date.minusDays(n - 1 - i))) + ("asleep_min".equals(field) ? otherSleep(date.minusDays(n - 1 - i)) : 0);
         return r;
     }
 

@@ -83,6 +83,7 @@ swipe_up; swipe_up;                       shot sleep-details 1
 launch --ei tab 1 --ez analysis true --ei period 1
 for i in $(seq 1 12); do swipe_up; done;  shot sleep-analysis 2
 launch --ei tab 2;                          shot readiness
+swipe_up;                                 shot readiness-stress 1
 launch --ei tab 3;                          shot activity
 # third demo day: the note that the weekly parts are based on 3 days so far (issue #44)
 launch --ei tab 3 --es day "$(date -d '32 days ago' +%F)"
@@ -92,10 +93,27 @@ shot activity-first-days 1
 launch --ei tab 4;                          shot body
 swipe_up; swipe_up;                       shot body-trends 1
 launch --ei tab 5;                          shot screen
-adb shell input swipe 30 1700 30 900 1500; shot screen-numbers 1   # slow, no fling
-adb shell input tap 462 1282;              shot screen-touch 1     # read the clock by touch (about 13:00)
-swipe_up; swipe_up;                       shot screen-days 1
-swipe_up; swipe_up; swipe_up;             shot screen-apps 1
+swipe_up;                                 shot screen-hours 1
+swipe_up; swipe_up;                       shot screen-habits 1
+swipe_up; swipe_up;                       shot screen-gaming 1
+for i in $(seq 1 3); do swipe_up; done;   shot screen-clock 1
+for i in $(seq 1 6); do swipe_up; done;   shot screen-apps 1
+launch --ei tab 7;                          shot caffeine
+launch --ei tab 8;                          shot live
+launch --ei tab 9;                          shot train
+swipe_up;                                 shot train-calendar 1
+swipe_up; swipe_up; swipe_up;             shot train-progress 1
+launch --ei tab 9 --ei train_view 1;       shot train-workout
+# the first exercise photo, opened full screen
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+set -- $(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep 'content-desc="Open photo' | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+if [ $# -eq 4 ]; then
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); shot train-photo 2
+  adb shell input keyevent KEYCODE_BACK
+else
+  log "no exercise photo found to open"
+fi
+launch --ei tab 9 --ei train_view 2;       shot train-library
 launch --es settings top;                   shot settings
 launch --es settings stages;                shot settings-stage-detail
 launch --es settings screen;                shot settings-screen-time

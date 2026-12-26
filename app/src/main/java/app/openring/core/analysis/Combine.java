@@ -18,6 +18,16 @@ public final class Combine {
         return Math.max(ring, watch);
     }
 
+    /**
+     * Steps of a day. {@code ringOnly} are the ring's steps from quarter hours in which the watch recorded
+     * nothing: they are added to the watch count, so time apart adds up and time together counts once.
+     * NaN (times unknown): the higher count, never a sum.
+     */
+    public static double steps(double ring, double watch, double ringOnly) {
+        if (Double.isNaN(watch) || Double.isNaN(ringOnly)) return highest(ring, watch);
+        return watch + ringOnly;
+    }
+
     /** True when both measured and they are further apart than the limit. */
     public static boolean differ(double ring, double watch, double limit) {
         return Math.abs(ring - watch) > limit;

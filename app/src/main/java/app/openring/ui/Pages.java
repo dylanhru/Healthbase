@@ -24,7 +24,7 @@ import app.openring.core.analysis.WakeUps;
 import app.openring.data.Json;
 import app.openring.data.Prefs;
 
-/** The six main screens, built from a {@link DayData}. */
+/** The main screens, built from a {@link DayData}. */
 public final class Pages {
     private Pages() {}
 
@@ -40,9 +40,12 @@ public final class Pages {
 
         /** Load the day again (after a setting on the page changed). */
         void reload();
+
+        /** Build the page again from the data already loaded. */
+        void redraw();
     }
 
-    public static final int TODAY = 0, SLEEP = 1, READINESS = 2, ACTIVITY = 3, BODY = 4, SCREEN = 5, COMBINED = 6;
+    public static final int TODAY = 0, SLEEP = 1, READINESS = 2, ACTIVITY = 3, BODY = 4, SCREEN = 5, COMBINED = 6, CAFFEINE = 7, LIVE = 8, TRAIN = 9;
 
     // ======================================================================== COMBINED
 
@@ -257,7 +260,40 @@ public final class Pages {
                 app.openring.data.AutoExport.runCaffeine(c);
             }
         }).start();
-        nav.go(TODAY);
+        nav.redraw();
+    }
+
+    /** Today's total, one tap logging, the last two weeks and the newest entries. */
+    static View caffeine(Context c, Nav nav) {
+        LinearLayout root = Ui.vbox(c);
+        int mg = app.openring.data.Caffeine.todayMg(c), limit = app.openring.data.Caffeine.LIMIT_MG;
+        LinearLayout top = Ui.card(c);
+        top.setGravity(Gravity.CENTER_HORIZONTAL);
+        top.addView(new Charts.ScoreRing(c, mg * 100.0 / limit, "mg today", CAFFEINE_COLOR, true).text(String.valueOf(mg)),
+                new LinearLayout.LayoutParams(Ui.dp(c, 190), Ui.dp(c, 190)));
+        TextView left = Ui.body(c, mg >= limit ? "You are at the usual daily limit of " + limit + " mg." : (limit - mg) + " mg left of the usual daily limit of " + limit + " mg.");
+        left.setGravity(Gravity.CENTER);
+        top.addView(left);
+        root.addView(top);
+        root.addView(caffeineCard(c, nav));
+        String[] labels = new String[14];
+        java.time.LocalDate today = java.time.LocalDate.now();
+        for (int i = 0; i < 14; i++) labels[i] = String.valueOf(today.minusDays(13 - i).getDayOfMonth());
+        root.addView(chartCard(c, "Last 14 days, mg", new Charts.BarChart(c, app.openring.data.Caffeine.perDay(c, 14), labels, CAFFEINE_COLOR).target(limit), null));
+        LinearLayout list = Ui.card(c);
+        list.addView(Ui.caption(c, "Newest entries"));
+        java.util.List<String[]> recent = app.openring.data.Caffeine.recent(c, 8);
+        if (recent.isEmpty()) list.addView(Ui.body(c, "Nothing logged on this phone yet."));
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.getDefault());
+        for (String[] e : recent) {
+            list.addView(Ui.gap(c, 10));
+            list.addView(Ui.text(c, e[2] + ", " + e[1] + " mg", 14, Ui.TEXT, Ui.REGULAR));
+            list.addView(Ui.text(c, java.time.Instant.ofEpochSecond(Long.parseLong(e[0])).atZone(java.time.ZoneId.systemDefault()).format(f), 12, Ui.TEXT_3, Ui.REGULAR));
+        }
+        list.addView(Ui.gap(c, 10));
+        list.addView(Ui.text(c, "Drinks logged on your Mac are counted on the All page, where caffeine is also compared with your sleep.", 12, Ui.TEXT_3, Ui.REGULAR));
+        root.addView(list);
+        return root;
     }
 
     static View ringButton(Context c, double v, String label, int color, final Nav nav, final int tab) {
@@ -406,9 +442,10 @@ public final class Pages {
         // each night in the zone it was slept in (issue #22)
         java.time.ZoneId nz = d.zoneOf(n);
         root.addView(hero(c, d.score("sleep"), "Sleep", Ui.SLEEP,
-                n == null ? "No main sleep recorded for this day" : "Total sleep " + Ui.hm(Json.d(n, "asleep_min"))
+                n == null ? "No main sleep recorded for this day" : "Total sleep " + Ui.hm(Json.d(n, "asleep_min") + d.otherSleep(d.date))
                         + "  ·  " + Charts.clock(Json.d(n, "start"), nz) + " to " + Charts.clock(Json.d(n, "end"), nz)));
         addDevices(root, Devices.day(c, d, "asleep_min", "rhr", "hrv", "spo2", "breath"));
+        if (n != null) addNaps(c, root, d);
         if (!d.recent.isEmpty()) root.addView(recentNights(c, d, nav));
         if (n == null) {
             root.addView(infoCard(c, "About sleep", Explain.SLEEP));
@@ -527,10 +564,9 @@ public final class Pages {
         week.addView(Ui.caption(c, "Total sleep, last 7 days"));
         week.addView(Ui.gap(c, 8));
         double[] asleep = d.series("asleep_min", 7);
-        for (int i = 0; i < asleep.length; i++) asleep[i] /= 60.0;
+        for (int i = 0; i < asleep.length; i++) asleep[i] = (asleep[i] + d.otherSleep(d.date.minusDays(6 - i))) / 60.0;
         week.addView(new Charts.BarChart(c, asleep, d.weekdayLabels(7), Ui.SLEEP).valueFormat("%.1f h").target(8), Ui.sized(c, -1, 130));
         root.addView(week);
-        addNaps(c, root, d);
         root.addView(furtherAnalysis(c, d));
         return root;
     }
@@ -778,12 +814,21 @@ public final class Pages {
     static void addNaps(Context c, LinearLayout root, DayData d) {
         if (d.naps.isEmpty()) return;
         LinearLayout nc = Ui.card(c);
-        nc.addView(Ui.caption(c, "Naps and other sleep"));
+        nc.addView(Ui.caption(c, "Naps and going back to sleep"));
+        double[] night = d.night == null ? null : app.openring.data.Facts.piece(d.night, d.date, d.zoneOf(d.night));
+        double more = 0;
         for (JSONObject o : d.naps) {
             nc.addView(Ui.gap(c, 6));
             java.time.ZoneId oz = d.zoneOf(o);
-            nc.addView(Ui.text(c, Charts.clock(Json.d(o, "start"), oz) + " to " + Charts.clock(Json.d(o, "end"), oz) + "   " + Ui.hm(Json.d(o, "asleep_min")) + " asleep", 15, Ui.TEXT, Ui.REGULAR));
+            double[] p = app.openring.data.Facts.piece(o, d.date, oz);
+            nc.addView(Ui.text(c, (p == null ? "Sleep" : app.openring.core.analysis.Sleeps.kind(night, p)) + ", " + Charts.clock(Json.d(o, "start"), oz) + " to " + Charts.clock(Json.d(o, "end"), oz)
+                    + "   " + Ui.hm(Json.d(o, "asleep_min")), 15, Ui.TEXT, Ui.REGULAR));
+            more += Math.max(0, o.optDouble("asleep_min", 0));
         }
+        nc.addView(Ui.gap(c, 8));
+        if (night != null) nc.addView(Ui.body(c, Ui.hm(night[2]) + " at night and " + Ui.hm(more) + " more, " + Ui.hm(night[2] + more) + " together."));
+        nc.addView(Ui.text(c, "Your total sleep, sleep score, sleep balance and the bedtime and training goals count all of it. HRV, resting heart rate and sleep stages come from the night alone. "
+                + "Naps shorter than about 45 minutes can be missed.", 12, Ui.TEXT_3, Ui.REGULAR));
         root.addView(nc);
     }
 
@@ -807,11 +852,12 @@ public final class Pages {
 
     // ===================================================================== READINESS
 
-    public static View readiness(Context c, DayData d) {
+    public static View readiness(Context c, DayData d, Nav nav) {
         LinearLayout root = Ui.vbox(c);
         JSONObject sc = d.scoreObj("readiness");
         root.addView(hero(c, d.score("readiness"), "Readiness", Ui.READY,
                 sc == null ? "Readiness appears the morning after a night with the ring on" : headline(d)));
+        if (d.stress != null) root.addView(Cards.stress(c, nav, d.stress, d.screens));
         root.addView(infoCard(c, "What is readiness?", Explain.READINESS));
         if (sc == null) {
             LinearLayout how = Ui.card(c);
@@ -1003,11 +1049,25 @@ public final class Pages {
         return Prefs.of(c).demo() || app.openring.data.ScreenUse.supported() && app.openring.data.ScreenUse.allowed(c);
     }
 
+    /** The phone's own screen time, then phone and Mac together with habits, sleep and gaming. */
+    public static View screen(final Context c, DayData d, final Nav nav) {
+        LinearLayout root = Ui.vbox(c);
+        if (d.screens != null && d.screens.days.length > 0) {
+            if (!d.screens.timeline.isEmpty()) root.addView(Cards.timeline(c, nav, d.screens));
+            root.addView(Cards.together(c, d.screens));
+            root.addView(Cards.habits(c, d.screens));
+            root.addView(Cards.gaming(c, nav, d.screens));
+            root.addView(Cards.health(c, d.screens));
+        }
+        root.addView(phoneScreen(c, d, nav));
+        return root;
+    }
+
     /**
      * The Screen tab: a score, the day as a clock dial, the numbers, the last 14 days as rows and the
      * apps, with a list of apps not to count (for example maps while navigating).
      */
-    public static View screen(final Context c, DayData d, final Nav nav) {
+    private static View phoneScreen(final Context c, DayData d, final Nav nav) {
         LinearLayout root = Ui.vbox(c);
         boolean demo = Prefs.of(c).demo();
         if (!demo && !app.openring.data.ScreenUse.supported()) {
@@ -1277,6 +1337,7 @@ public final class Pages {
     public static View body(final Context c, DayData d, final Nav nav) {
         LinearLayout root = Ui.vbox(c);
         JSONObject day = d.day;
+        root.addView(Cards.weight(c, nav, d.weights));
         root.addView(rightNow(c, d.now));
         addDevices(root, Devices.day(c, d, "rhr", "hrv", "spo2", "breath", "temp_dev"));
         LinearLayout hr = Ui.card(c);
@@ -1299,7 +1360,7 @@ public final class Pages {
             String twice = app.openring.core.analysis.ClockChange.repeatText(app.openring.core.analysis.ClockChange.find(d.zone, ds, de));
             if (twice != null) hr.addView(Ui.text(c, twice, 12, Ui.TEXT_3, Ui.REGULAR));
             double night = Json.d(day, "rhr");
-            if (!Double.isNaN(night)) hr.addView(Ui.text(c, "Lowest in last night's sleep: " + Ui.fmt(night, 0) + " bpm (Resting HR on Today, from the ring's own 5 minute night readings, so it can differ by a beat or two from the line).",
+            if (!Double.isNaN(night)) hr.addView(Ui.text(c, "Lowest in last night's sleep: " + Ui.fmt(night, 0) + " bpm (Resting HR on Overview, from the ring's own 5 minute night readings, so it can differ by a beat or two from the line).",
                     12, Ui.TEXT_3, Ui.REGULAR));
         }
         // the middle label at noon, also when the day has 23 or 25 hours

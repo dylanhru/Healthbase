@@ -3,6 +3,7 @@ import app.openring.core.analysis.*;
 
 import java.io.IOException;
 import java.util.*;
+import app.openring.core.training.Training;
 
 /**
  * Plain JVM tests for the protocol and analysis core. Vectors are the ones open_oura uses in its
@@ -2188,6 +2189,318 @@ public class CoreTest {
         check("text without stored times", ClockChange.text(-60, "", null).startsWith("The clocks went back one hour that night. Sleep"));
         travel();
         combine();
+        training();
+        northStar();
+        naps();
+        trainingTimes();
+        screens();
+        sleepSounds();
+        sharedSettings();
+        stress();
+        bodyWeight();
+    }
+
+    static java.util.Map<String, Integer> best(Object... v) {
+        java.util.Map<String, Integer> m = new java.util.HashMap<String, Integer>();
+        for (int i = 0; i < v.length; i += 2) m.put((String) v[i], (Integer) v[i + 1]);
+        return m;
+    }
+
+    static String target(String id, int sets, int lo, int hi, int[] last, double kg) {
+        Training.Target t = Training.targets(Training.exercise(id), sets, lo, hi, last == null ? null : new Training.Entry(0, "a", id, last, kg, false), false);
+        return Training.join(t.sets, " ") + " with " + Training.kg(t.kg) + (t.ready ? " ready" : "");
+    }
+
+    static void training() {
+        java.time.ZoneId z = java.time.ZoneId.of("Australia/Perth");
+        java.time.LocalDate mon = java.time.LocalDate.parse("2026-12-21");
+        long t = mon.atTime(18, 0).atZone(z).toEpochSecond();
+        for (Training.Exercise x : Training.all()) {
+            check("exercise complete: " + x.name, x.video.length() == 11 && x.by.length() > 0 && x.cues.length == 3 && x.photos >= 1 && x.photos <= 2 && x.photoBy.length() > 0);
+            for (String part : x.figure.split(";")) {
+                String[] n = part.split(" ");
+                boolean head = n[0].equals("h") || n[0].equals("j");
+                check("figure of " + x.id + ": " + part, "eghjp".contains(n[0]) && n.length % 2 == 1 && (head ? n.length == 3 : n.length >= 5));
+                for (int i = 1; i < n.length; i++) Float.parseFloat(n[i]);
+            }
+        }
+        for (String[] s : Training.sessions()) for (String[] it : Training.items(s[0])) {
+            check("session " + s[0] + " knows " + it[0], it[0].equals("skill") || Training.exercise(it[0]) != null);
+        }
+        eq("sets", Training.join(Training.parseSets(" 8,8  7 "), " "), "8 8 7");
+        for (String bad : new String[] {"", "abc", "0", "-3", "601", "1 1 1 1 1 1 1 1 1 1 1 1 1", null}) check("bad sets: " + bad, Training.parseSets(bad) == null);
+        check("weight", Training.parseKg("") == 0 && Training.parseKg("7,5") == 7.5 && Double.isNaN(Training.parseKg("-1")) && Double.isNaN(Training.parseKg("x")));
+
+        Training.Goal pl = Training.goal("planche"), hs = Training.goal("handstand"), both = Training.goal("hs2planche");
+        check("three goals, the first for an unknown id", Training.goals().size() == 3 && Training.goal("?") == pl);
+        for (Training.Goal g : Training.goals()) {
+            int sum = 0;
+            for (Training.Step s : g.steps) sum += s.weight;
+            check("steps of " + g.name + " add up", sum == 100 && g.photo != null);
+        }
+        List<Training.Block> warm = Training.warmupBlocks("a");
+        check("warm-up: hangs first, drills done together share a row", warm.size() == 4 && warm.get(0).drills.get(0).id.equals("u-hang") && warm.get(1).drills.size() == 3 && warm.get(2).drills.size() == 5);
+        eq("warm-up: a group has its own name, a single drill keeps its own", warm.get(2).name() + ", " + Training.warmupBlocks("b").get(0).name(), "Wrists on the floor, Relaxed hang");
+        eq("warm-up: bar, then mat", warm.get(0).area() + ", " + warm.get(1).area(), "Pull-up bar, Yoga mat");
+        for (String[] s : Training.sessions()) {
+            java.util.Set<String> seen = new java.util.HashSet<String>();
+            String at = "";
+            for (String[] it : Training.items(s[0])) {
+                String here = Training.area(s[0], Training.exercise(it[0].equals("skill") ? "lean" : it[0]));
+                check("session " + s[0] + " visits " + here + " once", here.equals(at) ? here.length() > 0 : seen.add(here));
+                at = here;
+            }
+        }
+        check("nothing logged: first step", Training.currentStep(pl, best()) == 0 && Training.progress(pl, best()) == 0);
+        check("target reached: next step", Training.currentStep(pl, best("lean", 30)) == 1 && Training.currentStep(pl, best("lean", 29)) == 0);
+        check("a harder step finishes the easier ones", Training.currentStep(pl, best("tuck", 15)) == 3);
+        check("half of a step counts", Training.progress(pl, best("tuck", 15, "advtuck", 6)) == 32.5 && Training.progress(pl, best("lean", 15)) == 1 && Training.progress(pl, best("straddle", 5)) == 100);
+        check("a planche is no handstand", Training.currentStep(both, best("advtuck", 12)) == 0 && Training.stepsDone(both, best("advtuck", 12))[3]);
+        check("lowering to the straddle finishes both", Training.currentStep(both, best("negstraddle", 3)) == both.steps.length);
+        check("one exercise with several targets", Training.currentStep(hs, best("handstand", 12)) == 3);
+        // the same numbers as Healthbase's test_training.py
+        eq("first practice", Training.join(Training.skillSets(pl.steps[2], 0, null, false), " "), "8 8 8 8 8 8");
+        check("practice grows to the target", Training.skillSets(pl.steps[2], 10, new int[] {9, 9, 9}, false)[0] == 10
+                && Training.skillSets(pl.steps[2], 15, new int[] {15, 15, 15}, false)[0] == 15);
+        check("easy week halves the sets", Training.skillSets(pl.steps[2], 10, new int[] {6, 6}, true).length == 3);
+        eq("lowering starts with one rep", Training.join(Training.skillSets(both.steps[2], 0, null, false), " "), "1 1 1 1");
+        eq("targets: first time", target("dip", 4, 6, 12, null, 0), "6 6 6 6 with 0");
+        eq("targets: the weakest sets grow", target("dip", 4, 6, 12, new int[] {8, 8, 7, 7}, 10), "8 8 8 8 with 10");
+        eq("targets: more weight", target("dip", 4, 6, 12, new int[] {12, 12, 12, 12}, 10), "6 6 6 6 with 12.5");
+        eq("targets: too few sets for more weight", target("dip", 4, 6, 12, new int[] {12, 12}, 0), "12 12 12 12 with 0");
+        eq("targets: harder version", target("row", 3, 8, 12, new int[] {12, 12, 12}, 0), "12 12 12 with 0 ready");
+        eq("targets: long holds grow by 5 s", target("plank", 3, 30, 60, new int[] {30, 30, 30}, 0), "35 35 35 with 0");
+
+        List<Training.Entry> tick = new ArrayList<Training.Entry>();
+        Training.add(tick, t, "a", "plank", new int[] {60}, 0, z);
+        Training.add(tick, t + 2400, "a", "dip", new int[] {8, 8}, 0, z);
+        Training.add(tick, t + 2460, "a", "dip", new int[] {9, 8}, 0, z);
+        check("ticked one by one is one workout", tick.size() == 2 && tick.get(1).at == t && tick.get(1).best() == 9);
+        eq("the session stays for the day", Training.recommend(tick, mon, pl, false, null, 0, z).session, "a");
+        Training.Sum sum = Training.sum(tick, mon.withDayOfMonth(1), mon.withDayOfMonth(1).plusMonths(1), z);
+        check("month totals", sum.days == 1 && sum.sets == 3 && sum.hold == 60 && sum.reps == 17);
+        check("undo one exercise", Training.remove(tick, "a", "dip", mon, z) && !Training.remove(tick, "a", "dip", mon, z) && tick.size() == 1);
+        Training.add(tick, t, "a", "lean", new int[] {31}, 0, z);
+        check("a step ticked today stays today", Training.today(pl, tick, "a", mon, z) == pl.steps[0] && Training.today(pl, tick, "b", mon.plusDays(2), z) == pl.steps[1]);
+
+        List<Training.Entry> log = new ArrayList<Training.Entry>();
+        log.add(new Training.Entry(t, "a", "dip", new int[] {8, 7}, 7.5, false));
+        log.add(new Training.Entry(t, "a", "lean", new int[] {20, 22}, 0, false));
+        log.add(new Training.Entry(t + 86400, "b", "squat", new int[] {8}, 60, true));
+        check("sixth week is easy", !Training.easyWeek(log, mon, z) && Training.easyWeek(log, mon.plusWeeks(5), z) && !Training.easyWeek(log, mon.plusWeeks(6), z));
+        check("days per week", Training.daysPerWeek(log, mon.plusDays(8), z, 3)[1] == 2 && Training.daysPerWeek(log, mon.plusDays(8), z, 3)[2] == 0);
+        check("best hold", Training.best(Training.bests(log, Long.MAX_VALUE), "lean") == 22 && Training.best(Training.bests(log, t), "lean") == 0);
+        String csv = Training.toCsv(log, z);
+        eq("csv leaves the Mac's rows out", csv, "ts,session,exercise,sets,kg\n2026-12-21T18:00:00,a,dip,8 7,7.5\n2026-12-21T18:00:00,a,lean,20 22,0\n");
+        List<Training.Entry> back = Training.fromCsv(csv + "broken\n2026-99-01T00:00:00,a,dip,8,0\n2026-12-21T18:00:00,a,nope,8,0\n", z, false);
+        check("csv read back without the damaged rows", back.size() == 2 && back.get(0).at == t && back.get(0).kg == 7.5 && back.get(1).best() == 22);
+        check("the Mac's CSV with 60.0 kg", Training.fromCsv("ts,session,exercise,sets,kg\n2026-12-22T18:00:00,b,squat,8 6,60.0\n", z, true).get(0).text().equals("8, 6 with 60 kg"));
+    }
+
+    static List<NorthStar.Night> nights(int count, int bed, int wake, int total) {
+        List<NorthStar.Night> n = new ArrayList<NorthStar.Night>();
+        for (int i = 0; i < count; i++) n.add(new NorthStar.Night(i, bed, wake, total));
+        return n;
+    }
+
+    /** The same examples as Healthbase's test_naps.py. */
+    static void naps() {
+        double[] night = {-70, 300, 330}, again = {370, 430, 55}, nap = {800, 850, 45};
+        check("a nap never beats a short night", Sleeps.main(java.util.Arrays.asList(new double[] {60, 200, 120}, new double[] {800, 980, 150})) == 0);
+        check("the longer of two night pieces", Sleeps.main(java.util.Arrays.asList(new double[] {800, 980, 150}, new double[] {-60, 60, 110}, new double[] {250, 420, 160})) == 2);
+        check("only a nap that day", Sleeps.main(java.util.Arrays.asList(nap, new double[] {600, 690, 80})) == 1);
+        eq("names", Sleeps.kind(night, again) + ", " + Sleeps.kind(night, nap) + ", " + Sleeps.kind(night, new double[] {-400, -330, 60}) + ", " + Sleeps.kind(null, nap), "Back to sleep, Nap, Earlier sleep, Nap");
+        NorthStar.Night n = Sleeps.night(0, night, java.util.Arrays.asList(nap, again));
+        check("back to sleep moves the wake up, naps count apart", n.bed == -70 && n.wake == 430 && n.total == 385 && n.extra == 45 && n.slept() == 430);
+        check("a nap is no night to work out a bedtime from", Sleeps.night(0, nap, new ArrayList<double[]>()) == null);
+        List<NorthStar.Night> tired = nights(7, -60, 360, 400), rested = nights(7, -60, 360, 400);
+        tired.set(0, new NorthStar.Night(0, -60, 360, 300));
+        rested.set(0, new NorthStar.Night(0, -60, 360, 300, 90));
+        check("a nap softens the earlier bedtime", NorthStar.bedtime(tired).goal < NorthStar.bedtime(rested).goal);
+        check("and the later training", NorthStar.gym(tired).tired && !NorthStar.gym(rested).tired);
+        check("said in words", NorthStar.sleep(rested).why.contains("5h 00m last night and 1h 30m in naps, 6h 30m together"));
+        check("a nap that still fits", NorthStar.sleep(tired, NorthStar.NEVER, 600).why.contains("Finish it by 4:00 pm"));
+        check("too late for a nap, or had one", !NorthStar.sleep(tired, NorthStar.NEVER, 1000).why.contains("nap") && !NorthStar.sleep(rested, NorthStar.NEVER, 600).why.contains("nap today"));
+        Night a = new Night(), b = new Night();
+        a.asleepMin = b.asleepMin = 300;
+        b.extraMin = 90;
+        check("the sleep score counts naps", part(Scores.sleep(b, 0, 40), "total").score > part(Scores.sleep(a, 0, 40), "total").score);
+    }
+
+    /** The same examples as Healthbase's test_northstar.py. */
+    static void northStar() {
+        List<NorthStar.Night> s = nights(7, -60, 360, 380), late = nights(7, 60, 390, 400);
+        s.set(0, new NorthStar.Night(0, 90, 345, 250));
+        late.set(0, new NorthStar.Night(0, 60, 390, 310));
+        check("early enough: keep the bedtime", NorthStar.bedtime(nights(7, -90, 390, 455)).goal == -90);
+        check("no nights, no bedtime", NorthStar.bedtime(nights(0, 0, 0, 0)) == null);
+        eq("a bedtime within reach", NorthStar.sleep(nights(7, 60, 390, 400)).goal, "Be in bed by 12:15 am");
+        check("after a short night a bigger step", NorthStar.bedtime(late).goal < 15);
+        check("short night", NorthStar.sleep(s).urgent == 2 && NorthStar.sleep(s).why.contains("You slept 4h 10m last night"));
+        List<NorthStar.Night> old = new ArrayList<NorthStar.Night>();
+        for (NorthStar.Night n : s) old.add(new NorthStar.Night(n.age + 6, n.bed, n.wake, n.total));
+        check("old nights are called old", NorthStar.sleep(old).goal.startsWith("Wear your ring and be in bed by") && NorthStar.sleep(old).why.contains("6 days old"));
+        double nan = Double.NaN;
+        List<String> signs = NorthStar.strain(60, 100, 60, 50, 0.7, 300), none = NorthStar.strain(nan, nan, nan, nan, nan, nan);
+        check("strain", signs.size() == 4 && none.isEmpty());
+        List<Integer> few = java.util.Collections.nCopies(7, 3000);
+        NorthStar.Star[] all = {NorthStar.ready(-1, none), NorthStar.ready(6, none), NorthStar.ready(0, none), NorthStar.ready(0, signs.subList(0, 1)), NorthStar.ready(0, signs), NorthStar.body(-1, nan, nan, nan, nan),
+                NorthStar.body(0, 55, 50, 90, 100), NorthStar.body(0, 50, 50, 80, 100), NorthStar.body(0, 50, 50, 100, 100), NorthStar.live(nan, nan), NorthStar.live(1, 30), NorthStar.live(30, 1), NorthStar.live(1, 1),
+                NorthStar.coverage(1, 7), NorthStar.coverage(7, 2), NorthStar.coverage(7, 7), NorthStar.activity(0, new ArrayList<Integer>(), 600), NorthStar.activity(200, few, 600), NorthStar.activity(9000, few, 600), NorthStar.activity(200, few, 1300)};
+        for (NorthStar.Star x : all) check("goal, reason and week: " + x.goal, x.goal.length() > 0 && x.why.length() > 0 && x.week.length() > 0 && x.urgent >= 0 && x.urgent <= 3 && !(x.goal + x.why + x.week).contains("\u2014"));
+        check("steps grow by a tenth", NorthStar.stepTarget(2900) == 3500 && NorthStar.stepTarget(7900) == 8000 && NorthStar.activity(210, few, 800).why.contains("about 35 minutes"));
+        NorthStar.Bed bed = new NorthStar.Bed(-150, -150, -60, 360, 20); // 9:30 pm
+        List<int[]> drinks = new ArrayList<int[]>();
+        eq("last coffee", NorthStar.caffeine(0, drinks, bed, 600).goal, "Have your last coffee by 12:30 pm");
+        eq("too late for coffee", NorthStar.caffeine(126, drinks, bed, 800).goal, "No more caffeine until tomorrow morning");
+        drinks.add(new int[] {2, 1010, 126});
+        check("late drinks counted", NorthStar.caffeine(400, drinks, bed, 600).urgent == 3 && NorthStar.caffeine(0, drinks, bed, 600).week.contains("1 of your 1 drinks"));
+        NorthStar.Star scr = NorthStar.screen(677, 150, 14, 7, 30, bed, 0, 4);
+        eq("scrolling", scr.goal, "Keep Instagram and Facebook under 2h 00m today");
+        check("nights on the phone", scr.week.contains("after midnight on 4") && scr.week.contains("9:00 pm"));
+        eq("scrolling is used up", NorthStar.screen(677, 150, 130, 7, 30, null, 0, 0).goal, "No more Instagram or Facebook today");
+        eq("little scrolling", NorthStar.screen(300, 5, 0, 7, 50, null, 90, 0).goal, "Put every screen away by 10:30 pm");
+        check("gaming is named", NorthStar.screen(300, 5, 0, 7, 50, null, 90, 0).week.contains("played games for 1h 30m"));
+        int[] top = NorthStar.overview(new NorthStar.Star[] {NorthStar.coverage(7, 7), null, scr, NorthStar.live(1, 1)});
+        check("the most urgent goal first", top[0] == 2 && top[1] == 0);
+    }
+
+    static void trainingTimes() {
+        java.time.ZoneId z = java.time.ZoneId.of("Australia/Perth");
+        java.time.LocalDate mon = java.time.LocalDate.parse("2026-12-21");
+        Training.Goal g = Training.goal("planche");
+        List<Training.Entry> log = new ArrayList<Training.Entry>();
+        List<NorthStar.Night> tired = nights(7, -120, 330, 430);
+        tired.set(0, new NorthStar.Night(0, 60, 360, 290));
+        NorthStar.Gym early = NorthStar.gym(nights(7, -120, 330, 430)), late = NorthStar.gym(nights(7, 60, 480, 400));
+        check("start times follow sleep", early.start == 375 && late.start == 420 && NorthStar.gym(nights(0, 0, 0, 0)).start == 390 && NorthStar.gym(tired).start == 420);
+        Training.Plan p = Training.recommend(log, mon, g, false, null, 0, z);
+        check("Monday, Wednesday, Friday", p.sessions.toString().equals("[b, a, c]") && p.days.get(1).equals(mon.plusDays(2)) && p.days.get(2).equals(mon.plusDays(4)));
+        check("a tired day is moved", Training.recommend(log, mon, g, true, null, 0, z).days.get(0).equals(mon.plusDays(2)));
+        eq("in the morning", Training.recommend(log, mon, g, false, early, 300, z).goal, "Do Shoulder and Leg Strength today at 6:15 am");
+        p = Training.recommend(log, mon, g, false, early, 700, z);
+        check("later in the day", p.goal.equals("Do Shoulder and Leg Strength today") && p.why.contains("be done by 6:30 pm"));
+        p = Training.recommend(log, mon, g, false, early, 1200, z);
+        check("too late today", p.goal.equals("Rest today, then Shoulder and Leg Strength on Wednesday at 6:15 am") && p.why.contains("too late"));
+        for (int i = 0; i < 14; i++) for (java.time.LocalDate d : Training.recommend(log, mon.plusDays(i), g, false, early, 300, z).days) check("no weekend training", d.getDayOfWeek().getValue() % 2 == 1 && d.getDayOfWeek().getValue() < 6);
+        check("weekends stay free", Training.recommend(log, mon.plusDays(5), g, false, early, 300, z).why.contains("Weekends stay free"));
+        NorthStar.Star s = NorthStar.sleep(nights(7, 60, 480, 400), 420);
+        check("bedtime before a training day", s.goal.equals("Be in bed by 12:15 am") && s.why.contains("You train at 7:00 am tomorrow, so get up at 6:15 am"));
+        check("bedtimes before later sessions", late.bedBefore(3) == -15 && early.bedBefore(0) == NorthStar.NEVER);
+    }
+
+    static void sleepSounds() {
+        java.time.ZoneId z = java.time.ZoneId.of("Australia/Perth");
+        double m = java.time.LocalDate.parse("2026-12-24").atStartOfDay(z).toEpochSecond(), h = 3600, now = m + 14 * h;
+        String brave = "com.brave.browser", insta = "com.instagram.android";
+        java.util.Map<String, List<double[]>> apps = new java.util.HashMap<String, List<double[]>>();
+        apps.put(brave, ranges(m + 0.55 * h, m + 3.1 * h));
+        List<double[]> left = ScreenTime.sleepSounds(apps, ranges(m + 0.55 * h, m + 3.1 * h), now, z);
+        check("left playing and nothing after it", left.size() == 1 && left.get(0)[1] == m + 3.1 * h);
+        List<double[]> used = ranges(m + 0.55 * h, m + 3.1 * h);
+        used.add(new double[] {m + 3.2 * h, m + 3.5 * h});
+        check("the phone used right after it is watching", ScreenTime.sleepSounds(apps, used, now, z).isEmpty());
+        check("not known until an hour has passed", ScreenTime.sleepSounds(apps, ranges(m + 0.55 * h, m + 3.1 * h), m + 3.5 * h, z).isEmpty());
+        apps.put(brave, ranges(m + 2 * h, m + 6 * h));
+        used = ranges(m + 2 * h, m + 6 * h);
+        used.add(new double[] {m + 6.01 * h, m + 6.5 * h});
+        check("three hours played until waking up", ScreenTime.sleepSounds(apps, used, now, z).size() == 1);
+        apps.put(brave, ranges(m + 8 * h, m + 12 * h));
+        check("a film in the day is watching", ScreenTime.sleepSounds(apps, ranges(m + 8 * h, m + 12 * h), now, z).isEmpty());
+        apps.clear();
+        apps.put(insta, ranges(m + 0.5 * h, m + 4 * h));
+        check("scrolling is never sleep sounds", ScreenTime.sleepSounds(apps, ranges(m + 0.5 * h, m + 4 * h), now, z).isEmpty());
+    }
+
+    static void sharedSettings() {
+        java.util.Map<String, long[]> mac = app.openring.core.SharedSettings.parse("{\"age\": [41, 1000], \"height\": [999, 5], \"new\": [1, 1], \"screen_goal\": [120, 9000]}");
+        check("shared settings: unknown names and wrong values left out", mac.size() == 2 && mac.get("age")[0] == 41);
+        java.util.Map<String, Integer> now = new java.util.HashMap<String, Integer>();
+        now.put("age", 35);
+        now.put("screen_goal", 180);
+        java.util.Map<String, long[]> none = new java.util.TreeMap<String, long[]>(), mine = app.openring.core.SharedSettings.note(none, now, 2000);
+        eq("shared settings: first note is old", app.openring.core.SharedSettings.toJson(mine), "{\"age\": [35, 1], \"screen_goal\": [180, 1]}");
+        now.put("age", 36);
+        mine = app.openring.core.SharedSettings.note(mine, now, 2000);
+        java.util.Map<String, long[]> news = app.openring.core.SharedSettings.newer(mine, mac, 5000);
+        check("shared settings: the newest change wins, never from the future", news.size() == 1 && news.get("screen_goal")[0] == 120 && news.get("screen_goal")[1] == 5000);
+        eq("shared settings: read back", app.openring.core.SharedSettings.toJson(app.openring.core.SharedSettings.parse(app.openring.core.SharedSettings.toJson(mine))), app.openring.core.SharedSettings.toJson(mine));
+    }
+
+    static void screens() {
+        java.time.ZoneId z = java.time.ZoneId.of("Australia/Perth");
+        java.time.LocalDate day = java.time.LocalDate.parse("2026-12-24");
+        double m = day.atStartOfDay(z).toEpochSecond(), h = 3600;
+        java.util.Map<String, List<double[]>> apps = new java.util.HashMap<String, List<double[]>>();
+        apps.put("com.instagram.android", ranges(m + 9 * h, m + 10 * h));
+        apps.put("com.Slack", ranges(m + 10 * h, m + 12 * h));
+        AllScreens s = new AllScreens(ranges(m + 9 * h, m + 11.5 * h), m, apps, ranges(m + 9.5 * h, m + 13 * h), m, ranges(m + 18 * h, m + 21 * h), z);
+        AllScreens.Day d = s.days(day, 1)[0];
+        check("two screens at once count once", d.phone == 150 && d.mac == 210 && d.total == 240 && d.both == 120 && d.scroll == 60 && d.game == 180);
+        List<AllScreens.Timeline> t = s.timeline(day, 3, ranges(m + 12 * h, m + 13 * h), new ArrayList<double[]>(), ranges(m + 1 * h, m + 3 * h));
+        check("no days before the first data", t.size() == 1);
+        double[] k = t.get(0).total;
+        check("kinds: fun before work, each minute once", k[1] == 120 && k[0] == 120 && k[2] == 0 && k[3] == 180);
+        check("sleep sounds have their own kind", k[AllScreens.REST] == 120);
+        double[][][] q = t.get(0).slots;
+        check("lanes by quarter hour", q[0].length == 96 && q[1][36][1] == 15 && q[1][44][0] == 15 && q[1][46][0] == 0 && q[0][38][0] == 15 && q[0][48][1] == 15 && q[2][72][3] == 15 && q[2][84][3] == 0);
+        double now = m + 23 * h;
+        double[] g = AllScreens.session(day, 1080, 1260, now, z);
+        check("session from two times", g[0] == m + 18 * h && g[1] == m + 21 * h);
+        check("past midnight ends the next day", AllScreens.session(day.minusDays(1), 1320, 60, now, z)[1] == m + h);
+        check("no session in the future, over 12 hours or without length", AllScreens.session(day, 1320, 1410, now, z) == null
+                && AllScreens.session(day, 60, 840, now, z) == null && AllScreens.session(day, 60, 60, now, z) == null);
+        List<double[]> log = AllScreens.games("start,stop\n100,200\nbad,1\n300,\n500,400\n");
+        check("gaming log without the damaged rows", log.size() == 2 && Double.isNaN(log.get(1)[1]));
+        eq("gaming log written back", AllScreens.toCsv(log), "start,stop\n100,200\n300,\n");
+        check("a forgotten timer stops after 12 hours", AllScreens.played(log, 1e6).get(1)[1] == 300 + 12 * 3600);
+    }
+
+    static List<double[]> ranges(double... v) {
+        List<double[]> out = new ArrayList<double[]>();
+        for (int i = 0; i < v.length; i += 2) out.add(new double[] {v[i], v[i + 1]});
+        return out;
+    }
+
+    /** The same rules as Healthbase's test_stress.py. */
+    static void stress() {
+        java.time.ZoneId z = java.time.ZoneId.of("Australia/Perth");
+        java.time.LocalDate day = java.time.LocalDate.parse("2026-12-26");
+        List<long[]> log = Stress.fromCsv("ts,level\n2026-12-25T20:00:00,5\n2026-12-26T09:00:00,2\n2026-12-26T20:00:00,4\n2026-12-26T21:00:00,9\nbad,1\n", z);
+        java.util.Map<java.time.LocalDate, Integer> felt = Stress.daily(log, z);
+        check("the last answer of a day counts", log.size() == 3 && felt.size() == 2 && felt.get(day) == 4 && felt.get(day.minusDays(1)) == 5);
+        check("answers written back", Stress.fromCsv(Stress.toCsv(log, z), z).size() == 3);
+        double nan = Double.NaN;
+        double[] usual = {50, 52, 48, 50, 54, 46, 50, nan};
+        check("seven nights needed", Double.isNaN(Stress.distance(new double[] {50, 51, 52, 53, 54, 55}, 60)) && Stress.distance(usual, 50) == 0);
+        check("far from the usual", Math.abs(Stress.distance(usual, 53) - 3 / (1.4826 * 2)) < 1e-9 && Stress.distance(usual, 90) == 4);
+        check("a lower HRV is more load", Stress.raised(new double[] {Stress.load(0, -2), Stress.load(1, -2), 1.2, nan}) == 2);
+        check("no night is not a calm night", Stress.raised(new double[] {nan, nan, nan, nan}) == -1);
+        java.util.Set<String> texts = new java.util.HashSet<String>();
+        for (int f : new int[] {0, 2, 5}) for (int s : new int[] {-1, 0, 3}) texts.add(Stress.advice(f, s));
+        check("advice for each case", texts.size() == 7 && Stress.advice(3, 0).equals(Stress.advice(2, 1)));
+        java.util.Map<java.time.LocalDate, Integer> f7 = new java.util.HashMap<java.time.LocalDate, Integer>();
+        java.util.Map<java.time.LocalDate, Double> v7 = new java.util.HashMap<java.time.LocalDate, Double>();
+        int[] levels = {5, 5, 4, 1, 2, 3, 1};
+        for (int i = 0; i < 7; i++) {
+            f7.put(day.plusDays(i), levels[i]);
+            v7.put(day.plusDays(i), i < 3 ? 300.0 : 400.0);
+        }
+        double[] c = Stress.compare(f7, v7);
+        check("stressful days against the others", c[0] == 300 && c[1] == 400);
+        v7.remove(day);
+        check("three of each needed", Stress.compare(f7, v7) == null);
+    }
+
+    static void bodyWeight() {
+        java.time.ZoneId z = java.time.ZoneId.of("Australia/Perth");
+        java.time.LocalDate day = java.time.LocalDate.parse("2026-12-26");
+        check("weight typed", BodyWeight.parse("74,6") == 74.6 && Double.isNaN(BodyWeight.parse("20")) && Double.isNaN(BodyWeight.parse("x")));
+        List<double[]> log = BodyWeight.fromCsv("ts,kg\n2026-12-10T07:00:00,76\n2026-12-20T07:00:00,75\n2026-12-26T07:00:00,74\nbad,70\n2026-12-26T07:00:00,900\n", z);
+        check("weights read without the damaged rows", log.size() == 3);
+        check("7 day average and change", BodyWeight.average(log, day, z) == 74.5 && BodyWeight.change(log, day, 14, z) == -1.5
+                && Double.isNaN(BodyWeight.change(log, day, 60, z)));
+        eq("weights written back", BodyWeight.toCsv(log, z).split("\n")[1], "2026-12-10T07:00:00,76.0");
     }
 
     static void combine() {
@@ -2196,8 +2509,11 @@ public class CoreTest {
         check("one device: its own value", app.openring.core.analysis.Combine.average(none, 72) == 72
                 && app.openring.core.analysis.Combine.average(50, none) == 50);
         check("no device: no value", Double.isNaN(app.openring.core.analysis.Combine.average(none, none)));
-        check("steps: the higher count", app.openring.core.analysis.Combine.highest(890, 8938) == 8938
+        check("steps: the higher count", app.openring.core.analysis.Combine.highest(890, 9000) == 9000
                 && app.openring.core.analysis.Combine.highest(230, none) == 230);
+        check("steps: watch plus ring while the watch was off", app.openring.core.analysis.Combine.steps(300, 5000, 200) == 5200);
+        check("steps: times unknown, the higher count", app.openring.core.analysis.Combine.steps(300, 5000, none) == 5000
+                && app.openring.core.analysis.Combine.steps(230, none, 200) == 230);
         check("differ needs both", app.openring.core.analysis.Combine.differ(50, 72, 10)
                 && !app.openring.core.analysis.Combine.differ(50, 55, 10) && !app.openring.core.analysis.Combine.differ(50, none, 10));
         check("mean skips missing days", app.openring.core.analysis.Combine.mean(new double[] {4000, none, 6000}) == 5000

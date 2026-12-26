@@ -14,6 +14,8 @@ public final class Night {
     public int stageDetail;
 
     public double inBedMin, asleepMin, deepMin, lightMin, remMin, awakeMin;
+    /** Main night only: minutes asleep that day outside of it (back to sleep, naps). */
+    public double extraMin;
     public double efficiency = Double.NaN, latencyMin = Double.NaN, wasoMin = Double.NaN;
     public double remLatencyMin = Double.NaN;
     public int awakenings, cycles;

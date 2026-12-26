@@ -55,6 +55,12 @@ public final class Prefs {
     /** Whether time with the phone screen on counts as awake in the sleep analysis (issue #13). */
     public boolean screenAwake() { return sp.getBoolean("screen_awake", true); }
     public void setScreenAwake(boolean b) { sp.edit().putBoolean("screen_awake", b).apply(); }
+    /** Whether something left playing to fall asleep is recognised and left out of screen time and of the time awake. */
+    public boolean sleepSounds() { return sp.getBoolean("sleep_sounds", true); }
+    public void setSleepSounds(boolean b) { sp.edit().putBoolean("sleep_sounds", b).apply(); }
+    /** Profile values and goals with the time they changed, shared with Healthbase (see Shared). */
+    String sharedState() { return sp.getString("shared_state", ""); }
+    void setSharedState(String s) { sp.edit().putString("shared_state", s).apply(); }
     /**
      * Apps whose time in front does not count as screen time (package names). The demo keeps its own
      * list, with its made up maps app left out, so demo and real settings never mix.

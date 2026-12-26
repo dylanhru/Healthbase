@@ -1,0 +1,828 @@
+package app.openring.ui;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import app.openring.core.analysis.AllScreens;
+import app.openring.core.analysis.BodyWeight;
+import app.openring.core.analysis.NorthStar;
+import app.openring.core.analysis.Stress;
+import app.openring.core.analysis.TS;
+import app.openring.data.AutoExport;
+import app.openring.data.Prefs;
+import app.openring.data.Screens;
+import app.openring.data.StressLog;
+import app.openring.data.Weights;
+
+/** Cards shared with Healthbase: the North Star, phone and Mac screen time, gaming, stress and weight. */
+final class Cards {
+    private Cards() {}
+
+    static final int MAC = Ui.OXY, OTHER = 0xFF8E8E93, GAME = 0xFFBF5AF2;
+    static final int[] HABITS = {0xFFFF375F, 0xFF0A84FF, 0xFFFF9F0A};
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault());
+
+    // -------------------------------------------------------------- north star
+
+    /** One goal for the next 24 hours and one suggestion for the next 7 days. {@code extra} sits between them, or null. */
+    static LinearLayout north(Context c, NorthStar.Star s, String week, int color, View extra) {
+        LinearLayout card = Ui.card(c);
+        android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.blend(Ui.CARD, color, 0.13f), Ui.dp(c, 26));
+        bg.setStroke(Math.max(1, Ui.dp(c, 0.8f)), Ui.alpha(color, 0.45f));
+        card.setBackground(bg);
+        TextView cap = Ui.caption(c, "\u2726 North Star, next 24 hours");
+        cap.setTextColor(color == Ui.TEXT ? Ui.TEXT_2 : color);
+        card.addView(cap);
+        card.addView(Ui.gap(c, 6));
+        TextView goal = Ui.text(c, s.goal, 22, Ui.TEXT, Ui.MEDIUM);
+        goal.setLetterSpacing(-0.01f);
+        card.addView(goal);
+        card.addView(Ui.gap(c, 6));
+        card.addView(Ui.body(c, s.why));
+        if (extra != null) {
+            card.addView(Ui.gap(c, 12));
+            card.addView(extra, Ui.matchWrap());
+        }
+        card.addView(Ui.divider(c));
+        card.addView(Ui.text(c, "Next 7 days", 13, Ui.TEXT, Ui.MEDIUM));
+        card.addView(Ui.gap(c, 2));
+        card.addView(Ui.body(c, week));
+        return card;
+    }
+
+    // ------------------------------------------------------------------ charts
+
+    /** Stacked bars, one per day; touch a bar to read it. */
+    static final class Stack extends Charts.Scrub {
+        private final double[][] parts;
+        private final int[] colors;
+        private final String[] labels, tips;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), txt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        /** @param parts per day the parts from the bottom up; unknown ones are NaN */
+        Stack(Context c, double[][] parts, int[] colors, String[] labels, String[] tips) {
+            super(c);
+            this.parts = parts;
+            this.colors = colors;
+            this.labels = labels;
+            this.tips = tips;
+            txt.setColor(Ui.TEXT_3);
+            txt.setTextSize(Ui.dp(c, 10));
+            txt.setTextAlign(Paint.Align.CENTER);
+        }
+
+        @Override
+        protected void onDraw(Canvas cv) {
+            float w = getWidth(), bottom = getHeight() - Ui.dp(getContext(), 16), top = Ui.dp(getContext(), 26);
+            double max = 1;
+            for (double[] d : parts) max = Math.max(max, sum(d));
+            float slot = w / Math.max(1, parts.length), bw = Math.min(slot * 0.6f, Ui.dp(getContext(), 20));
+            int touched = Float.isNaN(scrubX) ? -1 : Math.max(0, Math.min(parts.length - 1, (int) (scrubX / slot)));
+            for (int i = 0; i < parts.length; i++) {
+                float cx = slot * i + slot / 2, y = bottom;
+                for (int k = 0; k < parts[i].length; k++) {
+                    if (!(parts[i][k] > 0)) continue;
+                    float h = (float) (parts[i][k] / max * (bottom - top));
+                    p.setColor(touched < 0 || touched == i ? colors[k] : Ui.alpha(colors[k], 0.45f));
+                    r.set(cx - bw / 2, y - h, cx + bw / 2, y);
+                    cv.drawRect(r, p);
+                    y -= h;
+                }
+                if (labels != null) cv.drawText(labels[i], cx, getHeight() - Ui.dp(getContext(), 2), txt);
+            }
+            if (touched >= 0) drawTip(cv, slot * touched + slot / 2, top, bottom, tips[touched]);
+        }
+
+        static double sum(double[] v) {
+            double s = 0;
+            for (double x : v) if (x > 0) s += x;
+            return s;
+        }
+    }
+
+    /** Twelve weeks of gaming, one square per day, Monday on top; tap a square to read it. */
+    static final class Heat extends View {
+        private final double[] days;
+        private final LocalDate from;
+        private final TextView out;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        Heat(Context c, double[] days, LocalDate from, TextView out) {
+            super(c);
+            this.days = days;
+            this.from = from;
+            this.out = out;
+            setContentDescription("Gaming per day over the last 12 weeks");
+        }
+
+        @Override
+        protected void onDraw(Canvas cv) {
+            float s = getWidth() / 12f, h = getHeight() / 7f, g = Ui.dp(getContext(), 2);
+            for (int i = 0; i < days.length; i++) {
+                double m = days[i];
+                p.setColor(m < 1 ? Ui.CARD_HI : Ui.alpha(GAME, m < 30 ? 0.4f : m < 90 ? 0.65f : 1f));
+                r.set(i / 7 * s + g, i % 7 * h + g, (i / 7 + 1) * s - g, (i % 7 + 1) * h - g);
+                cv.drawRoundRect(r, g * 2, g * 2, p);
+            }
+        }
+
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent e) {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                int i = (int) (e.getX() * 12 / getWidth()) * 7 + (int) (e.getY() * 7 / getHeight());
+                if (i >= 0 && i < days.length) out.setText(from.plusDays(i).format(DAY) + ": " + (days[i] < 1 ? "no gaming" : NorthStar.hm(days[i]) + " of gaming"));
+                performClick();
+            }
+            return true;
+        }
+
+        @Override
+        public boolean performClick() {
+            return super.performClick();
+        }
+    }
+
+    private static View legend(Context c, String[] names, int[] colors) {
+        LinearLayout l = Ui.vbox(c);
+        for (int i = 0; i < names.length; i++) {
+            LinearLayout row = Ui.hbox(c);
+            View dot = new View(c);
+            dot.setBackground(Ui.rounded(colors[i], Ui.dp(c, 5)));
+            row.addView(dot, Ui.sized(c, 10, 10));
+            TextView t = Ui.text(c, names[i], 12, Ui.TEXT_2, Ui.REGULAR);
+            t.setPadding(Ui.dp(c, 8), Ui.dp(c, 2), 0, Ui.dp(c, 2));
+            row.addView(t);
+            l.addView(row);
+        }
+        return l;
+    }
+
+    private static String known(double min) {
+        return Double.isNaN(min) ? "--" : NorthStar.hm(min);
+    }
+
+    // ------------------------------------------------------------- screen time
+
+    /** Phone and Mac on one axis, with the habits as parts of the phone. */
+    static View together(Context c, Screens.Info in) {
+        LinearLayout card = Ui.card(c);
+        AllScreens.Day now = in.days[in.days.length - 1];
+        card.addView(Ui.caption(c, "Phone and Mac, today"));
+        card.addView(Ui.text(c, known(now.total), 44, Ui.TEXT, Ui.LIGHT));
+        card.addView(Ui.statRow(c, Ui.stat(c, "Phone", known(now.phone), "", 0), Ui.stat(c, "Mac", known(now.mac), "", MAC), Ui.stat(c, "Both at once", known(now.both), "", 0)));
+        String[] names = {AllScreens.HABIT_NAMES[0], AllScreens.HABIT_NAMES[1], AllScreens.HABIT_NAMES[2], "Other phone use", "Mac, phone away"};
+        int[] colors = {HABITS[0], HABITS[1], HABITS[2], OTHER, MAC};
+        int n = in.days.length;
+        double[][] parts = new double[n][];
+        String[] labels = new String[n], tips = new String[n];
+        for (int i = 0; i < n; i++) {
+            AllScreens.Day d = in.days[i];
+            double phone = Double.isNaN(d.phone) ? 0 : d.phone;
+            parts[i] = new double[] {d.habits[0], d.habits[1], d.habits[2], phone - Stack.sum(d.habits), Double.isNaN(d.total) ? 0 : d.total - phone};
+            labels[i] = String.valueOf(d.date.getDayOfMonth());
+            tips[i] = d.date.format(DAY) + ": " + (Double.isNaN(d.total) ? "no data" : NorthStar.hm(d.total) + ", phone " + known(d.phone) + ", Mac " + known(d.mac));
+        }
+        card.addView(new Stack(c, parts, colors, labels, tips), Ui.sized(c, -1, 180));
+        card.addView(Ui.gap(c, 8));
+        card.addView(legend(c, names, colors));
+        card.addView(Ui.gap(c, 6));
+        card.addView(Ui.text(c, "The last 14 days. Touch a bar to read it. Time with both screens on counts once. "
+                + (in.mac ? "The Mac part comes from Healthbase through the sync folder." : "Open Healthbase on your Mac and share the sync folder to add the Mac."), 12, Ui.TEXT_3, Ui.REGULAR));
+        if (!in.macApps.isEmpty()) {
+            card.addView(Ui.gap(c, 12));
+            card.addView(Ui.caption(c, "On your Mac today"));
+            for (int i = 0; i < in.macApps.size(); i++) {
+                LinearLayout row = Ui.hbox(c);
+                row.setPadding(0, Ui.dp(c, 5), 0, Ui.dp(c, 5));
+                row.addView(Ui.text(c, in.macApps.get(i), 14, Ui.TEXT, Ui.REGULAR), Ui.weight(1));
+                row.addView(Ui.text(c, NorthStar.hm(in.macMinutes.get(i)), 14, Ui.TEXT_2, Ui.REGULAR));
+                card.addView(row);
+            }
+        }
+        return card;
+    }
+
+    /** Instagram, Facebook and Brave, each with today, the average and 14 days. */
+    static View habits(Context c, Screens.Info in) {
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.caption(c, "Habits to watch"));
+        int n = in.days.length;
+        double[] scroll = new double[7];
+        for (int i = 0; i < 7; i++) scroll[i] = in.days[n - 2 - i].scroll;
+        for (int h = 0; h < AllScreens.HABITS.length; h++) {
+            double[][] parts = new double[n][];
+            double[] week = new double[7];
+            String[] tips = new String[n];
+            for (int i = 0; i < n; i++) {
+                double v = in.days[i].habits[h];
+                parts[i] = new double[] {v};
+                tips[i] = in.days[i].date.format(DAY) + ": " + (Double.isNaN(v) ? "no data" : NorthStar.hm(v));
+                if (i >= n - 8 && i < n - 1) week[i - (n - 8)] = v;
+            }
+            card.addView(Ui.gap(c, 14));
+            LinearLayout top = Ui.hbox(c);
+            top.addView(Ui.text(c, AllScreens.HABIT_NAMES[h], 16, HABITS[h], Ui.MEDIUM), Ui.weight(1));
+            top.addView(Ui.text(c, known(in.days[n - 1].habits[h]) + " today", 15, Ui.TEXT, Ui.MEDIUM));
+            card.addView(top);
+            double mean = AllScreens.mean(week);
+            card.addView(Ui.text(c, (h == 2 ? "Often on while you do something else" : "Scrolling while sitting still")
+                    + (Double.isNaN(mean) ? "" : ", " + NorthStar.hm(mean) + " a day last week"), 12, Ui.TEXT_3, Ui.REGULAR));
+            card.addView(new Stack(c, parts, new int[] {HABITS[h]}, null, tips), Ui.sized(c, -1, 84));
+        }
+        double s = AllScreens.mean(scroll);
+        if (s >= 5) {
+            card.addView(Ui.gap(c, 6));
+            card.addView(Ui.body(c, "Instagram and Facebook together take " + NorthStar.hm(s) + " a day. Over a week that is " + Math.round(s * 7 / 60) + " hours of sitting and scrolling."));
+        }
+        return card;
+    }
+
+    /** Sleep after less and after more screen time. */
+    static View health(Context c, Screens.Info in) {
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.caption(c, "Screens and your sleep"));
+        String[] names = {"In the hour before sleep", "On the day before", "Instagram and Facebook"};
+        boolean any = false;
+        for (int by = 0; by < 3; by++) {
+            double[][] v = AllScreens.compare(in.nights, by);
+            if (v == null || v[1][0] - v[0][0] < 5) continue; // both halves are the same: nothing to compare
+            any = true;
+            card.addView(Ui.gap(c, 10));
+            card.addView(Ui.text(c, names[by], 14, Ui.TEXT, Ui.MEDIUM));
+            for (int half = 0; half < 2; half++) {
+                card.addView(Ui.body(c, (half == 0 ? "Less, " : "More, ") + NorthStar.hm(v[half][0]) + ": slept " + known(v[half][1]) + ", HRV " + Ui.fmt(v[half][2], 0) + " ms, resting heart rate " + Ui.fmt(v[half][3], 0)));
+            }
+        }
+        if (any) {
+            card.addView(Ui.gap(c, 8));
+            card.addView(Ui.text(c, "Your " + in.nights.size() + " nights split in two halves by screen time. A difference can have other causes, like illness, work or late training.", 12, Ui.TEXT_3, Ui.REGULAR));
+        } else {
+            card.addView(Ui.gap(c, 6));
+            card.addView(Ui.body(c, in.nights.size() < AllScreens.NEED_NIGHTS
+                    ? in.nights.size() + " of " + AllScreens.NEED_NIGHTS + " nights with both sleep and screen data. After that you see here how you sleep after less and after more screen time. Wear your ring at night to get there."
+                    : "Your screen time was about the same before every night, so there is nothing to compare yet."));
+        }
+        return card;
+    }
+
+    // ------------------------------------------------------------------ gaming
+
+    static View gaming(final Context c, final Pages.Nav nav, Screens.Info in) {
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.caption(c, "Gaming"));
+        double week = 0, month = 0;
+        int played = 0, n = in.games.length;
+        for (int i = Math.max(0, n - 28); i < n; i++) {
+            month += in.games[i];
+            if (i >= n - 7) week += in.games[i];
+            if (in.games[i] >= 1) played++;
+        }
+        card.addView(Ui.statRow(c, Ui.stat(c, "Last 7 days", NorthStar.hm(week), "", GAME), Ui.stat(c, "Last 28 days", NorthStar.hm(month), "", GAME)));
+        TextView read = Ui.text(c, "The last 12 weeks, one square per day, Monday on top. Brighter means longer. Tap a square to read it. "
+                + (played == 0 ? "No gaming in the last 28 days." : played + " of the last 28 days had gaming in them."), 12, Ui.TEXT_3, Ui.REGULAR);
+        card.addView(new Heat(c, in.games, in.gamesFrom, read), Ui.sized(c, -1, 150));
+        card.addView(Ui.gap(c, 6));
+        card.addView(read);
+        card.addView(Ui.gap(c, 12));
+        if (Double.isNaN(in.playing)) {
+            card.addView(act(c, nav, "Start playing", GAME, true, new Runnable() {
+                @Override
+                public void run() {
+                    Screens.startGame(c);
+                }
+            }), Ui.matchWrap());
+        } else {
+            double min = (System.currentTimeMillis() / 1000.0 - in.playing) / 60;
+            card.addView(Ui.text(c, "Playing since " + Pages.clock(in.playing, ZoneId.systemDefault()) + ", " + NorthStar.hm(Math.max(0, min)), 16, GAME, Ui.MEDIUM));
+            card.addView(Ui.gap(c, 8));
+            if (in.mine) {
+                card.addView(act(c, nav, "Stop playing", GAME, true, new Runnable() {
+                    @Override
+                    public void run() {
+                        Screens.stopGame(c);
+                    }
+                }), Ui.matchWrap());
+            } else {
+                card.addView(Ui.body(c, "Started on your Mac. Stop it there."));
+            }
+        }
+        card.addView(Ui.divider(c));
+        card.addView(addGame(c, nav), Ui.matchWrap());
+        card.addView(Ui.gap(c, 8));
+        card.addView(act(c, nav, "Remove last entry", Ui.TEXT_3, false, new Runnable() {
+            @Override
+            public void run() {
+                Screens.undoGame(c);
+            }
+        }), Ui.matchWrap());
+        return card;
+    }
+
+    /** Yesterday from 6 to 9 pm to begin with; kept while the app is open, so a session can be corrected. */
+    private static LocalDate gameDay;
+    private static int gameFrom = 1080, gameTo = 1260;
+
+    /** Day, start and end of a session that was not timed. */
+    private static View addGame(final Context c, final Pages.Nav nav) {
+        LinearLayout box = Ui.vbox(c);
+        final LocalDate today = LocalDate.now();
+        if (gameDay == null || gameDay.isAfter(today)) gameDay = today.minusDays(1);
+        box.addView(Ui.text(c, "Add a session", 14, Ui.TEXT, Ui.MEDIUM));
+        box.addView(Ui.gap(c, 8));
+        final TextView length = Ui.text(c, "", 12, Ui.TEXT_3, Ui.REGULAR);
+        final TextView day = pill(c, name(gameDay, today), "Day you played"), from = pill(c, NorthStar.clock(gameFrom), "Start"), to = pill(c, NorthStar.clock(gameTo), "End");
+        final Runnable show = new Runnable() {
+            @Override
+            public void run() {
+                day.setText(name(gameDay, today));
+                from.setText(NorthStar.clock(gameFrom));
+                to.setText(NorthStar.clock(gameTo));
+                length.setText(NorthStar.hm(Math.floorMod(gameTo - gameFrom, 1440)) + (gameTo < gameFrom ? ", past midnight" : ""));
+            }
+        };
+        show.run();
+        day.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Pickers.day(c, "Day you played", gameDay, today, GAME, new Pickers.Day() {
+                    @Override
+                    public void picked(LocalDate d) {
+                        gameDay = d;
+                        show.run();
+                    }
+                });
+            }
+        });
+        from.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Pickers.time(c, "Started at", gameFrom, GAME, new Pickers.Time() {
+                    @Override
+                    public void picked(int m) {
+                        gameFrom = m;
+                        show.run();
+                    }
+                });
+            }
+        });
+        to.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Pickers.time(c, "Finished at", gameTo, GAME, new Pickers.Time() {
+                    @Override
+                    public void picked(int m) {
+                        gameTo = m;
+                        show.run();
+                    }
+                });
+            }
+        });
+        LinearLayout row = Ui.hbox(c);
+        box.addView(day, Ui.matchWrap());
+        box.addView(Ui.gap(c, 8));
+        row.addView(from, Ui.weight(1));
+        row.addView(Ui.text(c, "  to  ", 13, Ui.TEXT_3, Ui.REGULAR));
+        row.addView(to, Ui.weight(1));
+        box.addView(row, Ui.matchWrap());
+        box.addView(Ui.gap(c, 6));
+        LinearLayout end = Ui.hbox(c);
+        end.addView(length, Ui.weight(1));
+        TextView add = Ui.smallButton(c, "Add", GAME);
+        add.setContentDescription("Add this gaming session");
+        add.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (demo(c)) return;
+                final double[] s = AllScreens.session(gameDay, gameFrom, gameTo, System.currentTimeMillis() / 1000.0, ZoneId.systemDefault());
+                if (s == null) {
+                    Toast.makeText(c, "Pick up to 12 hours that are already over.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                store(c, nav, v, new Runnable() {
+                    @Override
+                    public void run() {
+                        Screens.addGame(c, s);
+                    }
+                });
+            }
+        });
+        end.addView(add);
+        box.addView(end, Ui.matchWrap());
+        return box;
+    }
+
+    private static TextView pill(Context c, String text, String label) {
+        TextView t = Ui.smallButton(c, text, Ui.TEXT);
+        t.setContentDescription(label + ", " + text);
+        return t;
+    }
+
+    private static String name(LocalDate d, LocalDate today) {
+        return d.equals(today) ? "Today" : d.equals(today.minusDays(1)) ? "Yesterday" : d.format(DAY);
+    }
+
+    // ---------------------------------------------------------- hour by hour
+
+    static final int[] KINDS = {0xFF0A84FF, 0xFFFF9F0A, 0xFF8E8E93, GAME, 0xFF66D4CF};
+    /** Days back the timeline shows. */
+    private static int back;
+
+    /** A lane per device from midnight to midnight, 15 minutes a column; touch it to read a moment. */
+    static final class Lanes extends Charts.Scrub {
+        private final AllScreens.Timeline t;
+        private final List<Integer> lanes = new ArrayList<Integer>();
+        private final double now;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), txt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        /** @param now part of the day that is over, NaN for an earlier day */
+        Lanes(Context c, AllScreens.Timeline t, double now) {
+            super(c);
+            this.t = t;
+            this.now = now;
+            for (int l = 0; l < AllScreens.LANES.length; l++) if (l != AllScreens.ON_CONSOLE || used(l) > 0) lanes.add(l);
+            txt.setTextSize(Ui.dp(c, 11));
+            setContentDescription("Screen use hour by hour");
+        }
+
+        int height() {
+            return 26 + lanes.size() * 62 + 18;
+        }
+
+        private double used(int lane) {
+            double m = 0;
+            for (double[] s : t.slots[lane]) m += Stack.sum(s) - s[AllScreens.REST];
+            return m;
+        }
+
+        @Override
+        protected void onDraw(Canvas cv) {
+            Context c = getContext();
+            float w = getWidth(), top = Ui.dp(c, 26), bottom = getHeight() - Ui.dp(c, 18), h = Ui.dp(c, 40), row = Ui.dp(c, 62);
+            int n = t.slots[0].length;
+            float slot = w / n;
+            for (int k = 0; k < lanes.size(); k++) {
+                int l = lanes.get(k);
+                float y = top + k * row + Ui.dp(c, 18);
+                txt.setColor(Ui.TEXT_2);
+                txt.setTextAlign(Paint.Align.LEFT);
+                cv.drawText(AllScreens.LANES[l] + ", " + NorthStar.hm(used(l)), 0, y - Ui.dp(c, 5), txt);
+                p.setColor(Ui.CARD_HI);
+                r.set(0, y, w, y + h);
+                cv.drawRoundRect(r, Ui.dp(c, 6), Ui.dp(c, 6), p);
+                for (int i = 0; i < n; i++) {
+                    float at = y + h;
+                    for (int kind = 0; kind < KINDS.length; kind++) {
+                        double m = t.slots[l][i][kind];
+                        if (!(m > 0)) continue;
+                        float part = (float) Math.min(1, m / AllScreens.SLOT) * h;
+                        p.setColor(KINDS[kind]);
+                        cv.drawRect(slot * i, at - part, slot * (i + 1) - 0.5f, at, p);
+                        at -= part;
+                    }
+                }
+            }
+            txt.setColor(Ui.TEXT_3);
+            String[] hours = {"12 am", "6 am", "12 pm", "6 pm", "12 am"};
+            for (int i = 0; i < 5; i++) {
+                txt.setTextAlign(i == 0 ? Paint.Align.LEFT : i == 4 ? Paint.Align.RIGHT : Paint.Align.CENTER);
+                cv.drawText(hours[i], w * i / 4, getHeight() - Ui.dp(c, 3), txt);
+            }
+            if (!Double.isNaN(now)) {
+                p.setColor(Ui.TEXT);
+                cv.drawRect((float) (w * now), top, (float) (w * now) + Ui.dp(c, 1.5f), bottom, p);
+            }
+            if (!Float.isNaN(scrubX)) {
+                int i = Math.max(0, Math.min(n - 1, (int) (scrubX / slot)));
+                StringBuilder s = new StringBuilder(NorthStar.clock(i * AllScreens.SLOT));
+                boolean any = false;
+                for (int l : lanes) {
+                    int most = 0;
+                    for (int kind = 1; kind < KINDS.length; kind++) if (t.slots[l][i][kind] > t.slots[l][i][most]) most = kind;
+                    if (!(t.slots[l][i][most] > 0)) continue;
+                    any = true;
+                    s.append(", ").append(AllScreens.LANES[l]).append(' ').append(AllScreens.KINDS[most].toLowerCase(Locale.US)).append(' ').append(Math.max(1, Math.round(Stack.sum(t.slots[l][i])))).append(" min");
+                }
+                drawTip(cv, slot * i + slot / 2, top, bottom, any ? s.toString() : s + ", no screen");
+            }
+        }
+    }
+
+    static View timeline(final Context c, final Pages.Nav nav, Screens.Info in) {
+        LinearLayout card = Ui.card(c);
+        int n = in.timeline.size();
+        back = Math.max(0, Math.min(back, n - 1));
+        AllScreens.Timeline t = in.timeline.get(n - 1 - back);
+        LocalDate today = in.timeline.get(n - 1).date;
+        LinearLayout head = Ui.hbox(c);
+        head.addView(Ui.h2(c, name(t.date, today) + ", hour by hour"), Ui.weight(1));
+        head.addView(step(c, nav, "\u2039", "Day before", 1, back < n - 1), Ui.sized(c, 44, 44));
+        head.addView(step(c, nav, "\u203a", "Day after", -1, back > 0), Ui.sized(c, 44, 44));
+        card.addView(head);
+        List<View> tiles = new ArrayList<View>();
+        for (int k = 0; k < KINDS.length; k++) if (k != AllScreens.GAME && k != AllScreens.REST || t.total[k] >= 1) tiles.add(Ui.stat(c, AllScreens.KINDS[k], NorthStar.hm(t.total[k]), "", KINDS[k]));
+        for (int i = 0; i < tiles.size(); i += 2) card.addView(Ui.statRow(c, tiles.get(i), i + 1 < tiles.size() ? tiles.get(i + 1) : Ui.vbox(c)));
+        java.time.LocalTime clock = java.time.LocalTime.now();
+        Lanes lanes = new Lanes(c, t, back == 0 ? clock.toSecondOfDay() / 86400.0 : Double.NaN);
+        card.addView(lanes, Ui.sized(c, -1, lanes.height()));
+        card.addView(Ui.gap(c, 8));
+        card.addView(Ui.text(c, "Each column is 15 minutes, full when the screen was on throughout. Touch it to read a moment. Mac time counts as work, except for video, music and games. "
+                + "On the phone, Instagram, Facebook, Brave and other video or music apps are entertainment, mail, calendar and meeting apps are work, the rest is everyday. A video or music left playing while you fall asleep is sleep sounds and is not screen time. Two screens at once count once in the totals.", 12, Ui.TEXT_3, Ui.REGULAR));
+        return card;
+    }
+
+    private static TextView step(Context c, final Pages.Nav nav, String sign, String label, final int by, boolean on) {
+        TextView b = Ui.text(c, sign, 26, on ? Ui.TEXT : Ui.TEXT_3, Ui.REGULAR);
+        b.setGravity(Gravity.CENTER);
+        b.setContentDescription(label);
+        b.setEnabled(on);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                back += by;
+                nav.redraw();
+            }
+        });
+        return b;
+    }
+
+    // ------------------------------------------------------------------ stress
+
+    static final int[] LEVELS = {0xFF30D158, 0xFFA8D158, 0xFFFFD60A, 0xFFFF9F0A, 0xFFFF453A};
+
+    /** Bars for how stressed each day felt, dots under them for the body that night. */
+    static final class Felt extends Charts.Scrub {
+        private final StressLog.Info in;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        Felt(Context c, StressLog.Info in) {
+            super(c);
+            this.in = in;
+            setContentDescription("Stress over the last 28 days");
+        }
+
+        @Override
+        protected void onDraw(Canvas cv) {
+            Context c = getContext();
+            int n = StressLog.DAYS;
+            float slot = getWidth() / (float) n, top = Ui.dp(c, 26), bottom = getHeight() - Ui.dp(c, 14), dot = Ui.dp(c, 3);
+            for (int i = 0; i < n; i++) {
+                Integer v = in.felt.get(in.today.minusDays(n - 1 - i));
+                float x = slot * i + slot / 2;
+                if (v != null) {
+                    p.setColor(LEVELS[v - 1]);
+                    r.set(x - slot * 0.32f, bottom - (bottom - top) * v / 5f, x + slot * 0.32f, bottom);
+                    cv.drawRoundRect(r, dot, dot, p);
+                }
+                int up = Stress.raised(in.load[i]);
+                p.setColor(up < 0 ? Ui.LINE : up == 0 ? LEVELS[0] : up == 1 ? LEVELS[2] : LEVELS[4]);
+                cv.drawCircle(x, getHeight() - Ui.dp(c, 5), dot, p);
+            }
+            if (Float.isNaN(scrubX)) return;
+            int i = Math.max(0, Math.min(n - 1, (int) (scrubX / slot))), up = Stress.raised(in.load[i]);
+            LocalDate d = in.today.minusDays(n - 1 - i);
+            Integer v = in.felt.get(d);
+            drawTip(cv, slot * i + slot / 2, top, bottom, d.format(DAY) + ": " + (v == null ? "no answer" : Stress.LEVELS[v - 1].toLowerCase(Locale.US)) + (up < 0 ? ", no night" : up == 0 ? ", body as usual" : ", " + up + " raised"));
+        }
+    }
+
+    static View stress(final Context c, final Pages.Nav nav, final StressLog.Info in, Screens.Info screens) {
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.caption(c, "Stress"));
+        card.addView(Ui.h2(c, "How stressed do you feel today?"));
+        card.addView(Ui.gap(c, 8));
+        Integer mine = in.felt.get(in.today);
+        LinearLayout row = null;
+        for (int i = 0; i < 5; i++) {
+            final int level = i + 1;
+            if (i % 3 == 0) {
+                row = Ui.hbox(c);
+                card.addView(row, Ui.matchWrap());
+                card.addView(Ui.gap(c, 8));
+            }
+            boolean on = mine != null && mine == level;
+            TextView b = on ? Ui.button(c, Stress.LEVELS[i], LEVELS[i], true) : Ui.smallButton(c, Stress.LEVELS[i], LEVELS[i]);
+            b.setTextSize(13);
+            b.setPadding(Ui.dp(c, 6), Ui.dp(c, 10), Ui.dp(c, 6), Ui.dp(c, 10));
+            b.setContentDescription(Stress.LEVELS[i] + (on ? ", your answer today" : ""));
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (demo(c)) return;
+                    store(c, nav, v, new Runnable() {
+                        @Override
+                        public void run() {
+                            StressLog.add(c, level);
+                        }
+                    });
+                }
+            });
+            LinearLayout.LayoutParams lp = Ui.weight(1);
+            lp.setMargins(0, 0, Ui.dp(c, 6), 0);
+            row.addView(b, lp);
+        }
+        int n = StressLog.DAYS, signs = Stress.raised(in.load[n - 1]);
+        double[] load = signs >= 0 ? in.load[n - 1] : in.load[n - 2];
+        signs = Stress.raised(load);
+        card.addView(Ui.gap(c, 6));
+        card.addView(Ui.text(c, "Your body last night: " + (signs < 0 ? "no recent night" : signs == 0 ? "close to your usual" : signs == 1 ? "slightly raised" : "raised"), 15, Ui.TEXT, Ui.MEDIUM));
+        for (int f = 0; f < Stress.FIELDS.length; f++) {
+            LinearLayout line = Ui.hbox(c);
+            line.setPadding(0, Ui.dp(c, 4), 0, Ui.dp(c, 4));
+            line.addView(Ui.text(c, Stress.NAMES[f], 14, Ui.TEXT_2, Ui.REGULAR), Ui.weight(1));
+            boolean known = !Double.isNaN(load[f]), up = load[f] >= Stress.LIMIT;
+            line.addView(Ui.text(c, up ? Stress.RAISED[f] : known ? "close to your usual" : in.nights[f] > Stress.MIN_NIGHTS ? "no recent night" : "learning, " + in.nights[f] + " of 8 nights", 13, up ? Ui.WARN : Ui.TEXT_3, Ui.REGULAR));
+            card.addView(line);
+        }
+        card.addView(Ui.gap(c, 8));
+        card.addView(Ui.body(c, Stress.advice(mine == null ? 0 : mine, signs)));
+        card.addView(Ui.gap(c, 8));
+        card.addView(new Felt(c, in), Ui.sized(c, -1, 130));
+        card.addView(Ui.gap(c, 6));
+        card.addView(Ui.text(c, "Last 28 days. Bars: how stressed you felt. Dots: your body that night, green for usual, yellow for one raised signal, red for two or more. Touch a day to read it.", 12, Ui.TEXT_3, Ui.REGULAR));
+        card.addView(Ui.gap(c, 8));
+        double[] sleep = Stress.compare(in.felt, in.sleep), use = screens == null ? null : Stress.compare(in.felt, screens.totals);
+        if (sleep != null) card.addView(Ui.body(c, "On stressful days you slept " + NorthStar.hm(sleep[0]) + " the night before, against " + NorthStar.hm(sleep[1]) + " on the others."));
+        if (use != null) card.addView(Ui.body(c, "On stressful days you spent " + NorthStar.hm(use[0]) + " on screens, against " + NorthStar.hm(use[1]) + " on the others."));
+        if (sleep == null && use == null) {
+            card.addView(Ui.text(c, "After at least 3 stressful and 3 calmer days you see here how they differ in sleep and screen time. Answers so far: " + in.felt.size() + ".", 12, Ui.TEXT_3, Ui.REGULAR));
+        }
+        card.addView(Ui.divider(c));
+        card.addView(Ui.text(c, "How to track stress well", 13, Ui.TEXT, Ui.MEDIUM));
+        card.addView(Ui.gap(c, 4));
+        for (String tip : new String[] {"No watch or ring measures stress itself. How stressed people feel and what their wearable shows often disagree, so both are kept here.",
+                "Wear your ring at least five nights a week. Heart rate variability and resting heart rate in sleep are its most reliable signals, compared with your own usual.",
+                "Answer at the same time each day, and look at a week, not a day.",
+                "Illness, alcohol, heat, late meals and hard training raise the same body signals.",
+                "If you answer Stressed or Overwhelmed on most days for two weeks, talk to your doctor. This is not a medical test."}) {
+            TextView t = Ui.text(c, "\u2022  " + tip, 12, Ui.TEXT_2, Ui.REGULAR);
+            t.setPadding(0, Ui.dp(c, 3), 0, Ui.dp(c, 3));
+            card.addView(t);
+        }
+        return card;
+    }
+
+    // ------------------------------------------------------------------ weight
+
+    private static LocalDate weightDay;
+
+    static View weight(final Context c, final Pages.Nav nav, List<double[]> log) {
+        LinearLayout card = Ui.card(c);
+        final LocalDate today = LocalDate.now();
+        ZoneId z = ZoneId.systemDefault();
+        card.addView(Ui.caption(c, "Weight"));
+        if (log.isEmpty()) {
+            card.addView(Ui.gap(c, 6));
+            card.addView(Ui.body(c, "Nothing logged yet. Your first entry starts the line."));
+        } else {
+            double[] last = log.get(log.size() - 1);
+            LocalDate day = Instant.ofEpochSecond((long) last[0]).atZone(z).toLocalDate();
+            double avg = BodyWeight.average(log, today, z);
+            LinearLayout line = Ui.hbox(c);
+            line.setGravity(Gravity.BOTTOM);
+            line.addView(Ui.text(c, Ui.fmt(Double.isNaN(avg) ? last[1] : avg, 1), 44, Ui.TEXT, Ui.LIGHT));
+            TextView unit = Ui.text(c, Double.isNaN(avg) ? " kg on " + day.format(DAY) : " kg, 7 day average", 14, Ui.TEXT_2, Ui.REGULAR);
+            unit.setPadding(0, 0, 0, Ui.dp(c, 9));
+            line.addView(unit);
+            card.addView(line);
+            card.addView(Ui.text(c, "Last weighed " + day.format(DAY) + ": " + Ui.fmt(last[1], 1) + " kg", 12, Ui.TEXT_3, Ui.REGULAR));
+            int[] back = {7, 30, 90, 365};
+            String[] names = {"In a week", "In a month", "In 3 months", "In a year"};
+            List<View> tiles = new ArrayList<View>();
+            for (int i = 0; i < back.length; i++) {
+                double v = BodyWeight.change(log, today, back[i], z);
+                if (!Double.isNaN(v)) tiles.add(Ui.stat(c, names[i], (v >= 0.05 ? "+" : "") + Ui.fmt(Math.abs(v) < 0.05 ? 0 : v, 1), "kg", 0));
+            }
+            if (!tiles.isEmpty()) card.addView(Ui.statRow(c, tiles.toArray(new View[0])));
+            TS avgs = new TS();
+            LocalDate done = null;
+            for (double[] e : log) {
+                LocalDate d = Instant.ofEpochSecond((long) e[0]).atZone(z).toLocalDate();
+                if (d.equals(done)) continue;
+                done = d;
+                avgs.add(d.atTime(12, 0).atZone(z).toEpochSecond(), Math.round(BodyWeight.average(log, d, z) * 10) / 10.0);
+            }
+            card.addView(new Charts.LineChart(c, avgs, Double.NaN, Double.NaN, Ui.OXY).daily(today, 365).unit(" kg"), Ui.sized(c, -1, 150));
+            card.addView(Ui.text(c, "The line is the 7 day average on each day you weighed yourself. Touch it to read any day.", 12, Ui.TEXT_3, Ui.REGULAR));
+        }
+        card.addView(Ui.gap(c, 12));
+        if (weightDay == null || weightDay.isAfter(today)) weightDay = today;
+        LinearLayout row = Ui.hbox(c);
+        final EditText kg = TrainPage.field(c, "75.0", "", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        kg.setContentDescription("Weight in kg");
+        row.addView(kg, Ui.weight(1));
+        row.addView(Ui.text(c, "  kg  ", 14, Ui.TEXT_2, Ui.REGULAR));
+        final TextView day = Ui.smallButton(c, name(weightDay, today), Ui.TEXT_2);
+        day.setContentDescription("Day of this weight");
+        day.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Pickers.day(c, "Day of this weight", weightDay == null ? today : weightDay, today, Ui.OXY, new Pickers.Day() {
+                    @Override
+                    public void picked(LocalDate d) {
+                        weightDay = d;
+                        day.setText(name(d, today));
+                    }
+                });
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, Ui.dp(c, 8), 0);
+        row.addView(day, lp);
+        TextView save = Ui.button(c, "Save", Ui.OXY, true);
+        save.setContentDescription("Save weight");
+        save.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (demo(c)) return;
+                final double w = BodyWeight.parse(kg.getText().toString());
+                if (Double.isNaN(w)) {
+                    Toast.makeText(c, "Weight must be between 30 and 250 kg.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                final LocalDate on = weightDay;
+                weightDay = null;
+                store(c, nav, v, new Runnable() {
+                    @Override
+                    public void run() {
+                        Weights.add(c, on, w);
+                    }
+                });
+            }
+        });
+        row.addView(save);
+        card.addView(row, Ui.matchWrap());
+        card.addView(Ui.gap(c, 8));
+        if (!log.isEmpty()) {
+            card.addView(act(c, nav, "Remove last entry", Ui.TEXT_3, false, new Runnable() {
+                @Override
+                public void run() {
+                    Weights.undo(c);
+                }
+            }), Ui.matchWrap());
+            card.addView(Ui.gap(c, 8));
+        }
+        card.addView(Ui.text(c, "Weigh in the morning, before breakfast. A kilo up or down from one day to the next is mostly water, so watch the average. "
+                + "The newest entry also becomes the weight in your profile, which the calories use.", 12, Ui.TEXT_3, Ui.REGULAR));
+        return card;
+    }
+
+    // ----------------------------------------------------------------- storing
+
+    private static TextView act(final Context c, final Pages.Nav nav, String label, int color, boolean filled, final Runnable what) {
+        final TextView b = filled ? Ui.button(c, label, color, true) : Ui.smallButton(c, label, color);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (demo(c)) return;
+                b.setEnabled(false); // one tap is one entry
+                store(c, nav, v, what);
+            }
+        });
+        return b;
+    }
+
+    /** Changes a log away from the screen, copies the logs to the sync folder and shows the page again. */
+    private static void store(final Context c, final Pages.Nav nav, final View v, final Runnable what) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                what.run();
+                v.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        nav.reload();
+                    }
+                });
+                AutoExport.runLogs(c);
+            }
+        }).start();
+    }
+
+    static boolean demo(Context c) {
+        if (!Prefs.of(c).demo()) return false;
+        Toast.makeText(c, "This is demo data. Leave the demo in Settings.", Toast.LENGTH_LONG).show();
+        return true;
+    }
+}

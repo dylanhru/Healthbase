@@ -90,6 +90,28 @@ public final class ScreenDays {
         public ZoneId zone = ZoneId.systemDefault();
     }
 
+    /** Sleep sounds touching [from, to); empty when they are not to be recognised. */
+    public static List<double[]> sounds(Db db, boolean on, double from, double to) {
+        List<double[]> out = new ArrayList<double[]>();
+        if (!on) return out;
+        double day = 86400; // whole stretches, and what came after them
+        for (double[] r : ScreenTime.sleepSounds(db.apps(from - day, to + day), db.screen(from - day, to + day), System.currentTimeMillis() / 1000.0, ZoneId.systemDefault())) {
+            if (r[1] > from && r[0] < to) out.add(r);
+        }
+        return out;
+    }
+
+    /** The apps without these ranges. */
+    static Map<String, List<double[]>> without(Map<String, List<double[]>> apps, List<double[]> cuts) {
+        if (cuts.isEmpty()) return apps;
+        Map<String, List<double[]>> out = new java.util.LinkedHashMap<String, List<double[]>>();
+        for (Map.Entry<String, List<double[]>> e : apps.entrySet()) {
+            List<double[]> left = ScreenTime.subtract(e.getValue(), cuts);
+            if (!left.isEmpty()) out.put(e.getKey(), left);
+        }
+        return out;
+    }
+
     /** Everything the Screen tab and the Today ring show for one date. */
     public static final class Info {
         public LocalDate date;
@@ -125,12 +147,17 @@ public final class ScreenDays {
         return info(db, date, zone, goalMin, excluded, 0);
     }
 
+    /** As below, with sleep sounds counted like any other use. */
+    public static Info info(Db db, LocalDate date, ZoneId zone, int goalMin, Set<String> excluded, double minShowS) {
+        return info(db, date, zone, goalMin, excluded, minShowS, false);
+    }
+
     /**
      * Builds the Screen tab for {@code date}: the day, its score and the {@link #ROWS} days ending
      * there. {@code minShowS}: each session shows at least this long on the clock and in the rows (the
-     * totals never change).
+     * totals never change). {@code findSounds}: leave out something left playing to fall asleep.
      */
-    public static Info info(Db db, LocalDate date, ZoneId zone, int goalMin, Set<String> excluded, double minShowS) {
+    public static Info info(Db db, LocalDate date, ZoneId zone, int goalMin, Set<String> excluded, double minShowS, boolean findSounds) {
         Info in = new Info();
         in.date = date;
         in.zone = zone;
@@ -155,8 +182,8 @@ public final class ScreenDays {
             byDay.put(o.optString("day"), n);
             qFrom = Math.min(qFrom, a - ScreenScore.BEDTIME_WINDOW_S);
         }
-        List<double[]> raw = db.screen(qFrom, qTo);
-        Map<String, List<double[]>> apps = db.apps(qFrom, qTo);
+        List<double[]> rest = sounds(db, findSounds, qFrom, qTo), raw = ScreenTime.subtract(db.screen(qFrom, qTo), rest);
+        Map<String, List<double[]>> apps = without(db.apps(qFrom, qTo), rest);
         List<double[]> counted = excluded.isEmpty() ? raw : ScreenTime.subtract(raw, ScreenTime.ranges(apps, excluded));
         double appsFrom = db.appsStart();
 

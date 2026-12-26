@@ -53,6 +53,32 @@ public final class Caffeine {
         return mgSince(sp(c).getString(KEY, ""), dayStart(Instant.now(), ZoneId.systemDefault()));
     }
 
+    /** Milligrams per day for the {@code n} days ending today, oldest first. */
+    public static double[] perDay(Context c, int n) {
+        String log = sp(c).getString(KEY, "");
+        long today = dayStart(Instant.now(), ZoneId.systemDefault());
+        java.time.ZonedDateTime start = Instant.ofEpochSecond(today).atZone(ZoneId.systemDefault());
+        double[] out = new double[n];
+        int after = mgSince(log, start.plusDays(1).toEpochSecond());
+        for (int i = 0; i < n; i++) {
+            int from = mgSince(log, start.minusDays(i).toEpochSecond());
+            out[n - 1 - i] = from - after;
+            after = from;
+        }
+        return out;
+    }
+
+    /** The newest entries as {time in seconds, mg, note}, newest first. */
+    public static java.util.List<String[]> recent(Context c, int n) {
+        java.util.List<String[]> out = new java.util.ArrayList<String[]>();
+        String[] lines = sp(c).getString(KEY, "").split("\n");
+        for (int i = lines.length - 1; i >= 0 && out.size() < n; i--) {
+            String[] p = lines[i].split("\\|", 3);
+            if (p.length == 3 && p[0].matches("\\d{1,12}")) out.add(p);
+        }
+        return out;
+    }
+
     static long dayStart(Instant now, ZoneId z) {
         java.time.ZonedDateTime t = now.atZone(z).minusHours(DAY_STARTS).toLocalDate().atStartOfDay(z).plusHours(DAY_STARTS);
         return t.toEpochSecond();
