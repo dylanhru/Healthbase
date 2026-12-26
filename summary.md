@@ -1,6 +1,6 @@
 ## Test results
 
-**1652 tests passed, 0 failed** (JVM unit and pipeline tests).
+**1661 tests passed, 0 failed** (JVM unit and pipeline tests).
 
 ## Coverage of the code the JVM tests can run
 
@@ -11,6 +11,6 @@
 | `data` | 92% (1757/1911) | 78% |
 | **core and data** | **94%** (4934/5237) | **83%** |
 
-Not counted: about 8407 lines in `ui/`, `ble/` and `sync/` need Android. The emulator test opens every
+Not counted: about 8468 lines in `ui/`, `ble/` and `sync/` need Android. The emulator test opens every
 screen with demo data and fails on crashes; Bluetooth is tested with real rings. Counting those lines as
 untested, the JVM tests reach about 36% of all app code.
