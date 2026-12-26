@@ -134,6 +134,16 @@ adb shell input keyevent KEYCODE_BACK
 launch --ei tab 9 --ei train_view 1 --es day "$(date -d 'yesterday' +%F)"; sleep 2
 tap_text "Add exercise";                  shot train-add 2
 adb shell input keyevent KEYCODE_BACK
+# a swipe to the right goes a day back and to the left forward again; the calendar turns its month
+launch --ei tab 0; sleep 2
+adb shell input swipe 200 900 900 900 250; sleep 3
+shot today-swiped 1; tap_text Yesterday; sleep 2
+adb shell input swipe 200 900 900 900 250; sleep 3; adb shell input swipe 900 900 200 900 250; sleep 3
+tap_text Today
+launch --ei tab 9; sleep 2; swipe_up
+adb shell input swipe 900 1100 200 1100 250; sleep 2
+shot train-calendar-swiped 1; tap_text "$(date -d "$(date +%Y-%m-15) 1 month" '+%B %Y')"
+adb shell input swipe 200 1100 900 1100 250; sleep 1
 launch --ei tab 9; sleep 2; swipe_up
 tap_text 1;                               shot train-day 2
 adb shell input keyevent KEYCODE_BACK

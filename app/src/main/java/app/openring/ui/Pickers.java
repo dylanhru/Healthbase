@@ -80,7 +80,7 @@ final class Pickers {
     /** Days up to {@code max}. */
     static void day(Context c, String title, LocalDate value, LocalDate max, int color, final Day then) {
         final Calendar cal = new Calendar(c, value, max, color);
-        sheet(c, title, cal.root, color, new Runnable() {
+        sheet(c, title, cal.view, color, new Runnable() {
             @Override
             public void run() {
                 then.picked(cal.value);
@@ -91,6 +91,7 @@ final class Pickers {
     /** The picked day in large, then a month to tap; a tap on the month's name lists the months of a year. */
     private static final class Calendar {
         final LinearLayout root;
+        final Swipe view;
         LocalDate value;
         private final Context c;
         private final LocalDate max;
@@ -105,6 +106,12 @@ final class Pickers {
             this.color = color;
             shown = YearMonth.from(value);
             root = Ui.vbox(c);
+            view = new Swipe(c, root, root, new Swipe.Turn() {
+                @Override
+                public void turn(int by) {
+                    turnBy(by);
+                }
+            });
             draw();
         }
 
@@ -154,12 +161,16 @@ final class Pickers {
             b.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    shown = months ? shown.plusYears(step) : shown.plusMonths(step);
-                    if (shown.isAfter(YearMonth.from(max))) shown = YearMonth.from(max);
-                    draw();
+                    turnBy(step);
                 }
             });
             return b;
+        }
+
+        private void turnBy(int step) {
+            shown = months ? shown.plusYears(step) : shown.plusMonths(step);
+            if (shown.isAfter(YearMonth.from(max))) shown = YearMonth.from(max);
+            draw();
         }
 
         private void monthList(YearMonth last) {

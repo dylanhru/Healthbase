@@ -530,7 +530,7 @@ final class Cards {
 
     static View timeline(final Context c, final Pages.Nav nav, Screens.Info in) {
         LinearLayout card = Ui.card(c);
-        int n = in.timeline.size();
+        final int n = in.timeline.size();
         back = Math.max(0, Math.min(back, n - 1));
         AllScreens.Timeline t = in.timeline.get(n - 1 - back);
         LocalDate today = in.timeline.get(n - 1).date;
@@ -548,7 +548,15 @@ final class Cards {
         card.addView(Ui.gap(c, 8));
         card.addView(Ui.text(c, "Each column is 15 minutes, full when the screen was on throughout. Touch it to read a moment. Mac time counts as work, except for video, music and games. "
                 + "On the phone, Instagram, Facebook, Brave and other video or music apps are entertainment, mail, calendar and meeting apps are work, the rest is everyday. A video or music left playing while you fall asleep is sleep sounds and is not screen time. Two screens at once count once in the totals.", 12, Ui.TEXT_3, Ui.REGULAR));
-        return card;
+        return new Swipe(c, card, card, new Swipe.Turn() {
+            @Override
+            public void turn(int by) {
+                int to = back - by;
+                if (to < 0 || to >= n) return;
+                back = to;
+                nav.redraw();
+            }
+        });
     }
 
     private static TextView step(Context c, final Pages.Nav nav, String sign, String label, final int by, boolean on) {

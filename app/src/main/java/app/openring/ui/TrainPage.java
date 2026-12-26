@@ -1135,7 +1135,16 @@ final class TrainPage {
             card.addView(row, Ui.matchWrap());
         }
         if (!any) card.addView(Ui.body(c, "No training logged this month. Finish an exercise in a workout and its day lights up."));
-        return card;
+        final YearMonth oldest = first, newest = last, here = m;
+        return new Swipe(c, card, card, new Swipe.Turn() {
+            @Override
+            public void turn(int by) {
+                YearMonth to = here.plusMonths(by);
+                if (to.isBefore(oldest) || to.isAfter(newest)) return;
+                month = to;
+                nav.redraw();
+            }
+        });
     }
 
     private static View day(final Context c, final Pages.Nav nav, final List<Training.Entry> log, final Training.Goal g, final LocalDate d, boolean inMonth, final boolean trained, boolean today, final String soon) {

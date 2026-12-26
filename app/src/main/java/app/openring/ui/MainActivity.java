@@ -137,7 +137,14 @@ public final class MainActivity extends Activity implements RingManager.Listener
 
         // the footer floats over the page as a glass pill; on a tablet it stays as wide as on a phone
         final android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
-        frame.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // a swipe presses the arrow of that side; a page inside a tab has no arrows
+        Swipe days = new Swipe(this, root, scroll, new Swipe.Turn() {
+            @Override
+            public void turn(int by) {
+                if (subPage() == null) (by > 0 ? after : before).performClick();
+            }
+        });
+        frame.addView(days, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         nav = new GlassBar(this, scroll);
         int side = Ui.dp(this, 6);
         nav.setPadding(side, side, side, side);
