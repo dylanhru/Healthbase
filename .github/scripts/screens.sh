@@ -171,6 +171,23 @@ tap_text 1;                               shot train-day 2
 adb shell input keyevent KEYCODE_BACK
 launch --es settings top;                   shot settings
 launch --es settings stages;                shot settings-stage-detail
+# a made up calendar: the appointment at 8:00 counts, the one at 7:00 is marked as free
+Z=$(adb shell getprop persist.sys.timezone | tr -d '\r'); Z=${Z:-UTC}
+D=$(TZ=$Z date -d "$(TZ=$Z date -d '4 hours ago' +%F) 1 day" +%F)
+C=content://com.android.calendar
+adb shell "content insert --uri '$C/calendars?caller_is_syncadapter=true&account_name=test&account_type=LOCAL' --bind account_name:s:test --bind account_type:s:LOCAL --bind name:s:test --bind calendar_displayName:s:test --bind ownerAccount:s:test --bind calendar_access_level:i:700 --bind visible:i:1 --bind sync_events:i:1"
+CAL=$(adb shell "content query --uri $C/calendars --projection _id --where \"account_name='test'\"" | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+event() {
+  T=$(TZ=$Z date -d "$D $1" +%s)
+  adb shell "content insert --uri $C/events --bind calendar_id:i:$CAL --bind title:s:$2 --bind dtstart:l:${T}000 --bind dtend:l:$((T + 1800))000 --bind eventTimezone:s:$Z --bind availability:i:$3"
+}
+event 07:00 Free 1; event 08:00 Dentist 0
+adb shell pm grant $PKG android.permission.READ_CALENDAR
+launch --es settings calendar; sleep 3
+tap_text "Get up in time for my calendar"; shot settings-calendars 3
+tap_text Save; sleep 2
+launch --es settings calendar;            shot settings-calendar
+on_screen "8:00 am Dentist" || { echo "::error::the first appointment of the morning was not found"; exit 1; }
 launch --es settings screen;                shot settings-screen-time
 launch --es settings games;                 shot settings-games
 # Find my ring (issue #74): in demo a made up signal fills the meter, a made up walk shows the

@@ -78,7 +78,6 @@ public final class Mornings {
 
     /** The first appointment of this day, or null. */
     public static NorthStar.Morning first(Context c, LocalDate day) {
-        if (Prefs.of(c).demo()) return new NorthStar.Morning(450, 390, "Team breakfast");
         if (!on(c)) return null;
         Set<Long> use = new HashSet<Long>();
         for (Cal k : calendars(c)) if (k.on) use.add(k.id);

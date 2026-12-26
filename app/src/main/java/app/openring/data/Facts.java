@@ -272,7 +272,7 @@ public final class Facts {
                 f.eating.change = change;
             }
         }
-        NorthStar.Morning early = Mornings.first(c, first.plusDays(1));
+        NorthStar.Morning early = Prefs.of(c).demo() ? new NorthStar.Morning(450, 390, "Team breakfast") : Mornings.first(c, first.plusDays(1));
         int by = NorthStar.wakeBy(train ? f.gym.start : NorthStar.NEVER, early);
         if (bed != null && by < bed.wake) bed = NorthStar.bedtime(nights, by, 1);
         f.bed = bed;

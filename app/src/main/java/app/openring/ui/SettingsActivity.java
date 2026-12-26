@@ -146,6 +146,9 @@ public final class SettingsActivity extends Activity implements RingManager.List
             root.addView(updatesCard());
             stagesCard = stageDetailCard(p);
             root.addView(stagesCard);
+            morningsCard = Ui.card(this);
+            fillMornings(morningsCard);
+            root.addView(morningsCard);
             screenCard = Ui.card(this);
             fillScreenCard(p);
             root.addView(screenCard);
@@ -709,7 +712,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
 
     void scrollToSection() {
         String section = getIntent().getStringExtra("section");
-        final View card = "stages".equals(section) ? stagesCard : "screen".equals(section) ? screenCard : "games".equals(section) ? gamesCard : null;
+        final View card = "stages".equals(section) ? stagesCard : "screen".equals(section) ? screenCard : "games".equals(section) ? gamesCard : "calendar".equals(section) ? morningsCard : null;
         if (card == null) return;
         scroll.post(new Runnable() {
             @Override
