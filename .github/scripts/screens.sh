@@ -119,6 +119,7 @@ fi
 launch --ei tab 9 --ei train_view 2;       shot train-library
 # a workout of a day that is over, its footer's Edit list, and a planned day
 launch --ei tab 9 --ei train_view 1 --es day "$(date -d 'yesterday' +%F)"; shot train-past
+on_screen() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | grep -q "text=\"$1\""; }
 tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   set -- "$1" $(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep "text=\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
@@ -138,7 +139,6 @@ launch --ei tab 9 --ei train_view 1 --es day "$(date -d '2 days' +%F)"; shot tra
 launch --ei tab 0; sleep 2
 tap_text More;                            shot more 2
 # a short pull leaves a sheet open, a long one closes it
-on_screen() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | grep -q "text=\"$1\""; }
 adb shell input swipe 540 1500 540 1620 600; sleep 1
 on_screen "Sync now" || { echo "::error::a short pull closed the sheet"; exit 1; }
 adb shell input swipe 540 1300 540 2100 250; sleep 1
