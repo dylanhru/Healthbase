@@ -19,6 +19,8 @@ public final class FoodLog {
 
     public static final String HEAD = "healthbase food 1";
     static final int KEEP_DAYS = 90;
+    /** The words of a note that is only a picture. The same in Healthbase's food.py. */
+    public static final String PHOTO = "Photo";
 
     public static final class Entry {
         public String id, said, foods = "", problem = "";
@@ -48,6 +50,12 @@ public final class FoodLog {
             if (number(p[1]) >= oldest) sb.append(String.join("|", p)).append('\n');
         }
         return sb.append('p').append(id).append('|').append(millis / 1000).append("||0|").append(s).toString();
+    }
+
+    /** Id of the note {@link #add} just put at the end. */
+    public static String newest(String own) {
+        String line = own.substring(own.lastIndexOf('\n') + 1);
+        return line.substring(0, line.indexOf('|'));
     }
 
     /** Changes one note: its total, or with kcal null deletes it. */
@@ -123,7 +131,7 @@ public final class FoodLog {
                 e.id = p[0];
                 e.at = (long) number(p[1]);
                 e.said = p[4];
-                fromLibrary(e, library);
+                if (!e.said.equals(PHOTO)) fromLibrary(e, library);
                 all.put(e.id, e);
             }
             double kcal = number(p[2]), changed = number(p[3]);
