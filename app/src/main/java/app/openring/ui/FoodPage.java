@@ -20,6 +20,7 @@ import android.widget.Toast;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -257,7 +258,7 @@ final class FoodPage {
         }
         if (!any) list.addView(Ui.body(a, "Nothing logged yet. Take a photo of your food, or say or type it in your own words."));
         list.addView(Ui.gap(a, 10));
-        list.addView(Ui.text(a, "Calories are rough: portions are a guess. Tap an entry to type in the calories yourself or to delete it. Foods you logged before get their calories at once, new ones "
+        list.addView(Ui.text(a, "Calories are rough: portions are a guess. Tap an entry to change its time, type in the calories yourself or delete it. Foods you logged before get their calories at once, new ones "
                 + "are estimated by Healthbase on your Mac.", 12, Ui.TEXT_3, Ui.REGULAR));
         root.addView(list);
         return root;
@@ -298,9 +299,37 @@ final class FoodPage {
         return row;
     }
 
+    /** First the clock, which is nearly always what is wrong; then the day, starting at the one it has. */
+    private static void move(final Context c, final Pages.Nav nav, final FoodLog.Entry e, final LocalDate day, int minutes) {
+        Pickers.time(c, "When did you have this?", minutes, COLOR, new Pickers.Time() {
+            @Override
+            public void picked(final int m) {
+                Pickers.day(c, "On which day?", day, LocalDate.now(), COLOR, new Pickers.Day() {
+                    @Override
+                    public void picked(LocalDate d) {
+                        long eaten = d.atTime(m / 60, m % 60).atZone(ZoneId.systemDefault()).toEpochSecond();
+                        if (eaten > System.currentTimeMillis() / 1000 + 300) {
+                            Toast.makeText(c, "That is still to come. Pick an earlier time.", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        Food.move(c, e, eaten);
+                        share(c, nav);
+                    }
+                });
+            }
+        });
+    }
+
     private static void edit(final Context c, final Pages.Nav nav, final FoodLog.Entry e) {
         if (Cards.demo(c)) return;
         List<Sheet.Item> items = new ArrayList<Sheet.Item>();
+        final ZonedDateTime at = Instant.ofEpochSecond(e.at).atZone(ZoneId.systemDefault());
+        items.add(new Sheet.Item(R.drawable.ic_clock, Ui.OXY, "Change the time", "Now " + at.format(DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())), null, new Runnable() {
+            @Override
+            public void run() {
+                move(c, nav, e, at.toLocalDate(), at.getHour() * 60 + at.getMinute());
+            }
+        }));
         items.add(new Sheet.Item(R.drawable.ic_edit, COLOR, "Type in the calories", "For everything in this entry", null, new Runnable() {
             @Override
             public void run() {

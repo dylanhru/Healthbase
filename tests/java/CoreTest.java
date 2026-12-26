@@ -2384,6 +2384,13 @@ public class CoreTest {
         eq("a change to a note of the Mac", FoodLog.toCsv(FoodLog.change("", all.get(0), 300, 9)), "id,logged,kcal,kcal_at,said\nm5,2000000,300,9,stew\n");
         String less = FoodLog.change(own, all.get(1), null, 1000700);
         check("deleted here", FoodLog.entries(less, answer).size() == 1 && FoodLog.toCsv(less).contains("p1000000000,1000000,,1000700,\n"));
+        String moved = FoodLog.move(own, all.get(1), 990000, 1000800);
+        check("moved here", FoodLog.entries(moved, answer).get(1).at == 990000 && FoodLog.toCsv(moved).endsWith("t,p1000000000,990000,1000800,\n"));
+        check("moved twice keeps one line", FoodLog.toCsv(FoodLog.move(moved, all.get(1), 980000, 1000900)).split("t,p").length == 2);
+        check("the Mac's newer time wins", FoodLog.entries(moved, answer + "t|p1000000000|1000900\n").get(1).at == 999000);
+        String after = FoodLog.change(FoodLog.add(moved, 1000000900000L, "tea"), all.get(1), 710, 1000000901);
+        check("a move survives other changes", FoodLog.toCsv(FoodLog.add(moved, 1000000500L, "tea")).contains("t,p1000000000,990000") && !after.contains("t|p"));
+        eq("a new note is still the last line", FoodLog.newest(FoodLog.add(moved, 1000000500L, "tea")), "p1000000500");
         check("sum of the known ones", FoodLog.sum(all, 0, 1999999)[1] == 650 && FoodLog.sum(all, 1999999, 3000000) == null);
         check("damaged files", FoodLog.entries("x|y", "nonsense").isEmpty() && FoodLog.entries("", FoodLog.HEAD + "\ne|p1|x\nl|a").isEmpty());
         check("old notes leave the phone", !FoodLog.add(own, 1000000000L + 91L * 86400000, "tea").contains("soup"));

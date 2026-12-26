@@ -12,7 +12,7 @@ import java.util.Set;
 
 /**
  * Food notes. The phone keeps lines "id|time|kcal|changed|words": kcal is a total typed in here, no words
- * means deleted. Healthbase sends back every note with its calories, the notes deleted there, and the food library.
+ * means deleted. Lines "t|id|eaten|changed" move a note to another time. Healthbase sends back every note with its calories, the notes deleted there, and the food library.
  */
 public final class FoodLog {
     private FoodLog() {}
@@ -48,6 +48,7 @@ public final class FoodLog {
         if (s.isEmpty()) return own;
         StringBuilder sb = new StringBuilder();
         long id = millis, oldest = millis / 1000 - KEEP_DAYS * 86400L;
+        for (String[] t : moves(own)) if (number(t[3]) >= oldest) sb.append(String.join("|", t)).append('\n');
         for (String[] p : rows(own)) {
             if (p[0].equals("p" + id)) id++;
             if (number(p[1]) >= oldest) sb.append(String.join("|", p)).append('\n');
@@ -64,12 +65,29 @@ public final class FoodLog {
     /** Changes one note: its total, or with kcal null deletes it. */
     public static String change(String own, Entry e, Integer kcal, long now) {
         StringBuilder sb = new StringBuilder();
+        for (String[] t : moves(own)) sb.append(String.join("|", t)).append('\n');
         long at = e.at;
         for (String[] p : rows(own)) {
             if (p[0].equals(e.id)) at = (long) number(p[1]);
             else sb.append(String.join("|", p)).append('\n');
         }
         return sb.append(e.id).append('|').append(at).append('|').append(kcal == null ? "" : kcal).append('|').append(now).append('|').append(kcal == null ? "" : e.said).toString();
+    }
+
+    /** Moves a note to the time it was eaten, both in epoch seconds; its words and calories stay. */
+    public static String move(String own, Entry e, long eaten, long now) {
+        StringBuilder sb = new StringBuilder("t|" + e.id + "|" + eaten + "|" + now);
+        for (String line : own.split("\n")) if (!line.isEmpty() && !line.startsWith("t|" + e.id + "|")) sb.append('\n').append(line);
+        return sb.toString();
+    }
+
+    private static List<String[]> moves(String own) {
+        List<String[]> out = new ArrayList<String[]>();
+        for (String line : own.split("\n")) {
+            String[] p = line.split("\\|", -1);
+            if (p.length == 4 && p[0].equals("t") && p[1].matches("[pm]\\d+") && !Double.isNaN(number(p[2])) && !Double.isNaN(number(p[3]))) out.add(p);
+        }
+        return out;
     }
 
     private static List<String[]> rows(String own) {
@@ -93,6 +111,7 @@ public final class FoodLog {
     public static String toCsv(String own) {
         StringBuilder sb = new StringBuilder("id,logged,kcal,kcal_at,said\n");
         for (String[] p : rows(own)) sb.append(String.join(",", p)).append('\n');
+        for (String[] t : moves(own)) sb.append(String.join(",", t)).append(",\n");
         return sb.toString();
     }
 
@@ -101,10 +120,12 @@ public final class FoodLog {
         Map<String, Entry> all = new LinkedHashMap<String, Entry>();
         Set<String> gone = new HashSet<String>();
         Map<String, String[]> library = new HashMap<String, String[]>();
+        Map<String, Long> moved = new HashMap<String, Long>();
         if (mac != null && mac.startsWith(HEAD)) {
             for (String line : mac.split("\\r?\\n")) {
                 String[] p = line.split("\\|", -1);
                 if (p[0].equals("g") && p.length == 2) gone.add(p[1]);
+                else if (p[0].equals("t") && p.length == 3 && !Double.isNaN(number(p[2]))) moved.put(p[1], (long) number(p[2]));
                 else if (p[0].equals("l") && p.length == 5 && !Double.isNaN(number(p[2])) && !Double.isNaN(number(p[3]))) library.put(p[1], p);
                 else if (p[0].equals("e") && p.length == 9 && !Double.isNaN(number(p[2]))) {
                     Entry e = new Entry();
@@ -139,6 +160,11 @@ public final class FoodLog {
             }
             double kcal = number(p[2]), changed = number(p[3]);
             if (!Double.isNaN(kcal) && changed > e.changed) e.low = e.high = kcal;
+        }
+        for (String[] t : moves(own)) {
+            Entry e = all.get(t[1]);
+            Long there = moved.get(t[1]);
+            if (e != null && (there == null || number(t[3]) > there)) e.at = (long) number(t[2]);
         }
         List<Entry> out = new ArrayList<Entry>(all.values());
         Collections.sort(out, new Comparator<Entry>() {

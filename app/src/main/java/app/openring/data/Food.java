@@ -59,6 +59,11 @@ public final class Food {
         sp(c).edit().putString(KEY, FoodLog.change(sp(c).getString(KEY, ""), e, kcal, System.currentTimeMillis() / 1000)).apply();
     }
 
+    /** Moves a note to the time it was eaten, in epoch seconds. */
+    public static synchronized void move(Context c, FoodLog.Entry e, long eaten) {
+        sp(c).edit().putString(KEY, FoodLog.move(sp(c).getString(KEY, ""), e, eaten, System.currentTimeMillis() / 1000)).apply();
+    }
+
     static void csv(Context c, OutputStream os) throws IOException {
         os.write(FoodLog.toCsv(sp(c).getString(KEY, "")).getBytes(StandardCharsets.UTF_8));
     }
