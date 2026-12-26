@@ -335,11 +335,11 @@ public final class MainActivity extends Activity implements RingManager.Listener
         }
         TrainPage.show(i.getIntExtra("train_view", TrainPage.MAIN), day != null && i.hasExtra("train_view") ? date : null);
         if (i.getBooleanExtra("demo", false)) startDemo(true);
-        // the shortcut on the app icon; taken out so a turned screen does not listen again
+        // the shortcut on the app icon; taken out so a turned screen does not open it again
         if (i.getBooleanExtra("food", false)) {
             i.removeExtra("food");
             tab = Pages.FOOD;
-            FoodPage.speak(this, this);
+            FoodPage.write(this, this);
         }
         if (i.getBooleanExtra("food_photo", false)) {
             i.removeExtra("food_photo");
@@ -359,8 +359,6 @@ public final class MainActivity extends Activity implements RingManager.Listener
     protected void onActivityResult(int request, int result, Intent d) {
         super.onActivityResult(request, result, d);
         if (request == FoodPage.SHOOT) FoodPage.shot(this, this, result);
-        if (request == Cards.SAY_PRESSURE) Cards.heardPressure(this, this, result, d);
-        if (request == FoodPage.SPEAK) FoodPage.heard(this, this, result, d);
     }
 
     @Override
@@ -857,10 +855,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 FoodPage.shoot(MainActivity.this);
             }
         }));
-        items.add(new Sheet.Item(R.drawable.ic_food, FoodPage.COLOR, "Food or drink", "Say what you had, with rough calories", null, new Runnable() {
+        items.add(new Sheet.Item(R.drawable.ic_food, FoodPage.COLOR, "Food or drink", "Write or say what you had", null, new Runnable() {
             @Override
             public void run() {
-                FoodPage.speak(MainActivity.this, me);
+                FoodPage.write(MainActivity.this, me);
             }
         }));
         items.add(new Sheet.Item(R.drawable.ic_caffeine, Pages.CAFFEINE_COLOR, "Caffeine", "Counted from now", null, new Runnable() {

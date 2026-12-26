@@ -1030,23 +1030,8 @@ final class Cards {
         return out;
     }
 
-    static final int SAY_PRESSURE = 73;
-    /** The words of the open sheet, for what the speech window hears. */
-    private static java.lang.ref.WeakReference<EditText> pressureWords;
-
-    /** What the speech window heard fills in the sheet it was opened from; a new sheet when Android closed that one. */
-    static void heardPressure(android.app.Activity a, Pages.Nav nav, int result, android.content.Intent data) {
-        ArrayList<String> said = result == android.app.Activity.RESULT_OK && data != null ? data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS) : null;
-        if (said == null || said.isEmpty()) return;
-        String best = said.get(0); // of several guesses the first one with a reading in it
-        for (int i = said.size() - 1; i >= 0; i--) if (BloodPressure.inWords(said.get(i), java.time.ZonedDateTime.now()) != null) best = said.get(i);
-        EditText box = pressureWords == null ? null : pressureWords.get();
-        if (box == null || !box.isAttachedToWindow()) {
-            logPressure(a, nav);
-            box = pressureWords.get();
-        }
-        box.setText(best);
-    }
+    /** Speech goes through the keyboard, so the field stays in sight and nothing stops the speaker half way. */
+    static final String MIC = "To speak, tap the microphone on your keyboard. Pause and tap it again as often as you like.";
 
     /** A reading said, typed as a sentence or typed as numbers, and when it was taken, now unless another time is said or picked. */
     static void logPressure(final Context c, final Pages.Nav nav) {
@@ -1057,39 +1042,11 @@ final class Cards {
         box.addView(Ui.gap(c, 14));
         final EditText words = TrainPage.field(c, "120 over 80, pulse 62, at 7 am", "", InputType.TYPE_CLASS_TEXT);
         words.setContentDescription("Your reading in words");
-        pressureWords = new java.lang.ref.WeakReference<EditText>(words);
-        LinearLayout say = Ui.hbox(c);
-        say.setGravity(Gravity.CENTER_VERTICAL);
-        say.addView(words, Ui.weight(1));
-        android.widget.ImageView mic = new android.widget.ImageView(c);
-        mic.setImageResource(app.openring.R.drawable.ic_mic);
-        mic.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.BG));
-        mic.setBackground(Ui.rounded(Ui.HEART, Ui.dp(c, 24)));
-        int inner = Ui.dp(c, 12);
-        mic.setPadding(inner, inner, inner, inner);
-        mic.setContentDescription("Say your reading");
-        LinearLayout.LayoutParams mp = Ui.sized(c, 48, 48);
-        mp.leftMargin = Ui.dp(c, 10);
-        say.addView(mic, mp);
-        box.addView(say, Ui.matchWrap());
+        box.addView(words, Ui.matchWrap());
         box.addView(Ui.gap(c, 6));
-        final TextView heard = Ui.text(c, "Tap the microphone to say it.", 12, Ui.TEXT_3, Ui.REGULAR);
+        final TextView heard = Ui.text(c, MIC, 12, Ui.TEXT_3, Ui.REGULAR);
         box.addView(heard);
         box.addView(Ui.gap(c, 14));
-        mic.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                android.content.Intent i = new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Say it like: 120 over 80, pulse 62");
-                try {
-                    ((android.app.Activity) c).startActivityForResult(i, SAY_PRESSURE);
-                } catch (android.content.ActivityNotFoundException | SecurityException e) {
-                    heard.setText("This phone has no speech input. Type it, or use the microphone on your keyboard.");
-                    words.requestFocus();
-                }
-            }
-        });
         String[] names = {"Upper", "Lower", "Pulse"}, hints = {"120", "80", "62"}, spoken = {"Upper number, systolic", "Lower number, diastolic", "Pulse, optional"};
         final EditText[] in = new EditText[3];
         LinearLayout row = Ui.hbox(c);
@@ -1144,7 +1101,7 @@ final class Cards {
             @Override
             public void afterTextChanged(android.text.Editable s) {
                 double[] r = BloodPressure.inWords(s.toString(), java.time.ZonedDateTime.now());
-                heard.setText(r != null ? "Filled in below. Check it, then save." : s.length() == 0 ? "Tap the microphone to say it." : "No reading in that yet. Say both numbers, like 120 over 80.");
+                heard.setText(r != null ? "Filled in below. Check it, then save." : s.length() == 0 ? MIC : "No reading in that yet. Say both numbers, like 120 over 80.");
                 if (r == null) return;
                 for (int i = 0; i < 3; i++) in[i].setText(Double.isNaN(r[i]) ? "" : Ui.fmt(r[i], 0));
                 at[0] = (long) r[3];
@@ -1179,7 +1136,7 @@ final class Cards {
         });
         box.addView(save, Ui.matchWrap());
         open[0] = Sheet.form(c, box);
-        open[0].show();
+        FoodPage.keyboard(open[0], words);
     }
 
     // ------------------------------------------------- the same logs from the button above the footer

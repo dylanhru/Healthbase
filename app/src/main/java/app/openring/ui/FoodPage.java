@@ -5,7 +5,6 @@ import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
-import android.speech.RecognizerIntent;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -37,7 +36,7 @@ import app.openring.data.Prefs;
 final class FoodPage {
     private FoodPage() {}
 
-    static final int COLOR = 0xFFFF8F6B, FIBRE = 0xFFA3D977, SPEAK = 71, SHOOT = 72;
+    static final int COLOR = 0xFFFF8F6B, FIBRE = 0xFFA3D977, SHOOT = 72;
 
     // ------------------------------------------------- logging
 
@@ -60,25 +59,6 @@ final class FoodPage {
         }
         Toast.makeText(a, "Photo logged. The calories follow later.", Toast.LENGTH_LONG).show();
         share(a, nav);
-    }
-
-    /** Android's own speech window listens; this app needs no microphone permission for it. */
-    static void speak(Activity a, Pages.Nav nav) {
-        if (Cards.demo(a)) return;
-        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        i.putExtra(RecognizerIntent.EXTRA_PROMPT, "What did you eat or drink?");
-        try {
-            a.startActivityForResult(i, SPEAK);
-        } catch (ActivityNotFoundException | SecurityException e) {
-            type(a, nav); // no speech input on this phone: the keyboard may still have a microphone key
-        }
-    }
-
-    /** What the speech window heard; saved at once, and a tap on the entry changes or deletes it. */
-    static void heard(Activity a, Pages.Nav nav, int result, Intent data) {
-        ArrayList<String> said = result == Activity.RESULT_OK && data != null ? data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null;
-        if (said != null && !said.isEmpty()) save(a, nav, said.get(0));
     }
 
     private static void save(Context c, Pages.Nav nav, String said) {
@@ -107,12 +87,12 @@ final class FoodPage {
         nav.redraw();
     }
 
-    static void type(final Context c, final Pages.Nav nav) {
-        if (Cards.demo(c)) return;
+    /** One text field for both: the keyboard types, and its own microphone key takes speech for as long as it needs. */
+    static void write(final Context c, final Pages.Nav nav) {
         form(c, "Log food or drink", "Counted from now, unless you say a time like \u201cat 1pm\u201d.", "Chicken burger and a flat white", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, new Typed() {
             @Override
             public boolean done(String text) {
-                if (FoodLog.clean(text).isEmpty()) return false;
+                if (FoodLog.clean(text).isEmpty() || Cards.demo(c)) return false;
                 save(c, nav, text);
                 return true;
             }
@@ -134,7 +114,16 @@ final class FoodPage {
         in.setImeOptions(EditorInfo.IME_ACTION_DONE);
         in.setHorizontallyScrolling(false); // a long note wraps, the keyboard keeps its Done key
         in.setMaxLines(6);
+        boolean words = (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT;
+        if (words) {
+            in.setMinLines(3);
+            in.setGravity(Gravity.TOP | Gravity.START);
+        }
         box.addView(in, Ui.matchWrap());
+        if (words) {
+            box.addView(Ui.gap(c, 6));
+            box.addView(Ui.text(c, Cards.MIC, 12, Ui.TEXT_3, Ui.REGULAR));
+        }
         box.addView(Ui.gap(c, 12));
         TextView save = Ui.button(c, "Save", COLOR, true);
         box.addView(save, Ui.matchWrap());
@@ -159,7 +148,11 @@ final class FoodPage {
                 return true;
             }
         });
-        // this sheet is only for typing, so the keyboard opens with it
+        keyboard(d, in);
+    }
+
+    /** Shows a sheet with the keyboard open and the cursor in this field. */
+    static void keyboard(Dialog d, EditText in) {
         d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
         d.show();
         in.requestFocus();
@@ -167,7 +160,7 @@ final class FoodPage {
 
     // ------------------------------------------------- page
 
-    /** Three buttons and today's total, on the Overview and on top of the Food page. */
+    /** Two buttons and today's total, on the Overview and on top of the Food page. */
     static View card(final Activity a, final Pages.Nav nav, List<FoodLog.Entry> all) {
         LinearLayout card = Ui.card(a);
         card.addView(Ui.caption(a, "Food today"));
@@ -188,27 +181,18 @@ final class FoodPage {
                 shoot(a);
             }
         });
-        TextView say = Ui.button(a, "Say it", COLOR, false), type = Ui.button(a, "Type it", COLOR, false);
-        say.setContentDescription("Log food by voice");
-        type.setContentDescription("Log food by typing");
-        say.setOnClickListener(new View.OnClickListener() {
+        TextView write = Ui.button(a, "Write or say it", COLOR, false);
+        write.setContentDescription("Log food in words, typed or spoken");
+        write.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                speak(a, nav);
+                write(a, nav);
             }
         });
-        type.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                type(a, nav);
-            }
-        });
-        for (TextView b : new TextView[] {photo, say, type}) b.setPadding(Ui.dp(a, 6), b.getPaddingTop(), Ui.dp(a, 6), b.getPaddingBottom());
+        for (TextView b : new TextView[] {photo, write}) b.setPadding(Ui.dp(a, 6), b.getPaddingTop(), Ui.dp(a, 6), b.getPaddingBottom());
         row.addView(photo, Ui.weight(1));
         row.addView(Ui.gap(a, 0), new LinearLayout.LayoutParams(Ui.dp(a, 8), 1));
-        row.addView(say, Ui.weight(1));
-        row.addView(Ui.gap(a, 0), new LinearLayout.LayoutParams(Ui.dp(a, 8), 1));
-        row.addView(type, Ui.weight(1));
+        row.addView(write, Ui.weight(1));
         card.addView(row);
         return card;
     }
