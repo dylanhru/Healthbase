@@ -99,6 +99,7 @@ swipe_up; swipe_up;                       shot screen-gaming 1
 for i in $(seq 1 3); do swipe_up; done;   shot screen-clock 1
 for i in $(seq 1 6); do swipe_up; done;   shot screen-apps 1
 launch --ei tab 7;                          shot caffeine
+launch --ei tab 10;                         shot food
 launch --ei tab 8;                          shot live
 launch --ei tab 9;                          shot train
 swipe_up;                                 shot train-calendar 1

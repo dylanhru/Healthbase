@@ -31,6 +31,7 @@ public final class AutoExport {
             Shared.take(c);
             write(c, tree, CSV, "text/csv", 0);
             write(c, tree, Caffeine.CSV, "text/csv", 2);
+            write(c, tree, Food.CSV, "text/csv", 10);
             write(c, tree, Workouts.CSV, "text/csv", 3);
             write(c, tree, Weights.CSV, "text/csv", 4);
             write(c, tree, Screens.GAMES, "text/csv", 5);
@@ -57,6 +58,18 @@ public final class AutoExport {
         }
     }
 
+    /** Writes only the food notes. Returns null on success. */
+    public static synchronized String runFood(Context c) {
+        String dir = Prefs.of(c).syncDir();
+        if (dir == null) return null;
+        try {
+            write(c, Uri.parse(dir), Food.CSV, "text/csv", 10);
+            return null;
+        } catch (Exception e) {
+            return "food export failed: " + e;
+        }
+    }
+
     /** Writes the logs kept by hand and the settings, each only when it changed. Returns null on success. */
     public static synchronized String runLogs(Context c) {
         String dir = Prefs.of(c).syncDir();
@@ -64,6 +77,7 @@ public final class AutoExport {
         try {
             Uri tree = Uri.parse(dir);
             changed(c, tree, Caffeine.CSV, "text/csv", 2);
+            changed(c, tree, Food.CSV, "text/csv", 10);
             changed(c, tree, Workouts.CSV, "text/csv", 3);
             changed(c, tree, Weights.CSV, "text/csv", 4);
             changed(c, tree, Screens.GAMES, "text/csv", 5);
@@ -95,7 +109,7 @@ public final class AutoExport {
         if (!new String(now.toByteArray(), StandardCharsets.UTF_8).equals(read(c, name))) write(c, tree, name, mime, kind);
     }
 
-    /** kind: 0 daily CSV, 1 database, 2 caffeine, 3 workouts, 4 weight, 5 gaming, 6 stress, 7 settings, 8 warm-up, 9 changes to workouts logged on the Mac. */
+    /** kind: 0 daily CSV, 1 database, 2 caffeine, 3 workouts, 4 weight, 5 gaming, 6 stress, 7 settings, 8 warm-up, 9 changes to workouts logged on the Mac, 10 food. */
     private static void write(Context c, Uri tree, String name, String mime, int kind) throws Exception {
         ContentResolver cr = c.getContentResolver();
         Uri file = find(cr, tree, name);
@@ -123,6 +137,7 @@ public final class AutoExport {
         else if (kind == 6) StressLog.csv(c, os);
         else if (kind == 8) Workouts.warmCsv(c, os);
         else if (kind == 9) Workouts.editsCsv(c, os);
+        else if (kind == 10) Food.csv(c, os);
         else os.write(Shared.json(c).getBytes(StandardCharsets.UTF_8));
     }
 
