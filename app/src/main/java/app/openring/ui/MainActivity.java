@@ -152,29 +152,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
         np.bottomMargin = Ui.dp(this, 10);
         frame.addView(nav, np);
         fab = Ui.hbox(this);
+        fab.setClipToOutline(true); // each half lights up inside the round ends
         FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 52), Gravity.BOTTOM | Gravity.END);
         fp.setMargins(0, 0, Ui.dp(this, 16), Ui.dp(this, 88));
         frame.addView(fab, fp);
-        plus = new ImageView(this);
-        int in = Ui.dp(this, 14);
-        plus.setPadding(in, in, in, in);
-        plus.setImageResource(R.drawable.ic_add);
-        plus.setImageTintList(ColorStateList.valueOf(Ui.TEXT));
-        android.graphics.drawable.GradientDrawable round = Ui.rounded(Ui.blend(Ui.CARD, 0xFFFFFFFF, 0.16f), Ui.dp(this, 26));
-        round.setStroke(Ui.dp(this, 1), Ui.alpha(0xFFFFFFFF, 0.24f));
-        plus.setBackground(new android.graphics.drawable.LayerDrawable(new Drawable[] {round, Ui.touch(this, 26)}));
-        plus.setElevation(Ui.dp(this, 10));
-        plus.setContentDescription("Log something");
-        plus.setVisibility(View.GONE);
-        plus.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                logSheet();
-            }
-        });
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52), Gravity.BOTTOM | Gravity.END);
-        lp.setMargins(0, 0, Ui.dp(this, 16), Ui.dp(this, 88));
-        frame.addView(plus, lp);
         footer();
         setContentView(frame);
         // while the keyboard is open the footer would cover the box being typed in
@@ -187,7 +168,6 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 if (nav.getVisibility() != want) {
                     nav.setVisibility(want);
                     fab.setVisibility(want == View.VISIBLE && fab.getChildCount() > 0 ? View.VISIBLE : View.GONE);
-                    plus.setVisibility(want == View.VISIBLE && anything() ? View.VISIBLE : View.GONE);
                 }
             }
         });
@@ -234,8 +214,6 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private int wantedY = -1;
     /** The page's one main action, floating above the footer. */
     private LinearLayout fab;
-    /** Logs anything from any page: always in the same corner, the main action stands to its left. */
-    private ImageView plus;
     /** Where the Train page was left for a page inside it, and whether one is open. */
     private int trainY;
     private boolean insideTab;
@@ -633,39 +611,69 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private void button() {
         fab.removeAllViews();
         final TrainPage.Act a = action();
-        plus.setVisibility(anything() ? View.VISIBLE : View.GONE);
-        FrameLayout.LayoutParams at = (FrameLayout.LayoutParams) fab.getLayoutParams();
-        at.rightMargin = Ui.dp(this, anything() ? 78 : 16);
-        fab.setLayoutParams(at);
-        fab.setVisibility(a == null ? View.GONE : View.VISIBLE);
-        if (a == null) return;
-        // tinted glass: the only filled button that floats, so it reads as the thing to do here
-        int ink = Ui.blend(a.color, 0xFF000000, 0.82f);
+        fab.setVisibility(anything() ? View.VISIBLE : View.GONE);
+        if (!anything()) return;
+        // one capsule: what this page is for on the left, a plus that logs anything on the right; the plus alone is plain glass
+        int ink = a == null ? Ui.TEXT : Ui.blend(a.color, 0xFF000000, 0.82f), body = a == null ? Ui.blend(Ui.CARD, 0xFFFFFFFF, 0.16f) : a.color;
         android.graphics.drawable.GradientDrawable glass = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] {Ui.blend(a.color, 0xFFFFFFFF, 0.24f), a.color});
+                new int[] {Ui.blend(body, 0xFFFFFFFF, a == null ? 0.06f : 0.2f), body});
         glass.setCornerRadius(Ui.dp(this, 26));
-        glass.setStroke(Ui.dp(this, 1), Ui.alpha(0xFFFFFFFF, 0.45f));
-        fab.setBackground(new android.graphics.drawable.LayerDrawable(new Drawable[] {glass, Ui.touch(this, 26)}));
+        glass.setStroke(Ui.dp(this, 1), Ui.alpha(0xFFFFFFFF, a == null ? 0.24f : 0.35f));
+        fab.setBackground(glass);
         fab.setElevation(Ui.dp(this, 10));
-        fab.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 20), 0);
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(a.icon);
-        icon.setImageTintList(ColorStateList.valueOf(ink));
-        fab.addView(icon, Ui.sized(this, 22, 22));
-        TextView t = Ui.text(this, a.label, 15, ink, Ui.MEDIUM);
-        t.setPadding(Ui.dp(this, 8), 0, 0, 0);
-        fab.addView(t);
-        fab.setContentDescription(a.label);
-        fab.setOnClickListener(new View.OnClickListener() {
+        if (a != null) {
+            LinearLayout main = Ui.hbox(this);
+            main.setGravity(Gravity.CENTER_VERTICAL);
+            main.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 16), 0);
+            main.setBackground(lit());
+            if (a.icon != R.drawable.ic_add) { // the plus is already there
+                ImageView icon = new ImageView(this);
+                icon.setImageResource(a.icon);
+                icon.setImageTintList(ColorStateList.valueOf(ink));
+                LinearLayout.LayoutParams ip = Ui.sized(this, 22, 22);
+                ip.rightMargin = Ui.dp(this, 8);
+                main.addView(icon, ip);
+            }
+            main.addView(Ui.text(this, a.label, 15, ink, Ui.MEDIUM));
+            main.setContentDescription(a.label);
+            main.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    a.run.run();
+                }
+            });
+            fab.addView(main, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            View line = new View(this);
+            line.setBackgroundColor(Ui.alpha(ink, 0.28f));
+            fab.addView(line, new LinearLayout.LayoutParams(Ui.dp(this, 1), Ui.dp(this, 24)));
+        }
+        ImageView plus = new ImageView(this);
+        int in = Ui.dp(this, 15);
+        plus.setPadding(in, in, in, in);
+        plus.setImageResource(R.drawable.ic_add);
+        plus.setImageTintList(ColorStateList.valueOf(ink));
+        plus.setBackground(lit());
+        plus.setContentDescription("Log something");
+        plus.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                a.run.run();
+                logSheet();
             }
         });
+        fab.addView(plus, Ui.sized(this, 52, 52));
     }
 
-    /** One main action per page, or null where a page is only for reading. */
-    /** Whether the round button shows: on every page, as soon as there is data. */
+    /** One half of the capsule under a finger or a mouse: lighter, in the capsule's own colour. */
+    private static Drawable lit() {
+        android.graphics.drawable.StateListDrawable s = new android.graphics.drawable.StateListDrawable();
+        Drawable on = new android.graphics.drawable.ColorDrawable(Ui.alpha(0xFFFFFFFF, 0.2f));
+        s.addState(new int[] {android.R.attr.state_hovered}, on);
+        s.addState(new int[] {android.R.attr.state_focused}, on);
+        s.addState(new int[0], new android.graphics.drawable.ColorDrawable(0));
+        return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Ui.alpha(0xFFFFFFFF, 0.35f)), s, new android.graphics.drawable.ColorDrawable(0xFFFFFFFF));
+    }
+
+    /** Whether the capsule shows: on every page, as soon as there is data. */
     private boolean anything() {
         return data != null;
     }
