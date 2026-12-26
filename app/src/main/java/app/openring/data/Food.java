@@ -1,0 +1,74 @@
+package app.openring.data;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.List;
+
+import app.openring.core.analysis.FoodLog;
+
+/**
+ * Food notes in the person's own words. They go to the sync folder as open-ring-food.csv; Healthbase on the Mac
+ * adds the calories and answers in healthbase-food.txt. The app itself never contacts anything.
+ */
+public final class Food {
+    private Food() {}
+
+    public static final String CSV = "open-ring-food.csv", FROM_MAC = "healthbase-food.txt";
+    private static final String KEY = "log", MAC_KEY = "mac";
+
+    private static SharedPreferences sp(Context c) {
+        return c.getApplicationContext().getSharedPreferences("openring_food", Context.MODE_PRIVATE);
+    }
+
+    /** Takes over Healthbase's answer. Reads the sync folder, so call it from a worker thread. */
+    public static void take(Context c) {
+        if (Prefs.of(c).demo()) return;
+        String mac = AutoExport.read(c, FROM_MAC);
+        if (mac != null && mac.startsWith(FoodLog.HEAD)) sp(c).edit().putString(MAC_KEY, mac).apply();
+    }
+
+    public static List<FoodLog.Entry> entries(Context c) {
+        if (Prefs.of(c).demo()) return FoodLog.entries("", demo());
+        return FoodLog.entries(sp(c).getString(KEY, ""), sp(c).getString(MAC_KEY, null));
+    }
+
+    public static synchronized void add(Context c, String said) {
+        sp(c).edit().putString(KEY, FoodLog.add(sp(c).getString(KEY, ""), System.currentTimeMillis(), said)).apply();
+    }
+
+    /** A total typed in by hand, or null to delete the note. */
+    public static synchronized void change(Context c, FoodLog.Entry e, Integer kcal) {
+        sp(c).edit().putString(KEY, FoodLog.change(sp(c).getString(KEY, ""), e, kcal, System.currentTimeMillis() / 1000)).apply();
+    }
+
+    static void csv(Context c, OutputStream os) throws IOException {
+        os.write(FoodLog.toCsv(sp(c).getString(KEY, "")).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Start of the day {@code back} days ago in epoch seconds; like caffeine, a day starts at 4 am. */
+    public static long dayStart(int back) {
+        return ZonedDateTime.ofInstant(Instant.ofEpochSecond(Caffeine.dayStart(Instant.now(), ZoneId.systemDefault())), ZoneId.systemDefault()).minusDays(back).toEpochSecond();
+    }
+
+    private static String demo() {
+        StringBuilder sb = new StringBuilder(FoodLog.HEAD);
+        String[][] meals = {{"Porridge with a banana", "350", "450"}, {"Chicken burger and chips", "800", "1100"}, {"Pasta with tomato sauce", "550", "750"}};
+        long now = System.currentTimeMillis() / 1000;
+        for (int day = 0; day < 14; day++) {
+            for (int i = 0; i < 3; i++) {
+                long at = dayStart(day) + (4 + i * 5) * 3600;
+                if (at <= now && (day * 7 + i) % 9 != 5) {
+                    sb.append("\ne|m").append(day * 10 + i).append('|').append(at).append('|').append(meals[i][1]).append('|').append(meals[i][2]).append("|0|").append(meals[i][0]).append("||").append(meals[i][0]);
+                }
+            }
+        }
+        return sb.toString();
+    }
+}

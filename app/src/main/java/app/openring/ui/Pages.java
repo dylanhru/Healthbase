@@ -45,7 +45,7 @@ public final class Pages {
         void redraw();
     }
 
-    public static final int TODAY = 0, SLEEP = 1, READINESS = 2, ACTIVITY = 3, BODY = 4, SCREEN = 5, COMBINED = 6, CAFFEINE = 7, LIVE = 8, TRAIN = 9;
+    public static final int TODAY = 0, SLEEP = 1, READINESS = 2, ACTIVITY = 3, BODY = 4, SCREEN = 5, COMBINED = 6, CAFFEINE = 7, LIVE = 8, TRAIN = 9, FOOD = 10;
 
     // ======================================================================== COMBINED
 
@@ -78,7 +78,7 @@ public final class Pages {
 
     // ======================================================================== TODAY
 
-    public static View today(final Context c, DayData d, final Nav nav, String syncLine) {
+    public static View today(final android.app.Activity c, DayData d, final Nav nav, String syncLine) {
         LinearLayout root = Ui.vbox(c);
         LinearLayout rings = Ui.card(c);
         LinearLayout row = Ui.hbox(c);
@@ -100,6 +100,7 @@ public final class Pages {
         fl.setMargins(0, Ui.dp(c, 12), 0, 0);
         rings.addView(find, fl);
         root.addView(rings);
+        root.addView(FoodPage.card(c, nav, app.openring.data.Food.entries(c)));
         root.addView(caffeineCard(c, nav));
 
         if (d.empty()) {

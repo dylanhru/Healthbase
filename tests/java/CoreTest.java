@@ -2195,6 +2195,7 @@ public class CoreTest {
         northStar();
         naps();
         caffeineFromMac();
+        food();
         warmupTicks();
         workoutEdits();
         settingsScreen();
@@ -2345,6 +2346,42 @@ public class CoreTest {
         check("the newest tick wins, never from the future", Ticks.merge(phone, mac, 5000) && !Ticks.merge(phone, mac, 5000));
         eq("written back", Ticks.toCsv(phone, day), "day,drill,done,at\n2026-12-26,u-hang,0,1500\n2026-12-26,w-circles,1,5000\n");
         check("goal is shared", app.openring.core.SharedSettings.parse("{\"goal\": [2, 50], \"excluded_apps\": \"a.b,c.d\"}").get("goal")[0] == 2 && Training.goals().size() == 3);
+    }
+
+    /** The same examples as Healthbase's test_food.py. */
+    static void food() {
+        String[][] keys = {{"Two chicken burgers", "2.0", "chicken burger"}, {"a chicken burger", "1.0", "chicken burger"}, {"half a pizza", "0.5", "pizza"}, {"200 g rice", "1.0", "200 g rice"},
+            {"I had some fries for lunch", "1.0", "fry"}, {"a couple of tomatoes", "2.0", "tomato"}, {"KFC chicken burger", "1.0", "kfc chicken burger"}, {"2 slices of pizza", "1.0", "2 slice pizza"},
+            {"Mum\u2019s hummus", "1.0", "mum hummus"}, {"1.5 bagels", "1.5", "bagel"}, {"", "1.0", ""}};
+        for (String[] k : keys) {
+            FoodWords.Part p = FoodWords.key(k[0]);
+            eq("food " + k[0], p.qty + " " + p.key, k[1] + " " + k[2]);
+        }
+        java.util.Set<String> known = new java.util.HashSet<String>(java.util.Arrays.asList("chicken burger", "chip", "mac and cheese", "flat white"));
+        java.util.List<FoodWords.Part> two = FoodWords.match("mac and cheese, two flat whites", known);
+        check("longest food first", two.size() == 2 && two.get(0).key.equals("mac and cheese") && two.get(1).qty == 2);
+        for (String other : new String[] {"KFC chicken burger", "chicken burger and half my mate's chips", "large chips", "chicken burger without the bun", ""})
+            check("not guessed: " + other, FoodWords.match(other, known) == null);
+
+        String own = FoodLog.add("", 1000000000L, " chicken burger, chips\n"), mac = FoodLog.HEAD + "\nl|chicken burger|500|700|Chicken burger\nl|chip|300|400|Chips\n";
+        eq("csv for the Mac", FoodLog.toCsv(own), "id,logged,kcal,kcal_at,said\np1000000000,1000000,,0,chicken burger, chips\n");
+        FoodLog.Entry e = FoodLog.entries(own, mac).get(0);
+        eq("known foods at once", FoodLog.span(e.low, e.high) + " " + e.foods, "800 to 1100 Chicken burger, Chips");
+        check("new foods wait", !FoodLog.entries(own, null).get(0).known());
+        own = FoodLog.add(own, 1000000000L, "soup");
+        check("two in the same moment", FoodLog.entries(own, mac).size() == 2 && FoodLog.toCsv(own).contains("p1000000001,"));
+        String answer = mac + "e|p1000000000|999000|600|650|0|KFC burger||chicken burger, chips\ne|m5|2000000|||0||The AI is off|stew\ng|p1000000001\nbroken|1\n";
+        java.util.List<FoodLog.Entry> all = FoodLog.entries(own, answer);
+        check("the Mac's answer and its deletions", all.size() == 2 && all.get(0).problem.equals("The AI is off") && !all.get(0).known() && all.get(1).low == 600 && all.get(1).at == 999000);
+        own = FoodLog.change(own, all.get(1), 700, 1000500);
+        check("your number wins", FoodLog.entries(own, answer).get(1).high == 700);
+        check("until the Mac has a newer one", FoodLog.entries(own, answer.replace("|650|0|", "|650|1000600|")).get(1).high == 650);
+        eq("a change to a note of the Mac", FoodLog.toCsv(FoodLog.change("", all.get(0), 300, 9)), "id,logged,kcal,kcal_at,said\nm5,2000000,300,9,stew\n");
+        String less = FoodLog.change(own, all.get(1), null, 1000700);
+        check("deleted here", FoodLog.entries(less, answer).size() == 1 && FoodLog.toCsv(less).contains("p1000000000,1000000,,1000700,\n"));
+        check("sum of the known ones", FoodLog.sum(all, 0, 1999999)[1] == 650 && FoodLog.sum(all, 1999999, 3000000) == null);
+        check("damaged files", FoodLog.entries("x|y", "nonsense").isEmpty() && FoodLog.entries("", FoodLog.HEAD + "\ne|p1|x\nl|a").isEmpty());
+        check("old notes leave the phone", !FoodLog.add(own, 1000000000L + 91L * 86400000, "tea").contains("soup"));
     }
 
     /** The file is what Healthbase's test_caffeine.py writes. */
