@@ -47,11 +47,11 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private boolean autoDate = true;
 
     private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_sleep, R.drawable.ic_readiness, R.drawable.ic_activity, R.drawable.ic_heart, R.drawable.ic_screen, R.drawable.ic_combined,
-            R.drawable.ic_caffeine, R.drawable.ic_live, R.drawable.ic_train};
-    private static final String[] LABELS = {"Overview", "Sleep", "Ready", "Activity", "Body", "Screen", "All", "Caffeine", "Live", "Train"};
-    private static final int[] COLORS = {Ui.TEXT, Ui.SLEEP, Ui.READY, Ui.ACTIVE, Ui.HEART, Ui.OXY, Ui.TEXT, Pages.CAFFEINE_COLOR, Ui.HEART, TrainPage.COLOR};
+            R.drawable.ic_caffeine, R.drawable.ic_live, R.drawable.ic_train, R.drawable.ic_food};
+    private static final String[] LABELS = {"Overview", "Sleep", "Ready", "Activity", "Body", "Screen", "All", "Caffeine", "Live", "Train", "Food"};
+    private static final int[] COLORS = {Ui.TEXT, Ui.SLEEP, Ui.READY, Ui.ACTIVE, Ui.HEART, Ui.OXY, Ui.TEXT, Pages.CAFFEINE_COLOR, Ui.HEART, TrainPage.COLOR, FoodPage.COLOR};
     /** The order they are shown in, the same as in Healthbase; the numbers stay because the screen test opens tabs by them. */
-    private static final int[] ORDER = {Pages.TODAY, Pages.SLEEP, Pages.READINESS, Pages.TRAIN, Pages.ACTIVITY, Pages.BODY, Pages.CAFFEINE, Pages.LIVE, Pages.SCREEN, Pages.COMBINED};
+    private static final int[] ORDER = {Pages.TODAY, Pages.SLEEP, Pages.READINESS, Pages.TRAIN, Pages.ACTIVITY, Pages.BODY, Pages.FOOD, Pages.CAFFEINE, Pages.LIVE, Pages.SCREEN, Pages.COMBINED};
     /** How many of them have their own place in the footer; the rest are listed in the More sheet. */
     private static final int FOOTER_TABS = 4;
 
@@ -229,7 +229,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
      * and for a new intent, not when a turned screen is recreated:
      * demo (boolean) starts demo mode, tab (int) opens a tab, train_view (int) a view of the Train page, analysis (boolean) unfolds
      * Further analysis on the Sleep page, period (int) picks its range, day (yyyy-mm-dd) a date,
-     * finder (boolean) opens Find my ring, finder_turn (boolean) with it shows the demo's turn on the
+     * food (boolean) opens the Food page and listens, finder (boolean) opens Find my ring, finder_turn (boolean) with it shows the demo's turn on the
      * spot instead of its walk.
      */
     void handleExtras(Intent i) {
@@ -247,6 +247,12 @@ public final class MainActivity extends Activity implements RingManager.Listener
         }
         TrainPage.show(i.getIntExtra("train_view", TrainPage.MAIN), day != null && i.hasExtra("train_view") ? date : null);
         if (i.getBooleanExtra("demo", false)) startDemo(true);
+        // the shortcut on the app icon; taken out so a turned screen does not listen again
+        if (i.getBooleanExtra("food", false)) {
+            i.removeExtra("food");
+            tab = Pages.FOOD;
+            FoodPage.speak(this, this);
+        }
         // screen test: open Settings at a card ("stages")
         String section = i.getStringExtra("settings");
         if (section != null) startActivity(new Intent(this, SettingsActivity.class).putExtra("section", section));
@@ -254,6 +260,12 @@ public final class MainActivity extends Activity implements RingManager.Listener
         if (i.getBooleanExtra("finder", false)) {
             startActivity(new Intent(this, FinderActivity.class).putExtra("demo_turn", i.getBooleanExtra("finder_turn", false)));
         }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent d) {
+        super.onActivityResult(request, result, d);
+        if (request == FoodPage.SPEAK) FoodPage.heard(this, this, result, d);
     }
 
     @Override
@@ -399,11 +411,11 @@ public final class MainActivity extends Activity implements RingManager.Listener
         if (!prefs.demo() && since > 30 * 60 && !RingManager.get(this).busy() && Permissions.granted(this)) SyncService.start(this);
     }
 
-    /** The Live page looks for new readings every minute while it is open. */
+    /** The Live page looks for new readings, and the Food page for calories from the Mac, every minute while it is open. */
     private final Runnable refreshLive = new Runnable() {
         @Override
         public void run() {
-            if (tab == Pages.LIVE && !preparingDemo) load();
+            if ((tab == Pages.LIVE || tab == Pages.FOOD) && !preparingDemo) load();
             scroll.postDelayed(this, 60000);
         }
     };
@@ -518,6 +530,9 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 break;
             case Pages.CAFFEINE:
                 content = Pages.caffeine(this, this);
+                break;
+            case Pages.FOOD:
+                content = FoodPage.build(this, this);
                 break;
             case Pages.LIVE:
                 content = LivePage.build(this, data, this, syncLine());
@@ -658,6 +673,13 @@ public final class MainActivity extends Activity implements RingManager.Listener
                         Pages.logDrink(MainActivity.this, me);
                     }
                 });
+            case Pages.FOOD:
+                return new TrainPage.Act(R.drawable.ic_add, "Log food", FoodPage.COLOR, null, new Runnable() {
+                    @Override
+                    public void run() {
+                        FoodPage.speak(MainActivity.this, me);
+                    }
+                });
             case Pages.LIVE:
                 return new TrainPage.Act(R.drawable.ic_play, "Measure now", Ui.HEART, null, new Runnable() {
                     @Override
@@ -676,7 +698,13 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private void logSheet() {
         final Pages.Nav me = this;
         java.util.List<Sheet.Item> items = new java.util.ArrayList<Sheet.Item>();
-        items.add(new Sheet.Item(R.drawable.ic_caffeine, Pages.CAFFEINE_COLOR, "A drink", "Caffeine, counted from now", null, new Runnable() {
+        items.add(new Sheet.Item(R.drawable.ic_food, FoodPage.COLOR, "Food or drink", "Say what you had, with rough calories", null, new Runnable() {
+            @Override
+            public void run() {
+                FoodPage.speak(MainActivity.this, me);
+            }
+        }));
+        items.add(new Sheet.Item(R.drawable.ic_caffeine, Pages.CAFFEINE_COLOR, "Caffeine", "Counted from now", null, new Runnable() {
             @Override
             public void run() {
                 Pages.logDrink(MainActivity.this, me);
@@ -715,7 +743,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private View northStar() {
         app.openring.data.Facts f = data.facts;
         if (f == null || tab == Pages.TRAIN) return null;
-        NorthStar.Star[] of = {null, f.sleep, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live};
+        NorthStar.Star[] of = {null, f.sleep, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live, null, null};
         if (tab != Pages.TODAY) return of[tab] == null ? null : Cards.north(this, of[tab], of[tab].week, COLORS[tab], null);
         // the overview shows what matters most: the goal of one page and the week of the next
         NorthStar.Star[] ranked = f.ranked(app.openring.data.Facts.train(TrainPage.plan(this, data), data.workouts, LocalDate.now(), java.time.ZoneId.systemDefault()));
