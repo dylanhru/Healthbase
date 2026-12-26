@@ -102,7 +102,7 @@ public final class DayData {
         } catch (RuntimeException ignored) {
         }
         try {
-            d.facts = app.openring.data.Facts.load(c, d.watchDays, d.watchLive, d.now, d.screens, d.workouts);
+            d.facts = app.openring.data.Facts.load(c, d.watchDays, d.watchLive, d.now, d.screens, d.workouts, d.weights);
         } catch (RuntimeException ignored) {
         }
         return d;

@@ -538,7 +538,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 content = Pages.caffeine(this, this);
                 break;
             case Pages.FOOD:
-                content = FoodPage.build(this, this);
+                content = FoodPage.build(this, this, data.facts);
                 break;
             case Pages.LIVE:
                 content = LivePage.build(this, data, this, syncLine());

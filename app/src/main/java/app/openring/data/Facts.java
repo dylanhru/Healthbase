@@ -31,6 +31,9 @@ public final class Facts {
     public NorthStar.Gym gym;
     /** Tonight's bedtime goal, null without nights. */
     private NorthStar.Bed bed;
+    /** What the meals are built around, and the session two days from now. */
+    private NorthStar.Diet diet = new NorthStar.Diet();
+    private int after = NorthStar.NEVER;
 
     /** The order of importance on the overview, the training goal goes to place 3. */
     public NorthStar.Star[] ranked(NorthStar.Star train) {
@@ -44,8 +47,8 @@ public final class Facts {
         return new NorthStar.Star(p.goal, p.why, p.week, p.state != Training.Plan.GO ? 0 : gap >= 4 ? 2 : 1);
     }
 
-    /** The goal of the Food page. Worked out when it is shown, so a meal just logged counts at once. */
-    public NorthStar.Star food(Context c) {
+    /** Food eaten in the last seven days as {days ago, minute, kcal}. */
+    private static List<double[]> meals(Context c) {
         ZoneId z = ZoneId.systemDefault();
         ZonedDateTime t = ZonedDateTime.now(z);
         LocalDate day = t.minusHours(Caffeine.DAY_STARTS).toLocalDate();
@@ -55,11 +58,35 @@ public final class Facts {
             long ago = ChronoUnit.DAYS.between(at.minusHours(Caffeine.DAY_STARTS).toLocalDate(), day);
             if (ago >= 0 && ago < 7) meals.add(new double[] {ago, at.getHour() * 60 + at.getMinute(), (e.low + e.high) / 2});
         }
-        return NorthStar.food(meals, bed, t.getHour() * 60 + t.getMinute());
+        return meals;
+    }
+
+    private static int minute() {
+        ZonedDateTime t = ZonedDateTime.now(ZoneId.systemDefault());
+        return t.getHour() * 60 + t.getMinute();
+    }
+
+    /** The goal of the Food page. Worked out when it is shown, so a meal just logged counts at once. */
+    public NorthStar.Star food(Context c) {
+        return NorthStar.food(meals(c), bed, minute(), diet);
+    }
+
+    /** The meals that suit your sleep, training and weight: today's, or tomorrow's once dinner time has passed. */
+    public List<NorthStar.Meal> menu(Context c) {
+        return NorthStar.nextMenu(meals(c), bed, minute(), diet, after);
+    }
+
+    public boolean menuIsTomorrow() {
+        return NorthStar.dinnerPassed(bed, minute());
+    }
+
+    /** {grams of protein a day, kg}, or null without a weight. */
+    public int[] protein() {
+        return Double.isNaN(diet.kg) ? null : new int[] {NorthStar.protein(diet), (int) Math.round(diet.kg)};
     }
 
     /** Reads the database and the caffeine log, so call it from a worker thread. */
-    public static Facts load(Context c, JSONObject watch, JSONObject watchLive, RightNow now, Screens.Info screens, List<Training.Entry> log) {
+    public static Facts load(Context c, JSONObject watch, JSONObject watchLive, RightNow now, Screens.Info screens, List<Training.Entry> log, List<double[]> weights) {
         Facts f = new Facts();
         ZoneId z = ZoneId.systemDefault();
         ZonedDateTime t = ZonedDateTime.now(z);
@@ -113,9 +140,27 @@ public final class Facts {
         // one night under 5 hours is reason enough to move a hard session
         f.tired = signs.size() >= 2 || (age == 0 && nights.get(0).slept() < 300);
         // before 4 am, "tomorrow" is the day that has just begun
-        boolean train = Training.recommend(log, today, Workouts.goal(c), f.tired, f.gym, minute, z).days.contains(t.minusHours(4).toLocalDate().plusDays(1));
+        List<LocalDate> planned = Training.recommend(log, today, Workouts.goal(c), f.tired, f.gym, minute, z).days;
+        LocalDate first = t.minusHours(4).toLocalDate();
+        boolean train = planned.contains(first.plusDays(1)), did = false;
+        for (Training.Entry e : log) did |= Training.day(e, z).equals(first) && Training.isMain(e.session);
+        NorthStar.Diet diet = f.diet;
+        // a missed morning session changes nothing about breakfast
+        if (did || (minute <= NorthStar.TRAIN_TO + 60 && planned.contains(first))) diet.train = f.gym.start;
+        if (train) diet.then = f.gym.start;
+        if (planned.contains(first.plusDays(2))) f.after = f.gym.start;
+        diet.day = first.toEpochDay();
+        if (weights != null && !weights.isEmpty()) {
+            double mean = app.openring.core.analysis.BodyWeight.average(weights, today, z), change = app.openring.core.analysis.BodyWeight.change(weights, today, 28, z);
+            diet.kg = Double.isNaN(mean) ? weights.get(weights.size() - 1)[1] : mean;
+            diet.trend = Double.isNaN(change) ? 0 : change / diet.kg * 100;
+            double tall = Prefs.of(c).heightCm() / 100.0;
+            if (diet.kg / (tall * tall) < 20) diet.trend = Math.min(diet.trend, 0); // light already: never a reason to eat less
+        }
         if (train && bed != null && f.gym.start - NorthStar.UP_BEFORE < bed.wake) bed = NorthStar.bedtime(nights, f.gym.start - NorthStar.UP_BEFORE, 1);
         f.bed = bed;
+        diet.wake = age == 0 ? nights.get(0).wake : bed == null ? 420 : bed.wake;
+        diet.slept = age == 0 ? nights.get(0).slept() : -1;
         f.sleep = NorthStar.sleep(nights, train ? f.gym.start : NorthStar.NEVER, minute);
         f.ready = NorthStar.ready(age, signs);
         f.body = NorthStar.body(age, mean(days, watch, today, 7, "rhr"), mean(days, watch, today, 30, "rhr"), mean(days, watch, today, 7, "hrv"), mean(days, watch, today, 30, "hrv"));

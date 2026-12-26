@@ -316,48 +316,162 @@ public final class NorthStar {
         return minute < 240 ? minute + 1440 : minute;
     }
 
+    /** What a day's meals are built around. {@code kg} and {@code trend} come from the weights logged by hand. */
+    public static final class Diet {
+        public int wake = 420;
+        /** Start of this day's session and of the one the day after, {@link #NEVER} without. */
+        public int train = NEVER, then = NEVER;
+        public double kg = Double.NaN;
+        /** Percent of body weight gained in the last 28 days, negative when lost. */
+        public double trend = 0;
+        /** Minutes asleep last night, -1 when unknown. */
+        public int slept = -1;
+        /** Days since 1970, so the ideas change from day to day. */
+        public long day = 0;
+    }
+
+    public static final class Meal {
+        public String name, what, ideas;
+        /** grams of protein, 0 when there is no number for it. */
+        public int at, protein;
+        public boolean done;
+    }
+
+    /** Percent in four weeks; less is water and chance. */
+    private static final double TREND = 1.5;
+    private static final String[] BEFORE = {"a banana", "a slice of toast with honey", "a few dates"},
+            AFTER = {"eggs on toast and a piece of fruit", "Greek yoghurt with oats, berries and honey", "a smoothie with milk, banana, oats and protein powder"},
+            BREAKFAST = {"Greek yoghurt with berries and nuts", "eggs with spinach and wholegrain toast", "porridge with milk, seeds and fruit"},
+            LUNCH = {"a chicken, salad and wholegrain wrap", "tuna, beans and rice with greens", "a tofu or beef bowl with vegetables and noodles"},
+            SNACK = {"yoghurt and a piece of fruit", "cottage cheese or hummus on crackers", "milk and a handful of nuts"},
+            FUEL = {"chicken, rice and greens", "pasta with lean mince and vegetables", "salmon or beans with potatoes and salad"},
+            REST = {"fish or tofu with a big tray of roast vegetables", "a stir fry with lean meat and lots of vegetables", "an omelette with salad and a slice of bread"};
+
+    private static int round(double v, int to) {
+        return (int) (v / to + 0.5) * to;
+    }
+
+    /** Grams a day: 1.6 per kg of body weight, 2 while weight is dropping. Sports nutrition advice for people who train is 1.4 to 2. */
+    public static int protein(Diet d) {
+        return Double.isNaN(d.kg) ? 0 : round(d.kg * (d.trend <= -TREND ? 2 : 1.6), 10);
+    }
+
+    private static void meal(List<Meal> to, String name, int at, String what, String[] ideas, int protein, long day) {
+        Meal m = new Meal();
+        m.name = name;
+        m.at = at / 15 * 15;
+        m.what = what;
+        m.ideas = ideas[(int) (day % 3)];
+        m.protein = protein;
+        to.add(m);
+    }
+
+    /**
+     * The meals of one day: the first an hour after getting up or right after training, dinner ending three
+     * hours before bed, the others between them. {@code eaten}: minutes of the meals already logged that day.
+     */
+    public static List<Meal> menu(Diet d, Bed bed, List<Integer> eaten) {
+        boolean train = d.train != NEVER, more = d.trend <= -TREND, less = d.trend >= TREND;
+        int end = 1440 + (bed == null ? -60 : bed.goal) - DINNER_BEFORE;
+        int first = train ? d.train + 75 : Math.min(660, Math.max(300, d.wake)) + 60;
+        int dinner = Math.max(first + 360, Math.min(end - 30, 1170)), lunch = Math.min(840, Math.max(690, (first + dinner) / 2));
+        boolean snack = dinner - lunch >= 270;
+        int grams = protein(d), main = grams == 0 ? 0 : Math.min(40, Math.max(20, round((grams - (snack ? 20 : 0)) / 3.0, 5)));
+        List<Meal> out = new ArrayList<Meal>();
+        if (train) {
+            meal(out, "Before training", d.train - 30, "A small snack, if you like something in your stomach", BEFORE, 0, d.day);
+            meal(out, "Breakfast after training", first, "Protein and carbs, so your muscles recover", AFTER, main, d.day);
+        } else {
+            meal(out, "Breakfast", first, "Protein and fibre, so you stay full", BREAKFAST, main, d.day);
+        }
+        meal(out, "Lunch", lunch, "Protein, vegetables and " + (more ? "a double serve of grains" : less ? "a small serve of grains" : "a serve of grains"), LUNCH, main, d.day);
+        if (snack) meal(out, "Snack", (lunch + dinner) / 2, "Protein and fruit, so dinner can stay early", SNACK, grams == 0 ? 0 : 20, d.day);
+        meal(out, "Dinner", dinner, d.then != NEVER ? "Protein with rice, pasta or potatoes, fuel for training tomorrow" : more ? "Protein with a big serve of rice, pasta or potatoes"
+                : "Protein and half a plate of vegetables", d.then != NEVER || more ? FUEL : REST, main, d.day);
+        for (int e : eaten) {
+            Meal near = out.get(0);
+            for (Meal m : out) if (Math.abs(m.at - e) < Math.abs(near.at - e)) near = m;
+            near.done = true;
+        }
+        return out;
+    }
+
+    /** Minutes of today's real meals; one without calories yet counts, a coffee does not. */
+    private static List<Integer> eaten(List<double[]> meals) {
+        List<Integer> out = new ArrayList<Integer>();
+        for (double[] m : meals) if (m[0] == 0 && m[1] >= 240 && !(m[2] < MEAL)) out.add((int) m[1]);
+        return out;
+    }
+
+    /** Dinner time has passed, so the meals to show are tomorrow's. */
+    public static boolean dinnerPassed(Bed bed, int minute) {
+        return evening(minute) > 1440 + (bed == null ? -60 : bed.goal) - DINNER_BEFORE;
+    }
+
+    /** The meals to show: today's, or tomorrow's once dinner time has passed. {@code after}: the session two days from now. */
+    public static List<Meal> nextMenu(List<double[]> meals, Bed bed, int minute, Diet d, int after) {
+        if (!dinnerPassed(bed, minute)) return menu(d, bed, eaten(meals));
+        Diet t = new Diet();
+        t.wake = bed == null ? 420 : bed.wake;
+        t.train = d.then;
+        t.then = after;
+        t.kg = d.kg;
+        t.trend = d.trend;
+        t.day = d.day + 1;
+        return menu(t, bed, new ArrayList<Integer>());
+    }
+
     /**
      * {@code meals}: {days ago, minute of the day, kcal or NaN while unknown} of the last seven days, today
      * included. No calorie target: that is for the person to set.
      */
-    public static Star food(List<double[]> meals, Bed bed, int minute) {
-        int target = bed == null ? -60 : bed.goal, cut = 1440 + target - DINNER_BEFORE, logged = 0, late = 0, full = 0;
+    public static Star food(List<double[]> meals, Bed bed, int minute, Diet d) {
+        int target = bed == null ? -60 : bed.goal, cut = 1440 + target - DINNER_BEFORE, now = evening(minute), logged = 0, late = 0, full = 0;
         boolean[] any = new boolean[7], lateDay = new boolean[7], known = new boolean[7];
         double[] total = new double[7];
         for (double[] m : meals) {
-            int d = (int) m[0];
-            any[d] = true;
+            int day = (int) m[0];
+            any[day] = true;
             if (Double.isNaN(m[2])) continue;
-            known[d] = true;
-            total[d] += m[2];
-            lateDay[d] |= evening((int) m[1]) > cut && m[2] >= MEAL;
+            known[day] = true;
+            total[day] += m[2];
+            lateDay[day] |= evening((int) m[1]) > cut && m[2] >= MEAL;
         }
         double avg = 0;
-        for (int d = 0; d < 7; d++) {
-            if (any[d]) logged++;
-            if (lateDay[d]) late++;
-            if (d > 0 && known[d]) {
+        for (int i = 0; i < 7; i++) {
+            if (any[i]) logged++;
+            if (lateDay[i]) late++;
+            if (i > 0 && known[i]) {
                 full++;
-                avg += total[d];
+                avg += total[i];
             }
         }
-        if (logged < 3) {
-            return new Star(any[0] ? "Log your next meal too" : "Take a photo of your next meal",
-                    logged + " of the last 7 days " + (logged == 1 ? "has" : "have") + " food logged. One photo or a few words are enough, the calories follow later.",
-                    "Log food on five of the next seven days. Then the goals here come from your own meals.", 1);
-        }
         String base = bed == null ? "a bedtime around 11 pm" : "your bedtime goal of " + clock(target), today = known[0] ? " Today stands at about " + tens(total[0]) + " kcal." : "", goal, why;
-        if (evening(minute) > cut) {
+        Meal next = null;
+        for (Meal m : menu(d, bed, eaten(meals))) if (next == null && !m.done && m.at + 60 > now && !m.name.equals("Before training")) next = m;
+        if (now > cut) {
             goal = "No more big meals tonight";
             why = "It is past " + clock(cut) + ", three hours before " + base + ". Eating late can make sleep lighter, so keep it small if you are hungry." + today;
-        } else {
+        } else if (next == null) {
+            goal = "Nothing more to plan today";
+            why = "Your meals for today are logged. If you get hungry, eat before " + clock(cut) + ", three hours before " + base + "." + today;
+        } else if (next.name.equals("Dinner")) {
             goal = "Finish dinner by " + clock(cut);
-            why = "That is three hours before " + base + ". Eating late can make sleep lighter." + today;
+            why = "That is three hours before " + base + ". Eating late can make sleep lighter." + (d.then != NEVER ? " You train at " + clock(d.then) + " tomorrow, so include rice, pasta or potatoes."
+                    : d.trend > -TREND ? " Tomorrow has no hard session, so fill half the plate with vegetables." : "") + today;
+        } else {
+            goal = "Have " + (next.name.startsWith("Breakfast") ? "breakfast" : next.name.equals("Snack") ? "a snack" : "lunch") + " around " + clock(Math.max(next.at, (now + 14) / 15 * 15))
+                    + (next.protein > 0 ? ", with about " + next.protein + " g of protein" : ", with a good serve of protein");
+            why = (d.slept >= 0 && d.slept < 360 ? "You slept " + hm(d.slept) + ". Short nights make most people hungrier, and protein and fibre keep you full."
+                    : next.name.equals("Breakfast after training") ? "It follows your training, when your muscles use protein and carbs well."
+                    : "Protein every three to five hours helps your muscles recover between sessions.") + " Dinner is best finished by " + clock(cut) + ", three hours before " + base + "." + today;
         }
         String week = late >= 2 ? "You had a meal after " + clock(cut) + " on " + late + " of the last 7 days. Move those earlier where you can."
+                : d.trend <= -TREND ? "Your weight is dropping. That can cost strength, so add a serve of rice, bread or potatoes to lunch and dinner."
+                : d.trend >= TREND ? "Your weight is rising. If you do not want that, keep the protein, fill half your plate with vegetables and have sweets and alcohol less often."
                 : logged < 5 || full < 3 ? "Log food on five of the next seven days, so your average means something."
                 : "Your logged days average about " + tens(avg / full) + " kcal. Weigh yourself twice this week to see which way that takes you.";
-        return new Star(goal, why, week, late >= 4 ? 2 : late > 0 ? 1 : 0);
+        return new Star(goal, why, week, late >= 4 ? 2 : late > 0 || logged < 3 || Math.abs(d.trend) >= TREND ? 1 : 0);
     }
 
     /** About a fifth less, in quarter hours. */

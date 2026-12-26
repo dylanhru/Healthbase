@@ -514,7 +514,8 @@ public final class Training {
         return d.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
-    private static boolean main(String session) {
+    /** One of the three weekly sessions, not the short practice. */
+    public static boolean isMain(String session) {
         return "a".equals(session) || "b".equals(session) || "c".equals(session);
     }
 
@@ -535,7 +536,7 @@ public final class Training {
         List<LocalDate> days = new ArrayList<LocalDate>();
         List<String> done = new ArrayList<String>();
         for (Entry e : log) {
-            if (!main(e.session)) continue;
+            if (!isMain(e.session)) continue;
             days.add(day(e, z));
             done.add(e.session);
         }
@@ -584,7 +585,7 @@ public final class Training {
         boolean yesterday = false;
         for (Entry e : log) {
             if (day(e, z).equals(today) && items(e.session).length > 0) started = e.session;
-            yesterday |= main(e.session) && day(e, z).equals(today.minusDays(1));
+            yesterday |= isMain(e.session) && day(e, z).equals(today.minusDays(1));
         }
         if (started != null) {
             java.util.Set<String> ticked = new java.util.HashSet<String>();

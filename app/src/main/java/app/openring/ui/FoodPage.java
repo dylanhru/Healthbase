@@ -28,6 +28,7 @@ import java.util.Locale;
 
 import app.openring.R;
 import app.openring.core.analysis.FoodLog;
+import app.openring.core.analysis.NorthStar;
 import app.openring.data.AutoExport;
 import app.openring.data.Food;
 import app.openring.data.Prefs;
@@ -212,10 +213,31 @@ final class FoodPage {
         return card;
     }
 
-    static View build(Activity a, Pages.Nav nav) {
+    /** When to eat and what kind of meal, from sleep, training and weight. */
+    private static View menu(Context c, app.openring.data.Facts f) {
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.caption(c, f.menuIsTomorrow() ? "Meals tomorrow" : "Meals today"));
+        for (NorthStar.Meal m : f.menu(c)) {
+            card.addView(Ui.gap(c, 14));
+            LinearLayout row = Ui.hbox(c);
+            row.addView(Ui.text(c, m.name, 15, Ui.TEXT, Ui.MEDIUM), Ui.weight(1));
+            row.addView(Ui.text(c, NorthStar.clock(m.at), 14, Ui.TEXT_2, Ui.REGULAR));
+            card.addView(row, Ui.matchWrap());
+            card.addView(Ui.text(c, m.what + (m.protein > 0 ? ", about " + m.protein + " g of protein" : "") + ".", 13, Ui.TEXT_2, Ui.REGULAR));
+            card.addView(Ui.text(c, m.done ? "Logged" : "For example " + m.ideas, 12, m.done ? COLOR : Ui.TEXT_3, Ui.REGULAR));
+        }
+        card.addView(Ui.gap(c, 14));
+        int[] p = f.protein();
+        card.addView(Ui.text(c, (p == null ? "Log your weight on the Body page to see how much protein fits you." : "About " + p[0] + " g of protein over the day fits your weight of " + p[1] + " kg and your strength training.")
+                + " Times follow your sleep, bedtime goal and training days. This is general advice for healthy adults. With a medical condition, an allergy or a diet from your doctor, follow that instead.", 12, Ui.TEXT_3, Ui.REGULAR));
+        return card;
+    }
+
+    static View build(Activity a, Pages.Nav nav, app.openring.data.Facts facts) {
         LinearLayout root = Ui.vbox(a);
         List<FoodLog.Entry> all = Food.entries(a);
         root.addView(card(a, nav, all));
+        if (facts != null) root.addView(menu(a, facts));
         if (!Prefs.of(a).demo() && Prefs.of(a).syncDir() == null) {
             LinearLayout hint = Ui.card(a);
             hint.addView(Ui.body(a, "Calories come from Healthbase on your computer. Choose a sync folder in Settings to connect it. Until then your notes are kept here."));
