@@ -134,7 +134,11 @@ launch --ei tab 7; sleep 2
 tap_text "Log a drink"; sleep 1
 tap_text "Double espresso";               shot snack 1
 tap_text Undo;                            shot snack-undo 0
-on_screen "Taken back." || { echo "::error::Undo did not take the drink back"; exit 1; }
+on_screen "Taken back." || { echo "::error::Undo gave no message"; exit 1; }
+# the message alone proves nothing: the drink must be gone from the page too
+shot snack-undone 3
+on_screen Caffeine || { echo "::error::the Caffeine page is gone after Undo"; exit 1; }
+if on_screen "[^\"]*stands at 126 mg[^\"]*"; then echo "::error::the drink is still counted after Undo"; exit 1; fi
 launch --ei tab 9 --ei train_view 1 --es day "$(date -d '2 days' +%F)"; shot train-planned
 launch --ei tab 0; sleep 2
 tap_text More;                            shot more 2
