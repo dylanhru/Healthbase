@@ -2192,6 +2192,7 @@ public class CoreTest {
         training();
         northStar();
         naps();
+        caffeineFromMac();
         trainingTimes();
         screens();
         sleepSounds();
@@ -2301,6 +2302,16 @@ public class CoreTest {
         List<NorthStar.Night> n = new ArrayList<NorthStar.Night>();
         for (int i = 0; i < count; i++) n.add(new NorthStar.Night(i, bed, wake, total));
         return n;
+    }
+
+    /** The file is what Healthbase's test_caffeine.py writes. */
+    static void caffeineFromMac() {
+        java.time.ZoneId z = java.time.ZoneId.of("UTC");
+        String mac = CaffeineLog.fromCsv("ts,mg,note\n2026-12-26T08:00,126,Double espresso\nbad,1,x\n2026-12-26T09:00,-5,x\n2026-12-26T12:00,95,\n", z);
+        eq("the Mac's drinks", mac, "1798272000|126|Double espresso (Mac)\n1798286400|95|Caffeine (Mac)");
+        eq("in order with the phone's", CaffeineLog.merge("1798280000|272|Pre\ndamaged", mac), "1798272000|126|Double espresso (Mac)\n1798280000|272|Pre\n1798286400|95|Caffeine (Mac)");
+        check("all undone on the Mac", CaffeineLog.fromCsv("ts,mg,note\n", z).isEmpty() && CaffeineLog.merge("", "").isEmpty());
+        check("no file or half a file changes nothing", CaffeineLog.fromCsv(null, z) == null && CaffeineLog.fromCsv("", z) == null);
     }
 
     /** The same examples as Healthbase's test_naps.py. */

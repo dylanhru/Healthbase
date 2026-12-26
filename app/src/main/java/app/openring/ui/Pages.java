@@ -232,7 +232,7 @@ public final class Pages {
             public void onClick(View v) {
                 boolean gone = app.openring.data.Caffeine.undo(c);
                 if (gone) android.widget.Toast.makeText(c, "Last entry removed", android.widget.Toast.LENGTH_SHORT).show();
-                else android.widget.Toast.makeText(c, "Nothing to undo", android.widget.Toast.LENGTH_SHORT).show();
+                else android.widget.Toast.makeText(c, "Nothing logged on this phone to undo", android.widget.Toast.LENGTH_SHORT).show();
                 saveAndRefresh(c, nav);
             }
         });
@@ -283,7 +283,7 @@ public final class Pages {
         LinearLayout list = Ui.card(c);
         list.addView(Ui.caption(c, "Newest entries"));
         java.util.List<String[]> recent = app.openring.data.Caffeine.recent(c, 8);
-        if (recent.isEmpty()) list.addView(Ui.body(c, "Nothing logged on this phone yet."));
+        if (recent.isEmpty()) list.addView(Ui.body(c, "Nothing logged yet."));
         java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.getDefault());
         for (String[] e : recent) {
             list.addView(Ui.gap(c, 10));
@@ -291,7 +291,7 @@ public final class Pages {
             list.addView(Ui.text(c, java.time.Instant.ofEpochSecond(Long.parseLong(e[0])).atZone(java.time.ZoneId.systemDefault()).format(f), 12, Ui.TEXT_3, Ui.REGULAR));
         }
         list.addView(Ui.gap(c, 10));
-        list.addView(Ui.text(c, "Drinks logged on your Mac are counted on the All page, where caffeine is also compared with your sleep.", 12, Ui.TEXT_3, Ui.REGULAR));
+        list.addView(Ui.text(c, "Drinks logged on your Mac are marked (Mac) and arrive through the sync folder. The All page compares caffeine with your sleep.", 12, Ui.TEXT_3, Ui.REGULAR));
         root.addView(list);
         return root;
     }

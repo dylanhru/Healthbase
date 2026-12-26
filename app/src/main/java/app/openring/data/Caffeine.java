@@ -11,10 +11,13 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
+import app.openring.core.analysis.CaffeineLog;
+
 /**
  * A caffeine log kept on the phone. Entries are lines "epochSeconds|mg|note" in a private
  * preferences file. After every change the log goes to the sync folder as open-ring-caffeine.csv,
- * where Healthbase on the Mac reads it. Nothing leaves the phone except through that folder.
+ * where Healthbase on the Mac reads it. Drinks logged there come back in healthbase-caffeine.csv
+ * and are kept apart, so undo never touches them. Nothing leaves the phone except through that folder.
  */
 public final class Caffeine {
     private Caffeine() {}
@@ -22,14 +25,26 @@ public final class Caffeine {
     /** An intake before this hour belongs to the previous day, like in Healthbase. */
     public static final int DAY_STARTS = 4;
     public static final int LIMIT_MG = 400;
-    public static final String CSV = "open-ring-caffeine.csv";
+    public static final String CSV = "open-ring-caffeine.csv", FROM_MAC = "healthbase-caffeine.csv";
     /** Marks rows that came from the phone, so the Mac can replace them as a group. */
     public static final String TAG = " (phone)";
 
-    private static final String KEY = "log";
+    private static final String KEY = "log", MAC_KEY = "mac";
 
     private static SharedPreferences sp(Context c) {
         return c.getApplicationContext().getSharedPreferences("openring_caffeine", Context.MODE_PRIVATE);
+    }
+
+    /** Takes over the drinks logged in Healthbase. Reads the sync folder, so call it from a worker thread. */
+    public static void take(Context c) {
+        if (Prefs.of(c).demo()) return;
+        String log = CaffeineLog.fromCsv(AutoExport.read(c, FROM_MAC), ZoneId.systemDefault());
+        if (log != null) sp(c).edit().putString(MAC_KEY, log).apply();
+    }
+
+    /** Phone and Mac together, oldest first. */
+    private static String all(Context c) {
+        return CaffeineLog.merge(sp(c).getString(KEY, ""), Prefs.of(c).demo() ? "" : sp(c).getString(MAC_KEY, ""));
     }
 
     /** Appends an intake now. */
@@ -50,12 +65,12 @@ public final class Caffeine {
 
     /** Milligrams logged since the day started (04:00 local). */
     public static int todayMg(Context c) {
-        return mgSince(sp(c).getString(KEY, ""), dayStart(Instant.now(), ZoneId.systemDefault()));
+        return mgSince(all(c), dayStart(Instant.now(), ZoneId.systemDefault()));
     }
 
     /** Milligrams per day for the {@code n} days ending today, oldest first. */
     public static double[] perDay(Context c, int n) {
-        String log = sp(c).getString(KEY, "");
+        String log = all(c);
         long today = dayStart(Instant.now(), ZoneId.systemDefault());
         java.time.ZonedDateTime start = Instant.ofEpochSecond(today).atZone(ZoneId.systemDefault());
         double[] out = new double[n];
@@ -71,7 +86,7 @@ public final class Caffeine {
     /** The newest entries as {time in seconds, mg, note}, newest first. */
     public static java.util.List<String[]> recent(Context c, int n) {
         java.util.List<String[]> out = new java.util.ArrayList<String[]>();
-        String[] lines = sp(c).getString(KEY, "").split("\n");
+        String[] lines = all(c).split("\n");
         for (int i = lines.length - 1; i >= 0 && out.size() < n; i--) {
             String[] p = lines[i].split("\\|", 3);
             if (p.length == 3 && p[0].matches("\\d{1,12}")) out.add(p);
