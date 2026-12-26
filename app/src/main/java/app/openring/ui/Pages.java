@@ -216,7 +216,8 @@ public final class Pages {
             @Override
             public void onClick(View v) {
                 boolean gone = app.openring.data.Caffeine.undo(c);
-                android.widget.Toast.makeText(c, gone ? "Last entry removed" : "Nothing to undo", android.widget.Toast.LENGTH_SHORT).show();
+                if (gone) android.widget.Toast.makeText(c, "Last entry removed", android.widget.Toast.LENGTH_SHORT).show();
+                else android.widget.Toast.makeText(c, "Nothing to undo", android.widget.Toast.LENGTH_SHORT).show();
                 saveAndRefresh(c, nav);
             }
         });
@@ -230,7 +231,7 @@ public final class Pages {
             @Override
             public void onClick(View v) {
                 app.openring.data.Caffeine.add(c, mg, note);
-                android.widget.Toast.makeText(c, label + " logged (" + mg + " mg). Today: " + app.openring.data.Caffeine.todayMg(c) + " mg", android.widget.Toast.LENGTH_SHORT).show();
+                android.widget.Toast.makeText(c, "Logged. The ring above is your total for today.", android.widget.Toast.LENGTH_SHORT).show();
                 saveAndRefresh(c, nav);
             }
         });
