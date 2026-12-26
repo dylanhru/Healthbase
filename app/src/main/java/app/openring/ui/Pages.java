@@ -1399,6 +1399,7 @@ public final class Pages {
         LinearLayout root = Ui.vbox(c);
         JSONObject day = d.day;
         root.addView(Cards.weight(c, nav, d.weights));
+        root.addView(Cards.pressure(c, nav, d.pressures));
         root.addView(rightNow(c, d.now));
         addDevices(root, Devices.day(c, d, "rhr", "hrv", "spo2", "breath", "temp_dev"));
         LinearLayout hr = Ui.card(c);
