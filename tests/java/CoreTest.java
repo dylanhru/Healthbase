@@ -2451,6 +2451,26 @@ public class CoreTest {
         eq("too late for coffee", NorthStar.caffeine(126, drinks, bed, 800).goal, "No more caffeine until tomorrow morning");
         drinks.add(new int[] {2, 1010, 126});
         check("late drinks counted", NorthStar.caffeine(400, drinks, bed, 600).urgent == 3 && NorthStar.caffeine(0, drinks, bed, 600).week.contains("1 of your 1 drinks"));
+        NorthStar.Bed ten = new NorthStar.Bed(-105, -150, -60, 360, 20); // 10:15 pm
+        List<double[]> meals = new ArrayList<double[]>();
+        meals.add(new double[] {2, 780, 600});
+        check("too little food logged", NorthStar.food(meals, ten, 600).goal.equals("Take a photo of your next meal") && NorthStar.food(meals, ten, 600).why.startsWith("1 of the last 7 days has"));
+        meals.set(0, new double[] {0, 780, Double.NaN});
+        eq("one meal today", NorthStar.food(meals, ten, 900).goal, "Log your next meal too");
+        meals.clear();
+        for (int d = 0; d < 6; d++) meals.add(new double[] {d, 780, 1995});
+        NorthStar.Star dinner = NorthStar.food(meals, ten, 600);
+        eq("dinner before bed", dinner.goal, "Finish dinner by 7:15 pm");
+        check("with your own numbers", dinner.why.contains("10:15 pm") && dinner.why.contains("about 2,000 kcal") && dinner.week.contains("average about 2,000 kcal") && dinner.urgent == 0);
+        check("too late for dinner", NorthStar.food(meals, ten, 1200).goal.equals("No more big meals tonight") && NorthStar.food(meals, ten, 60).goal.equals("No more big meals tonight"));
+        eq("without a bedtime", NorthStar.food(meals, null, 600).goal, "Finish dinner by 8:00 pm");
+        check("three days are not an average", NorthStar.food(meals.subList(0, 3), ten, 600).week.startsWith("Log food on five"));
+        meals.add(new double[] {1, 1200, 700});
+        meals.add(new double[] {2, 60, 300}); // 1 am counts, a small snack does not
+        meals.add(new double[] {3, 1300, 90});
+        meals.add(new double[] {4, 1300, Double.NaN});
+        dinner = NorthStar.food(meals, ten, 600);
+        check("late meals counted", dinner.week.contains("after 7:15 pm on 2 of the last 7 days") && dinner.urgent == 1);
         NorthStar.Star scr = NorthStar.screen(677, 150, 14, 7, 30, bed, 0, 4);
         eq("scrolling", scr.goal, "Keep Instagram and Facebook under 2h 00m today");
         check("nights on the phone", scr.week.contains("after midnight on 4") && scr.week.contains("9:00 pm"));

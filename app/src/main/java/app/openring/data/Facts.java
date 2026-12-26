@@ -29,6 +29,8 @@ public final class Facts {
     public boolean tired;
     /** When to train, from the last nights. */
     public NorthStar.Gym gym;
+    /** Tonight's bedtime goal, null without nights. */
+    private NorthStar.Bed bed;
 
     /** The order of importance on the overview, the training goal goes to place 3. */
     public NorthStar.Star[] ranked(NorthStar.Star train) {
@@ -40,6 +42,20 @@ public final class Facts {
         long gap = 14;
         for (Training.Entry e : log) gap = Math.min(gap, ChronoUnit.DAYS.between(Training.day(e, z), today));
         return new NorthStar.Star(p.goal, p.why, p.week, p.state != Training.Plan.GO ? 0 : gap >= 4 ? 2 : 1);
+    }
+
+    /** The goal of the Food page. Worked out when it is shown, so a meal just logged counts at once. */
+    public NorthStar.Star food(Context c) {
+        ZoneId z = ZoneId.systemDefault();
+        ZonedDateTime t = ZonedDateTime.now(z);
+        LocalDate day = t.minusHours(Caffeine.DAY_STARTS).toLocalDate();
+        List<double[]> meals = new ArrayList<double[]>();
+        for (app.openring.core.analysis.FoodLog.Entry e : Food.entries(c)) {
+            ZonedDateTime at = Instant.ofEpochSecond(e.at).atZone(z);
+            long ago = ChronoUnit.DAYS.between(at.minusHours(Caffeine.DAY_STARTS).toLocalDate(), day);
+            if (ago >= 0 && ago < 7) meals.add(new double[] {ago, at.getHour() * 60 + at.getMinute(), (e.low + e.high) / 2});
+        }
+        return NorthStar.food(meals, bed, t.getHour() * 60 + t.getMinute());
     }
 
     /** Reads the database and the caffeine log, so call it from a worker thread. */
@@ -99,6 +115,7 @@ public final class Facts {
         // before 4 am, "tomorrow" is the day that has just begun
         boolean train = Training.recommend(log, today, Workouts.goal(c), f.tired, f.gym, minute, z).days.contains(t.minusHours(4).toLocalDate().plusDays(1));
         if (train && bed != null && f.gym.start - NorthStar.UP_BEFORE < bed.wake) bed = NorthStar.bedtime(nights, f.gym.start - NorthStar.UP_BEFORE, 1);
+        f.bed = bed;
         f.sleep = NorthStar.sleep(nights, train ? f.gym.start : NorthStar.NEVER, minute);
         f.ready = NorthStar.ready(age, signs);
         f.body = NorthStar.body(age, mean(days, watch, today, 7, "rhr"), mean(days, watch, today, 30, "rhr"), mean(days, watch, today, 7, "hrv"), mean(days, watch, today, 30, "hrv"));
