@@ -2713,6 +2713,19 @@ public class CoreTest {
         check("a reading typed", BloodPressure.parse("120", " 80 ", "")[0] == 120 && Double.isNaN(BloodPressure.parse("120", "80", "")[2]) && BloodPressure.parse("120", "80", "62")[2] == 62);
         check("no reading", BloodPressure.parse("80", "120", "") == null && BloodPressure.parse("300", "80", "") == null && BloodPressure.parse("", "80", "") == null
                 && BloodPressure.parse("120", "80", "500") == null && BloodPressure.parse("120.5", "80", "") == null);
+        java.time.ZonedDateTime now = day.atTime(18, 0).atZone(z);
+        Object[][] said = { // the same examples as Healthbase's test_pressure.py
+            {"120 over 80", "120 80 NaN 0"}, {"120/80", "120 80 NaN 0"}, {"118 75 64", "118 75 64 0"}, {"12080", "120 80 NaN 0"},
+            {"My blood pressure is 120 over 80, pulse 62, at 7 am", "120 80 62 07:00"}, {"One twenty over eighty", "120 80 NaN 0"},
+            {"one hundred and eighteen over seventy-five pulse sixty two", "118 75 62 0"}, {"one oh five over sixty heart rate of fifty eight", "105 60 58 0"},
+            {"ninety eight over sixty one 72 bpm", "98 61 72 0"}, {"95 on 60 at 7:30 a.m.", "95 60 NaN 07:30"}, {"110 over 70 at seven thirty am", "110 70 NaN 07:30"},
+            {"110 over 70 at 16:05", "110 70 NaN 16:05"}, {"110 over 70 at 9 pm", "110 70 NaN 21:00 yesterday"}, {"yesterday at 8 pm 121 over 79", "121 79 NaN 20:00 yesterday"}};
+        for (Object[] e : said) {
+            double[] r = BloodPressure.inWords((String) e[0], now);
+            java.time.ZonedDateTime t = r == null ? null : java.time.Instant.ofEpochSecond((long) r[3]).atZone(z);
+            eq("a reading said: " + e[0], r == null ? "" : (int) r[0] + " " + (int) r[1] + " " + (Double.isNaN(r[2]) ? "NaN" : String.valueOf((int) r[2])) + " " + (r[3] == 0 ? "0" : t.toLocalTime() + (t.toLocalDate().equals(day) ? "" : " yesterday")), e[1]);
+        }
+        for (String no : new String[] {"", "120", "80 over 120", "my blood pressure was fine", "120 over 80 over 60 over 50", "300 over 80"}) check("no reading in: " + no, BloodPressure.inWords(no, now) == null);
         String csv = "ts,sys,dia,pulse\n2026-12-25T07:00:00,130,82,60\n2026-12-25T07:00:01,126,80,\n2026-12-26T07:00:00,120,78,58\n";
         List<double[]> log = BloodPressure.fromCsv(csv + "2026-12-26T07:02:00,80,120,\nbad,120,80,\n", z);
         eq("readings written back without the damaged rows", BloodPressure.toCsv(log, z), csv);

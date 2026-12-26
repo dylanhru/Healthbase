@@ -1,2 +1,4 @@
-* Log your blood pressure: type in the upper and lower number from your cuff, and the pulse if it shows one. It is on the Body page and behind the plus button
-* The Body page shows the 7 day average, what it means, a line for each number and your newest readings. Readings typed in on your Mac show here too
+**Blood pressure**
+* Log a reading from your cuff: tap the microphone and say "120 over 80, pulse 62", type it as a sentence, or fill in the numbers. You check the numbers before they are saved. You can say a time too, like "at 7 am"
+* It is behind the plus button and on the Body page, which shows the 7 day average, what it means, a line for each number and your newest readings
+* Readings go both ways between this phone and your Mac

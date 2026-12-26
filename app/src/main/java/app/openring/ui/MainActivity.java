@@ -359,6 +359,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     protected void onActivityResult(int request, int result, Intent d) {
         super.onActivityResult(request, result, d);
         if (request == FoodPage.SHOOT) FoodPage.shot(this, this, result);
+        if (request == Cards.SAY_PRESSURE) Cards.heardPressure(this, this, result, d);
         if (request == FoodPage.SPEAK) FoodPage.heard(this, this, result, d);
     }
 
@@ -882,7 +883,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 Cards.logWeight(MainActivity.this, me);
             }
         }));
-        items.add(new Sheet.Item(R.drawable.ic_heart, Ui.HEART, "Blood pressure", "From your cuff", null, new Runnable() {
+        items.add(new Sheet.Item(R.drawable.ic_pressure, Ui.HEART, "Blood pressure", "Say or type the numbers from your cuff", null, new Runnable() {
             @Override
             public void run() {
                 Cards.logPressure(MainActivity.this, me);

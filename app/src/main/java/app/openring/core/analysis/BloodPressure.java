@@ -6,9 +6,13 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Blood pressure from a cuff, typed in by hand. One reading says little, so the 7 day average carries the
@@ -37,6 +41,76 @@ public final class BloodPressure {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private static final List<String> UNITS = Arrays.asList("one two three four five six seven eight nine".split(" ")),
+            TEENS = Arrays.asList("ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ")),
+            TENS = Arrays.asList("twenty thirty forty fifty sixty seventy eighty ninety".split(" "));
+    private static final Pattern TOKEN = Pattern.compile("[a-z]+|\\d+|[^a-z\\d\\s]"),
+            HALF = Pattern.compile("\\b(\\d{1,2}?)(?: ?[:.]? ?(\\d{2}))? ?([ap]) ?\\.? ?m\\b"), FULL = Pattern.compile("\\bat (\\d{1,2}) ?: ?(\\d{2})\\b()"),
+            BEAT = Pattern.compile("\\b(?:pulse|heart ?rate|heart beat|heartbeat)\\D{0,12}(\\d{2,3})\\b|\\b(\\d{2,3}) ?(?:bpm|beats)"), NUMBER = Pattern.compile("\\b\\d{2,3}\\b");
+
+    /** Number words as digits, the way people say them: "one twenty over eighty" is "120 over 80". */
+    static String digits(String text) {
+        List<String> out = new ArrayList<String>();
+        int n = 0;
+        String stage = ""; // what may follow the number so far
+        Matcher m = TOKEN.matcher(text.toLowerCase(Locale.ENGLISH).replaceAll("(?<=[a-z])-(?=[a-z])", " "));
+        while (m.find()) {
+            String w = m.group();
+            boolean unit = UNITS.contains(w), ten = TENS.contains(w);
+            int value = unit ? UNITS.indexOf(w) + 1 : ten ? TENS.indexOf(w) * 10 + 20 : TEENS.contains(w) ? TEENS.indexOf(w) + 10 : 0;
+            if (w.equals("and") && stage.equals("hundred")) continue;
+            if (w.equals("hundred") || (w.equals("oh") || w.equals("zero")) && stage.equals("unit")) {
+                n = (stage.equals("unit") ? n : 1) * 100;
+                stage = "hundred";
+            } else if (value > 0 && (stage.equals("hundred") || stage.equals("unit") && !unit || stage.equals("ten") && unit)) {
+                n = (stage.equals("unit") ? n * 100 : n) + value;
+                stage = ten ? "ten" : "done";
+            } else {
+                if (!stage.isEmpty()) out.add(String.valueOf(n));
+                n = value;
+                stage = value == 0 ? "" : unit ? "unit" : ten ? "ten" : "done";
+                if (value == 0) out.add(w);
+            }
+        }
+        if (!stage.isEmpty()) out.add(String.valueOf(n));
+        return String.join(" ", out);
+    }
+
+    /** A reading as it is said or typed, "120 over 80, pulse 62, at 7 am": {upper, lower, pulse or NaN, unix seconds or 0 for now}; null without a reading. */
+    public static double[] inWords(String said, java.time.ZonedDateTime now) {
+        String text = digits(said);
+        int minute = -1;
+        Matcher clock = HALF.matcher(text);
+        boolean timed = clock.find();
+        if (!timed) timed = (clock = FULL.matcher(text)).find();
+        if (timed) {
+            int h = Integer.parseInt(clock.group(1)), m = clock.group(2) == null ? 0 : Integer.parseInt(clock.group(2));
+            String half = clock.group(3);
+            if (m < 60 && (half.isEmpty() ? h < 24 : h >= 1 && h <= 12)) minute = (half.isEmpty() ? h : h % 12 + (half.equals("p") ? 12 : 0)) * 60 + m;
+            text = text.substring(0, clock.start()) + " " + text.substring(clock.end());
+        }
+        Matcher beat = BEAT.matcher(text);
+        String pulse = null;
+        if (beat.find()) {
+            pulse = beat.group(1) == null ? beat.group(2) : beat.group(1);
+            text = text.substring(0, beat.start()) + " " + text.substring(beat.end());
+        }
+        List<String> numbers = new ArrayList<String>();
+        Matcher each = NUMBER.matcher(text.replaceAll("\\b(\\d{3})(\\d{2})\\b", "$1 $2"));
+        while (each.find()) numbers.add(each.group());
+        if (numbers.size() < 2 || numbers.size() > (pulse == null ? 3 : 2)) return null;
+        double[] r = parse(numbers.get(0), numbers.get(1), pulse != null ? pulse : numbers.size() > 2 ? numbers.get(2) : "");
+        if (r == null) return null;
+        boolean before = text.contains("yesterday");
+        double at = 0;
+        if (minute >= 0 || before) {
+            java.time.ZonedDateTime t = minute < 0 ? now : now.toLocalDate().atTime(minute / 60, minute % 60).atZone(now.getZone());
+            if (before || t.isAfter(now)) t = t.minusDays(1); // a time still to come was last night
+            at = t.withSecond(0).toEpochSecond();
+        }
+        return new double[] {r[0], r[1], r[2], at};
     }
 
     public static String toCsv(List<double[]> log, ZoneId z) {
