@@ -238,6 +238,7 @@ final class TrainPage {
                 @Override
                 public void onClick(View v) {
                     Workouts.setGoal(c, g.id);
+                    AutoExport.logsSoon(c);
                     nav.redraw();
                 }
             });
@@ -428,6 +429,7 @@ final class TrainPage {
             @Override
             public void onClick(View v) {
                 Workouts.warm(c, drills, done);
+                AutoExport.logsSoon(c);
                 nav.redraw();
             }
         });

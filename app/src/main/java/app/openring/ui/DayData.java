@@ -79,6 +79,7 @@ public final class DayData {
         }
         try {
             app.openring.data.Caffeine.take(c);
+            app.openring.data.Workouts.takeWarm(c);
             app.openring.data.Shared.take(c);
             d.watchDays = app.openring.data.Prefs.of(c).demo() ? app.openring.data.Watch.demo(d.history) : app.openring.data.Watch.days(c);
         } catch (RuntimeException ignored) {

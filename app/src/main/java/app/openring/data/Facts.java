@@ -63,6 +63,13 @@ public final class Facts {
                 if (o.optBoolean("main")) first = p;
                 else others.add(p);
             }
+            JSONObject w = watch == null || first != null ? null : watch.optJSONObject(day.toString());
+            if (w != null) first = piece(w, day, z); // only the watch was worn
+            org.json.JSONArray more = first == null || w == null || !others.isEmpty() ? null : w.optJSONArray("naps");
+            for (int i = 0; more != null && i < more.length(); i++) {
+                double[] p = more.optJSONObject(i) == null ? null : piece(more.optJSONObject(i), day, z);
+                if (p != null) others.add(p);
+            }
             NorthStar.Night n = first == null ? null : Sleeps.night(age, first, others);
             if (n != null) nights.add(n);
         }

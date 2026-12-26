@@ -36,6 +36,7 @@ public final class AutoExport {
             write(c, tree, Screens.GAMES, "text/csv", 5);
             write(c, tree, StressLog.CSV, "text/csv", 6);
             write(c, tree, Shared.FILE, "application/json", 7);
+            write(c, tree, Workouts.WARM, "text/csv", 8);
             write(c, tree, DB, "application/octet-stream", 1);
             return null;
         } catch (Exception e) {
@@ -55,23 +56,44 @@ public final class AutoExport {
         }
     }
 
-    /** Writes only the logs kept by hand (workouts, weight, gaming, stress). Returns null on success. */
-    public static String runLogs(Context c) {
+    /** Writes the logs kept by hand and the settings, each only when it changed. Returns null on success. */
+    public static synchronized String runLogs(Context c) {
         String dir = Prefs.of(c).syncDir();
         if (dir == null) return null;
         try {
-            write(c, Uri.parse(dir), Workouts.CSV, "text/csv", 3);
-            write(c, Uri.parse(dir), Weights.CSV, "text/csv", 4);
-            write(c, Uri.parse(dir), Screens.GAMES, "text/csv", 5);
-            write(c, Uri.parse(dir), StressLog.CSV, "text/csv", 6);
-            write(c, Uri.parse(dir), Shared.FILE, "application/json", 7);
+            Uri tree = Uri.parse(dir);
+            changed(c, tree, Caffeine.CSV, "text/csv", 2);
+            changed(c, tree, Workouts.CSV, "text/csv", 3);
+            changed(c, tree, Weights.CSV, "text/csv", 4);
+            changed(c, tree, Screens.GAMES, "text/csv", 5);
+            changed(c, tree, StressLog.CSV, "text/csv", 6);
+            changed(c, tree, Shared.FILE, "application/json", 7);
+            changed(c, tree, Workouts.WARM, "text/csv", 8);
             return null;
         } catch (Exception e) {
             return "log export failed: " + e;
         }
     }
 
-    /** kind: 0 daily CSV, 1 database, 2 caffeine, 3 workouts, 4 weight, 5 gaming, 6 stress, 7 settings. */
+    /** Runs {@link #runLogs} on its own thread, for example when a screen closes. */
+    public static void logsSoon(Context c) {
+        final Context app = c.getApplicationContext();
+        if (Prefs.of(app).syncDir() == null) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                runLogs(app);
+            }
+        }).start();
+    }
+
+    private static void changed(Context c, Uri tree, String name, String mime, int kind) throws Exception {
+        ByteArrayOutputStream now = new ByteArrayOutputStream();
+        content(c, now, kind);
+        if (!new String(now.toByteArray(), StandardCharsets.UTF_8).equals(read(c, name))) write(c, tree, name, mime, kind);
+    }
+
+    /** kind: 0 daily CSV, 1 database, 2 caffeine, 3 workouts, 4 weight, 5 gaming, 6 stress, 7 settings, 8 warm-up. */
     private static void write(Context c, Uri tree, String name, String mime, int kind) throws Exception {
         ContentResolver cr = c.getContentResolver();
         Uri file = find(cr, tree, name);
@@ -83,17 +105,22 @@ public final class AutoExport {
         OutputStream os = cr.openOutputStream(file, "wt");
         if (os == null) throw new java.io.IOException("no stream for " + name);
         try {
-            if (kind == 0) Exporter.dailyCsv(c, os);
-            else if (kind == 1) Exporter.database(c, os);
-            else if (kind == 2) Caffeine.csv(c, os);
-            else if (kind == 3) Workouts.csv(c, os);
-            else if (kind == 4) Weights.csv(c, os);
-            else if (kind == 5) Screens.csv(c, os);
-            else if (kind == 6) StressLog.csv(c, os);
-            else os.write(Shared.json(c).getBytes(StandardCharsets.UTF_8));
+            content(c, os, kind);
         } finally {
             os.close();
         }
+    }
+
+    private static void content(Context c, OutputStream os, int kind) throws Exception {
+        if (kind == 0) Exporter.dailyCsv(c, os);
+        else if (kind == 1) Exporter.database(c, os);
+        else if (kind == 2) Caffeine.csv(c, os);
+        else if (kind == 3) Workouts.csv(c, os);
+        else if (kind == 4) Weights.csv(c, os);
+        else if (kind == 5) Screens.csv(c, os);
+        else if (kind == 6) StressLog.csv(c, os);
+        else if (kind == 8) Workouts.warmCsv(c, os);
+        else os.write(Shared.json(c).getBytes(StandardCharsets.UTF_8));
     }
 
     /** The document with this display name inside the tree, or null. */

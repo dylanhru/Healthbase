@@ -24,6 +24,7 @@ public final class SharedSettings {
         KEYS.put("screen_goal", new int[] {0, 1440});
         KEYS.put("sleep_sounds", new int[] {0, 1});
         KEYS.put("screen_awake", new int[] {0, 1});
+        KEYS.put("goal", new int[] {0, 2});
     }
     private static final Pattern PAIR = Pattern.compile("\"(\\w+)\"\\s*:\\s*\\[\\s*(\\d{1,6})\\s*,\\s*(\\d{1,12})(?:\\.\\d+)?\\s*\\]");
 

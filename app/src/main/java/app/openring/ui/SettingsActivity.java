@@ -86,6 +86,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
     @Override
     protected void onPause() {
         super.onPause();
+        app.openring.data.AutoExport.logsSoon(this); // for the Mac
         RingManager.get(this).removeListener(this);
     }
 
@@ -226,7 +227,9 @@ public final class SettingsActivity extends Activity implements RingManager.List
         action(prof, "Save and re analyse", Ui.ACTIVE, new Runnable() {
             @Override
             public void run() {
-                p.setProfile(SetupActivity.num(age, 35, 10, 100), sexChoice, SetupActivity.num(weight, 72, 30, 250),
+                int kg = SetupActivity.num(weight, 72, 30, 250);
+                if (kg != p.weightKg() && !p.demo()) app.openring.data.Weights.add(SettingsActivity.this, java.time.LocalDate.now(), kg); // so the Mac knows too
+                p.setProfile(SetupActivity.num(age, 35, 10, 100), sexChoice, kg,
                         SetupActivity.num(height, 175, 100, 230), SetupActivity.num(target, 0, 0, 3000));
                 reanalyse();
             }

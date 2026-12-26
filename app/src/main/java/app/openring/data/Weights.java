@@ -67,7 +67,17 @@ public final class Weights {
                 return Double.compare(a[0], b[0]);
             }
         });
+        if (!Prefs.of(c).demo() && !log.isEmpty()) profile(c, log.get(log.size() - 1));
         return log;
+    }
+
+    /** The newest weight, also one from Healthbase, is the one calories are worked out with. Each counts once, so typing another one in Settings stays. */
+    private static void profile(Context c, double[] newest) {
+        if (newest[0] <= sp(c).getLong("applied", 0)) return;
+        sp(c).edit().putLong("applied", (long) newest[0]).apply();
+        Prefs p = Prefs.of(c);
+        int kg = (int) Math.round(newest[1]);
+        if (kg != p.weightKg()) p.setProfile(p.age(), p.sex(), kg, p.heightCm(), p.targetKcal());
     }
 
     public static void csv(Context c, OutputStream os) throws IOException {

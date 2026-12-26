@@ -3,6 +3,7 @@ import app.openring.core.analysis.*;
 
 import java.io.IOException;
 import java.util.*;
+import app.openring.core.training.Ticks;
 import app.openring.core.training.Training;
 
 /**
@@ -2193,6 +2194,7 @@ public class CoreTest {
         northStar();
         naps();
         caffeineFromMac();
+        warmupTicks();
         trainingTimes();
         screens();
         sleepSounds();
@@ -2302,6 +2304,17 @@ public class CoreTest {
         List<NorthStar.Night> n = new ArrayList<NorthStar.Night>();
         for (int i = 0; i < count; i++) n.add(new NorthStar.Night(i, bed, wake, total));
         return n;
+    }
+
+    /** The same examples as Healthbase's test_ticks.py. */
+    static void warmupTicks() {
+        String day = "2026-12-26";
+        java.util.Map<String, long[]> phone = Ticks.parse("day,drill,done,at\n2026-12-26,u-hang,1,1000\n2026-12-25,w-waves,1,900\nbad\n", day);
+        check("ticks of this day only", phone.size() == 1 && phone.get("u-hang")[0] == 1);
+        java.util.Map<String, long[]> mac = Ticks.parse("day,drill,done,at\n2026-12-26,u-hang,0,1500\n2026-12-26,w-circles,1,99999\n", day);
+        check("the newest tick wins, never from the future", Ticks.merge(phone, mac, 5000) && !Ticks.merge(phone, mac, 5000));
+        eq("written back", Ticks.toCsv(phone, day), "day,drill,done,at\n2026-12-26,u-hang,0,1500\n2026-12-26,w-circles,1,5000\n");
+        check("goal is shared", app.openring.core.SharedSettings.parse("{\"goal\": [2, 50], \"excluded_apps\": \"a.b,c.d\"}").get("goal")[0] == 2 && Training.goals().size() == 3);
     }
 
     /** The file is what Healthbase's test_caffeine.py writes. */

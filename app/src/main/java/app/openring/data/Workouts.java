@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
+import app.openring.core.training.Ticks;
 import app.openring.core.training.Training;
 
 /**
@@ -23,7 +24,7 @@ import app.openring.core.training.Training;
 public final class Workouts {
     private Workouts() {}
 
-    public static final String CSV = "open-ring-workouts.csv", MAC = "healthbase-workouts.csv";
+    public static final String CSV = "open-ring-workouts.csv", MAC = "healthbase-workouts.csv", WARM = "open-ring-warmup.csv", MAC_WARM = "healthbase-warmup.csv";
     private static final String KEY = "log";
 
     private static SharedPreferences sp(Context c) {
@@ -60,24 +61,40 @@ public final class Workouts {
         sp(c).edit().putString("goal", id).apply();
     }
 
-    /** The warm-up drills ticked off today. */
+    /** The warm-up drills ticked off today, here or in Healthbase. */
     public static java.util.Set<String> warmed(Context c) {
         java.util.Set<String> out = new java.util.HashSet<String>();
-        String[] p = sp(c).getString("warm", "").split(" ");
-        if (p[0].equals(LocalDate.now().toString())) for (int i = 1; i < p.length; i++) out.add(p[i]);
+        for (java.util.Map.Entry<String, long[]> e : ticks(c).entrySet()) if (e.getValue()[0] == 1) out.add(e.getKey());
         return out;
     }
 
+    private static java.util.Map<String, long[]> ticks(Context c) {
+        return Ticks.parse(sp(c).getString("ticks", ""), LocalDate.now().toString());
+    }
+
+    private static void keep(Context c, java.util.Map<String, long[]> ticks) {
+        sp(c).edit().putString("ticks", Ticks.toCsv(ticks, LocalDate.now().toString())).apply();
+    }
+
     /** Ticks warm-up drills off for today, or takes the ticks back. */
-    public static void warm(Context c, List<Training.Drill> drills, boolean done) {
-        java.util.Set<String> on = warmed(c);
-        for (Training.Drill d : drills) {
-            if (done) on.add(d.id);
-            else on.remove(d.id);
+    public static synchronized void warm(Context c, List<Training.Drill> drills, boolean done) {
+        java.util.Map<String, long[]> t = ticks(c);
+        for (Training.Drill d : drills) t.put(d.id, new long[] {done ? 1 : 0, System.currentTimeMillis() / 1000});
+        keep(c, t);
+    }
+
+    /** Takes over newer ticks from Healthbase. Reads the sync folder, so call it from a worker thread. */
+    public static void takeWarm(Context c) {
+        if (Prefs.of(c).demo()) return;
+        java.util.Map<String, long[]> theirs = Ticks.parse(AutoExport.read(c, MAC_WARM), LocalDate.now().toString());
+        synchronized (Workouts.class) {
+            java.util.Map<String, long[]> t = ticks(c);
+            if (Ticks.merge(t, theirs, System.currentTimeMillis() / 1000)) keep(c, t);
         }
-        StringBuilder sb = new StringBuilder(LocalDate.now().toString());
-        for (String s : on) sb.append(' ').append(s);
-        sp(c).edit().putString("warm", sb.toString()).apply();
+    }
+
+    public static void warmCsv(Context c, OutputStream os) throws IOException {
+        os.write(Ticks.toCsv(ticks(c), LocalDate.now().toString()).getBytes(StandardCharsets.UTF_8));
     }
 
     /** Phone and Mac together, oldest first. Reads the sync folder, so call it from a worker thread. */

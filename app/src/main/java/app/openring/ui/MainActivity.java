@@ -394,6 +394,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     @Override
     protected void onPause() {
         super.onPause();
+        app.openring.data.AutoExport.logsSoon(this); // settings changed since, for the Mac
         scroll.removeCallbacks(refreshLive);
         RingManager.get(this).removeListener(this);
     }
