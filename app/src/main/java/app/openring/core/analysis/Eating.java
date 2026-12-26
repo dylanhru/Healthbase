@@ -59,6 +59,16 @@ public final class Eating {
         public List<String> habits = new ArrayList<String>();
     }
 
+    /**
+     * kcal on a normal day. The ring counts only clear movement: digesting food adds about a tenth, and even a
+     * day spent sitting takes 1.4 times the energy at rest (FAO/WHO).
+     */
+    public static double burned(double rest, List<Double> active) {
+        double sum = 0;
+        for (double a : active) sum += a;
+        return Math.max(1.4 * rest, 1.1 * rest + sum / active.size());
+    }
+
     private static String near(double v, int to) {
         return String.format(Locale.US, "%,d", (int) (v / to + 0.5) * to);
     }
@@ -100,7 +110,7 @@ public final class Eating {
             kcal[x.day] += x.kcal;
         }
         int full = 0, low = 0, few = 0, drinks = 0, treats = 0;
-        double eaten = 0, burn = 0;
+        double eaten = 0;
         for (int i = 0; i < 7; i++) {
             if (drank[i]) drinks++;
             if (treated[i]) treats++;
@@ -114,9 +124,7 @@ public final class Eating {
             if (times(notes, i) < 3) few++;
         }
         eaten = full >= 3 ? eaten / full : Double.NaN;
-        for (double a : f.active) burn += a;
-        burn = f.active.size() >= 3 ? f.rest + burn / f.active.size() : Double.NaN;
-        double diff = eaten - burn, gap = 0;
+        double burn = f.active.size() >= 3 ? burned(f.rest, f.active) : Double.NaN, diff = eaten - burn, gap = 0;
         boolean logged = !Double.isNaN(diff), weighed = !Double.isNaN(f.change) && !Double.isNaN(f.kg);
         int log = diff <= -CLOSE ? -1 : diff >= CLOSE ? 1 : 0, way = log;
         Summary s = new Summary();
@@ -140,7 +148,7 @@ public final class Eating {
             String need = full < 3 ? "three complete days of food" : "", more = Double.isNaN(f.rest) ? "your weight" : f.active.size() < 3 ? "three days with your ring on" : "";
             s.why = "This needs " + need + (need.isEmpty() || more.isEmpty() ? "" : " and ") + more + "." + (full < 3 ? " You have " + full + " complete " + (full == 1 ? "day" : "days") + " of food." : "");
         }
-        if (!Double.isNaN(burn) && any[0]) s.why += " So far today you ate about " + near(kcal[0], 50) + " of the " + near(burn, 50) + " kcal you burn on a normal day.";
+        if (!Double.isNaN(burn) && any[0]) s.why += " So far today you ate about " + near(kcal[0], 50) + " kcal. On a normal day you burn about " + near(burn, 50) + ".";
 
         if (!weighed && !logged) {
             s.todo = "Log every meal and drink today." + (Double.isNaN(f.rest) ? "" : " Weigh yourself twice this week as well. Your weight is the best check.");

@@ -2807,7 +2807,7 @@ public class CoreTest {
 
     private static Eating.Facts moves() {
         Eating.Facts f = new Eating.Facts();
-        for (int i = 0; i < 6; i++) f.active.add(700.0);
+        for (int i = 0; i < 6; i++) f.active.add(500.0);
         f.rest = 1800;
         f.kg = 75;
         return f;
@@ -2823,7 +2823,7 @@ public class CoreTest {
         java.util.List<Eating.Note> two = week(2000, 1, 2, food, three);
         two.add(new Eating.Note(0, 480, 512, "Oats"));
         s = Eating.summary(two, f);
-        eq("two days are too few", s.why, "This needs three complete days of food. You have 2 complete days of food. So far today you ate about 500 of the 2,500 kcal you burn on a normal day.");
+        eq("two days are too few", s.why, "This needs three complete days of food. You have 2 complete days of food. So far today you ate about 500 kcal. On a normal day you burn about 2,500.");
         eq("no habits yet", s.habits.toString(), "[Too few complete days to judge your habits yet.]");
         s = Eating.summary(week(2100, 1, 6, food, three), f);
         eq("the log alone makes it likely", s.title, "You are likely in a calorie deficit");
@@ -2861,6 +2861,7 @@ public class CoreTest {
         for (String x : new String[] {"ginger beer", "salad with red-wine vinegar", "alcohol-free beer"}) check(x, !Eating.alcohol(x));
         for (String x : new String[] {"Fish and chips", "ice-cream", "Doughnuts"}) check(x, Eating.treat(x));
         for (String x : new String[] {"rice cakes", "stir-fried beef", "Coke Zero"}) check(x, !Eating.treat(x));
+        eq("energy on a normal day", Math.round(Eating.burned(1800, java.util.Arrays.asList(100.0, 300.0))) + " " + Math.round(Eating.burned(1800, java.util.Arrays.asList(1000.0))), "2520 2980");
         eq("energy at rest", Math.round(Wellness.bmr(35, 0, 70)) + " " + Math.round(Wellness.bmr(35, 1, 70)), "1676 1414");
     }
 }
