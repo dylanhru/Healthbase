@@ -883,7 +883,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 Cards.logWeight(MainActivity.this, me);
             }
         }));
-        items.add(new Sheet.Item(R.drawable.ic_pressure, Ui.HEART, "Blood pressure", "Say or type the numbers from your cuff", null, new Runnable() {
+        items.add(new Sheet.Item(R.drawable.ic_pressure, 0xFFFF6B88, "Blood pressure", "Say or type the numbers from your cuff", null, new Runnable() {
             @Override
             public void run() {
                 Cards.logPressure(MainActivity.this, me);
