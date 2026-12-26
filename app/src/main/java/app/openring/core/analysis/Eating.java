@@ -44,7 +44,7 @@ public final class Eating {
     }
 
     public static final class Facts {
-        /** kcal burned by moving, on each of the last seven full days that is known. */
+        /** kcal burned by moving, on the newest seven known days of the last four weeks, today left out. */
         public List<Double> active = new ArrayList<Double>();
         /** kcal a day at rest; kg; kg gained in four weeks; grams of fibre on a complete day. NaN when unknown. */
         public double rest = Double.NaN, kg = Double.NaN, change = Double.NaN, fibre = Double.NaN;

@@ -230,7 +230,7 @@ public final class Facts {
         if (train) diet.then = f.gym.start;
         if (planned.contains(first.plusDays(2))) f.after = f.gym.start;
         diet.day = first.toEpochDay();
-        for (int i = 1; i < 8; i++) {
+        for (int i = 1; i < 29 && f.eating.active.size() < 7; i++) {
             double burned = Json.d(days.get(first.minusDays(i).toString()), "active_kcal");
             if (burned > 0) f.eating.active.add(burned);
         }
