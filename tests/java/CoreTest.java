@@ -2363,6 +2363,10 @@ public class CoreTest {
         for (String other : new String[] {"KFC chicken burger", "chicken burger and half my mate's chips", "large chips", "chicken burger without the bun", ""})
             check("not guessed: " + other, FoodWords.match(other, known) == null);
 
+        String shot = FoodLog.add("", 1000000000L, "soup"), photoMac = FoodLog.HEAD + "\nl|photo|1|1|Photo\n";
+        shot = FoodLog.add(shot, 1000000000L, FoodLog.PHOTO);
+        eq("the photo gets the id of its note", FoodLog.newest(shot), "p1000000001");
+        check("a photo waits for the Mac", !FoodLog.entries(shot, photoMac).get(0).known() && !FoodLog.entries(shot, photoMac).get(1).known());
         String own = FoodLog.add("", 1000000000L, " chicken burger, chips\n"), mac = FoodLog.HEAD + "\nl|chicken burger|500|700|Chicken burger\nl|chip|300|400|Chips\n";
         eq("csv for the Mac", FoodLog.toCsv(own), "id,logged,kcal,kcal_at,said\np1000000000,1000000,,0,chicken burger, chips\n");
         FoodLog.Entry e = FoodLog.entries(own, mac).get(0);

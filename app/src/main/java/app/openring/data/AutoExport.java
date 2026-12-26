@@ -64,6 +64,7 @@ public final class AutoExport {
         if (dir == null) return null;
         try {
             write(c, Uri.parse(dir), Food.CSV, "text/csv", 10);
+            FoodPhotos.send(c);
             return null;
         } catch (Exception e) {
             return "food export failed: " + e;
@@ -78,6 +79,7 @@ public final class AutoExport {
             Uri tree = Uri.parse(dir);
             changed(c, tree, Caffeine.CSV, "text/csv", 2);
             changed(c, tree, Food.CSV, "text/csv", 10);
+            FoodPhotos.send(c);
             changed(c, tree, Workouts.CSV, "text/csv", 3);
             changed(c, tree, Weights.CSV, "text/csv", 4);
             changed(c, tree, Screens.GAMES, "text/csv", 5);
@@ -107,6 +109,24 @@ public final class AutoExport {
         ByteArrayOutputStream now = new ByteArrayOutputStream();
         content(c, now, kind);
         if (!new String(now.toByteArray(), StandardCharsets.UTF_8).equals(read(c, name))) write(c, tree, name, mime, kind);
+    }
+
+    /** Copies one food photo into the sync folder. False when there is no such folder. */
+    static boolean photo(Context c, String name, java.io.File from) throws Exception {
+        String dir = Prefs.of(c).syncDir();
+        if (dir == null) return false;
+        Uri tree = Uri.parse(dir);
+        ContentResolver cr = c.getContentResolver();
+        Uri to = find(cr, tree, name);
+        if (to == null) to = DocumentsContract.createDocument(cr, DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)), "image/jpeg", name);
+        OutputStream os = to == null ? null : cr.openOutputStream(to, "wt");
+        if (os == null) throw new java.io.IOException("could not create " + name);
+        try {
+            java.nio.file.Files.copy(from.toPath(), os);
+        } finally {
+            os.close();
+        }
+        return true;
     }
 
     /** kind: 0 daily CSV, 1 database, 2 caffeine, 3 workouts, 4 weight, 5 gaming, 6 stress, 7 settings, 8 warm-up, 9 changes to workouts logged on the Mac, 10 food. */

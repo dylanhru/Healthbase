@@ -1,5 +1,11 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- press and hold the app icon: log food by voice; dragged out, it is a button on the home screen -->
+    <!-- press and hold the app icon; dragged out, each is a button on the home screen -->
+    <shortcut android:shortcutId="food_photo" android:enabled="true" android:icon="@drawable/ic_shortcut_photo"
+        android:shortcutShortLabel="@string/shortcut_photo" android:shortcutLongLabel="@string/shortcut_photo_long">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.openring" android:targetClass="app.openring.ui.MainActivity">
+            <extra android:name="food_photo" android:value="true" />
+        </intent>
+    </shortcut>
     <shortcut android:shortcutId="food" android:enabled="true" android:icon="@drawable/ic_shortcut_food"
         android:shortcutShortLabel="@string/shortcut_food" android:shortcutLongLabel="@string/shortcut_food_long">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="app.openring" android:targetClass="app.openring.ui.MainActivity">

@@ -31,13 +31,34 @@ import app.openring.data.AutoExport;
 import app.openring.data.Food;
 import app.openring.data.Prefs;
 
-/** Food notes, spoken or typed, with the rough calories Healthbase finds for them. */
+/** Food notes, photographed, spoken or typed, with the rough calories Healthbase finds for them. */
 final class FoodPage {
     private FoodPage() {}
 
-    static final int COLOR = 0xFFFF8F6B, SPEAK = 71;
+    static final int COLOR = 0xFFFF8F6B, SPEAK = 71, SHOOT = 72;
 
     // ------------------------------------------------- logging
+
+    /** The phone's own camera app takes the picture; this app needs no camera permission for it. */
+    static void shoot(Activity a) {
+        if (Cards.demo(a)) return;
+        try {
+            a.startActivityForResult(app.openring.data.CameraFile.intent(a), SHOOT);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(a, "No camera app could be opened. Say or type it instead.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** The photo is logged at once; making it smaller and sending it on happens on a worker thread. */
+    static void shot(Activity a, Pages.Nav nav, int result) {
+        if (result != Activity.RESULT_OK) return;
+        if (!app.openring.data.FoodPhotos.log(a)) {
+            Toast.makeText(a, "The camera app gave no photo. Please try again.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(a, "Photo logged. The calories follow later.", Toast.LENGTH_LONG).show();
+        share(a, nav);
+    }
 
     /** Android's own speech window listens; this app needs no microphone permission for it. */
     static void speak(Activity a, Pages.Nav nav) {
@@ -66,12 +87,19 @@ final class FoodPage {
         share(c, nav);
     }
 
-    private static void share(Context c, Pages.Nav nav) {
+    private static void share(final Context c, final Pages.Nav nav) {
         final Context app = c.getApplicationContext();
         new Thread(new Runnable() {
             @Override
             public void run() {
                 AutoExport.runFood(app);
+                if (!(c instanceof Activity)) return;
+                ((Activity) c).runOnUiThread(new Runnable() { // the small picture is ready now
+                    @Override
+                    public void run() {
+                        if (!((Activity) c).isDestroyed()) nav.redraw();
+                    }
+                });
             }
         }).start();
         nav.redraw();
@@ -135,7 +163,7 @@ final class FoodPage {
 
     // ------------------------------------------------- page
 
-    /** Two buttons and today's total, on the Overview and on top of the Food page. */
+    /** Three buttons and today's total, on the Overview and on top of the Food page. */
     static View card(final Activity a, final Pages.Nav nav, List<FoodLog.Entry> all) {
         LinearLayout card = Ui.card(a);
         card.addView(Ui.caption(a, "Food today"));
@@ -148,7 +176,15 @@ final class FoodPage {
         if (waiting > 0) card.addView(Ui.text(a, waiting + (waiting == 1 ? " entry waits" : " entries wait") + " for an estimate from your Mac.", 12, Ui.TEXT_2, Ui.REGULAR));
         card.addView(Ui.gap(a, 12));
         LinearLayout row = Ui.hbox(a);
-        TextView say = Ui.button(a, "Say it", COLOR, true), type = Ui.button(a, "Type it", COLOR, false);
+        TextView photo = Ui.button(a, "Photo", COLOR, true);
+        photo.setContentDescription("Log food with a photo");
+        photo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                shoot(a);
+            }
+        });
+        TextView say = Ui.button(a, "Say it", COLOR, false), type = Ui.button(a, "Type it", COLOR, false);
         say.setContentDescription("Log food by voice");
         type.setContentDescription("Log food by typing");
         say.setOnClickListener(new View.OnClickListener() {
@@ -163,8 +199,11 @@ final class FoodPage {
                 type(a, nav);
             }
         });
+        for (TextView b : new TextView[] {photo, say, type}) b.setPadding(Ui.dp(a, 6), b.getPaddingTop(), Ui.dp(a, 6), b.getPaddingBottom());
+        row.addView(photo, Ui.weight(1));
+        row.addView(Ui.gap(a, 0), new LinearLayout.LayoutParams(Ui.dp(a, 8), 1));
         row.addView(say, Ui.weight(1));
-        row.addView(Ui.gap(a, 0), new LinearLayout.LayoutParams(Ui.dp(a, 10), 1));
+        row.addView(Ui.gap(a, 0), new LinearLayout.LayoutParams(Ui.dp(a, 8), 1));
         row.addView(type, Ui.weight(1));
         card.addView(row);
         return card;
@@ -214,7 +253,7 @@ final class FoodPage {
             list.addView(line(a, nav, e), Ui.matchWrap());
             any = true;
         }
-        if (!any) list.addView(Ui.body(a, "Nothing logged yet. Say or type what you eat in your own words."));
+        if (!any) list.addView(Ui.body(a, "Nothing logged yet. Take a photo of your food, or say or type it in your own words."));
         list.addView(Ui.gap(a, 10));
         list.addView(Ui.text(a, "Calories are rough: portions are a guess. Tap an entry to type in the calories yourself or to delete it. Foods you logged before get their calories at once, new ones "
                 + "are estimated by Healthbase on your Mac.", 12, Ui.TEXT_3, Ui.REGULAR));
@@ -227,10 +266,23 @@ final class FoodPage {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 8));
         row.setBackground(Ui.touch(c, 10));
+        android.graphics.Bitmap pic = app.openring.data.FoodPhotos.small(c, e.id);
+        if (pic != null) {
+            android.widget.ImageView v = new android.widget.ImageView(c);
+            v.setImageBitmap(pic);
+            v.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            v.setBackground(Ui.rounded(Ui.TEXT_3, Ui.dp(c, 10)));
+            v.setClipToOutline(true);
+            v.setContentDescription("Photo of this food");
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(c, 52), Ui.dp(c, 52));
+            lp.rightMargin = Ui.dp(c, 12);
+            row.addView(v, lp);
+        }
+        boolean named = e.said.equals(FoodLog.PHOTO) && !e.foods.isEmpty(); // a photo is called what is on it
         LinearLayout words = Ui.vbox(c);
-        words.addView(Ui.text(c, e.said, 15, Ui.TEXT, Ui.REGULAR));
+        words.addView(Ui.text(c, named ? e.foods : e.said, 15, Ui.TEXT, Ui.REGULAR));
         String time = Instant.ofEpochSecond(e.at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()));
-        words.addView(Ui.text(c, time + ", " + (e.known() ? e.foods.isEmpty() ? "your number" : e.foods : e.problem.isEmpty() ? "waiting for your Mac" : e.problem), 12, Ui.TEXT_3, Ui.REGULAR));
+        words.addView(Ui.text(c, time + ", " + (named ? "from your photo" : e.known() ? e.foods.isEmpty() ? "your number" : e.foods : e.problem.isEmpty() ? "waiting for your Mac" : e.problem), 12, Ui.TEXT_3, Ui.REGULAR));
         row.addView(words, Ui.weight(1));
         TextView kcal = Ui.text(c, e.known() ? FoodLog.span(e.low, e.high) + " kcal" : "", 14, Ui.TEXT_2, Ui.REGULAR);
         kcal.setPadding(Ui.dp(c, 12), 0, 0, 0);
