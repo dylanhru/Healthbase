@@ -14,7 +14,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import app.openring.ble.RingManager;
 import app.openring.core.Hex;
@@ -419,7 +418,7 @@ public final class SetupActivity extends Activity {
             step = 2;
             show();
         } else if (step == 1) {
-            Toast.makeText(this, "Bluetooth permission is required to talk to the ring", Toast.LENGTH_LONG).show();
+            Snack.show(this, Snack.WARN, "Bluetooth permission is required to talk to the ring");
         }
     }
 
@@ -507,7 +506,7 @@ public final class SetupActivity extends Activity {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 ClipData clip = cm == null ? null : cm.getPrimaryClip();
                 if (clip == null || clip.getItemCount() == 0) {
-                    Toast.makeText(SetupActivity.this, "The clipboard is empty", Toast.LENGTH_SHORT).show();
+                    Snack.show(SetupActivity.this, Snack.WARN, "The clipboard is empty");
                     return;
                 }
                 CharSequence t = clip.getItemAt(0).coerceToText(SetupActivity.this);
@@ -629,7 +628,7 @@ public final class SetupActivity extends Activity {
             public void onClick(View v) {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 cm.setPrimaryClip(ClipData.newPlainText("Ring key", hex));
-                Toast.makeText(SetupActivity.this, "Copied", Toast.LENGTH_SHORT).show();
+                Snack.show(SetupActivity.this, Snack.OK, "Copied");
             }
         });
         primary(l, "Start syncing", new View.OnClickListener() {

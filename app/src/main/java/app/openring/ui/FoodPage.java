@@ -15,7 +15,6 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -47,7 +46,7 @@ final class FoodPage {
         try {
             a.startActivityForResult(app.openring.data.CameraFile.intent(a), SHOOT);
         } catch (ActivityNotFoundException | SecurityException e) {
-            Toast.makeText(a, "No camera app could be opened. Say or type it instead.", Toast.LENGTH_LONG).show();
+            Snack.show(a, Snack.WARN, "No camera app could be opened. Say or type it instead.");
         }
     }
 
@@ -55,19 +54,49 @@ final class FoodPage {
     static void shot(Activity a, Pages.Nav nav, int result) {
         if (result != Activity.RESULT_OK) return;
         if (!app.openring.data.FoodPhotos.log(a)) {
-            Toast.makeText(a, "The camera app gave no photo. Please try again.", Toast.LENGTH_LONG).show();
+            Snack.show(a, Snack.WARN, "The camera app gave no photo. Please try again.");
             return;
         }
-        Toast.makeText(a, "Photo logged. The calories follow later.", Toast.LENGTH_LONG).show();
-        share(a, nav);
+        logged(a, nav);
     }
 
     private static void save(Context c, Pages.Nav nav, String said) {
         String words = FoodLog.clean(said);
         if (words.isEmpty()) return;
         Food.add(c, words);
-        Toast.makeText(c, "Food logged. Tap it on the Food page to change or delete it.", Toast.LENGTH_LONG).show();
+        logged(c, nav);
+    }
+
+    /** Says what was logged, with its calories when they are known already. */
+    private static void logged(final Context c, final Pages.Nav nav) {
+        final FoodLog.Entry e = Food.last(c);
         share(c, nav);
+        if (e == null) return;
+        String what = e.said.equals(FoodLog.PHOTO) ? "Photo logged. The calories follow from your Mac." : e.known() ? "Food logged: " + FoodLog.span(e.low, e.high) + " kcal." : "Food logged. The calories follow from your Mac.";
+        Snack.saved(c, nav, what, new Runnable() {
+            @Override
+            public void run() {
+                Food.forget(c, e.id);
+                said(c, nav, "Taken back.", null);
+            }
+        }, Pages.FOOD);
+    }
+
+    private static void said(Context c, Pages.Nav nav, String text, Runnable undo) {
+        share(c, nav);
+        Snack.saved(c, nav, text, undo, -1);
+    }
+
+    /** Deletes a note; one with a photo cannot come back, because the photo is gone. */
+    private static void delete(final Context c, final Pages.Nav nav, final FoodLog.Entry e) {
+        Food.change(c, e, null);
+        said(c, nav, "Deleted from your food log.", e.said.equals(FoodLog.PHOTO) ? null : new Runnable() {
+            @Override
+            public void run() {
+                Food.restore(c, e);
+                said(c, nav, "It is back in your log.", null);
+            }
+        });
     }
 
     private static void share(final Context c, final Pages.Nav nav) {
@@ -228,8 +257,7 @@ final class FoodPage {
                 @Override
                 public void onClick(View v) {
                     if (Cards.demo(c)) return;
-                    Food.change(c, e, null);
-                    share(c, nav);
+                    delete(c, nav, e);
                 }
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -244,7 +272,7 @@ final class FoodPage {
             public void onClick(View v) {
                 if (Cards.demo(c)) return;
                 Food.apart(c, group);
-                share(c, nav);
+                said(c, nav, "Kept them all.", null);
             }
         });
         card.addView(keep, Ui.matchWrap());
@@ -465,11 +493,18 @@ final class FoodPage {
                     public void picked(LocalDate d) {
                         long eaten = d.atTime(m / 60, m % 60).atZone(ZoneId.systemDefault()).toEpochSecond();
                         if (eaten > System.currentTimeMillis() / 1000 + 300) {
-                            Toast.makeText(c, "That is still to come. Pick an earlier time.", Toast.LENGTH_LONG).show();
+                            Snack.show(c, Snack.WARN, "That is still to come. Pick an earlier time.");
                             return;
                         }
+                        final long was = e.at;
                         Food.move(c, e, eaten);
-                        share(c, nav);
+                        said(c, nav, "Moved to " + d.atTime(m / 60, m % 60).format(DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.getDefault())) + ".", new Runnable() {
+                            @Override
+                            public void run() {
+                                Food.move(c, e, was);
+                                said(c, nav, "Moved back.", null);
+                            }
+                        });
                     }
                 });
             }
@@ -493,11 +528,11 @@ final class FoodPage {
                     @Override
                     public boolean done(String text) {
                         if (!text.matches("\\d{1,5}") || Integer.parseInt(text) > 10000) {
-                            Toast.makeText(c, "Type a number from 0 to 10000.", Toast.LENGTH_LONG).show();
+                            Snack.show(c, Snack.WARN, "Type a number from 0 to 10000.");
                             return false;
                         }
                         Food.change(c, e, Integer.valueOf(text));
-                        share(c, nav);
+                        said(c, nav, "Saved: " + text + " kcal.", null);
                         return true;
                     }
                 });
@@ -506,8 +541,7 @@ final class FoodPage {
         items.add(new Sheet.Item(R.drawable.ic_delete, Ui.HEART, "Delete", null, null, new Runnable() {
             @Override
             public void run() {
-                Food.change(c, e, null);
-                share(c, nav);
+                delete(c, nav, e);
             }
         }));
         Sheet.pick(c, e.said, null, items, false);

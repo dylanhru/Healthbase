@@ -86,6 +86,17 @@ public final class FoodLog {
         return sb.toString();
     }
 
+    /** Logs a deleted note again, at its old time. It is a new note, because Healthbase never takes a deleted one back. */
+    public static String restore(String own, Entry e, long millis) {
+        Entry n = new Entry();
+        String s = add(own, millis, e.said);
+        n.id = newest(s);
+        n.at = millis / 1000;
+        n.said = clean(e.said);
+        if (e.known() && e.foods.isEmpty()) s = change(s, n, (int) Math.round(e.low), millis / 1000); // a number typed in
+        return move(s, n, e.at, millis / 1000);
+    }
+
     private static List<String> aparts(String own) {
         List<String> out = new ArrayList<String>();
         for (String line : own.split("\n")) if (line.matches("a\\|[pm]\\d+\\|\\d+")) out.add(line);

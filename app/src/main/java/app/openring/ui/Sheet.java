@@ -93,6 +93,7 @@ final class Sheet {
                 s.dismiss();
             }
         });
+        Snack.over(s);
         s.setContentView(around);
         Window w = s.getWindow();
         w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));

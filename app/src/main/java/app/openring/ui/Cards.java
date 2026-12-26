@@ -11,7 +11,6 @@ import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -32,6 +31,7 @@ import app.openring.data.Prefs;
 import app.openring.data.Pressures;
 import app.openring.data.Screens;
 import app.openring.data.StressLog;
+import app.openring.data.Undo;
 import app.openring.data.Weights;
 
 /** Cards shared with Healthbase: the North Star, phone and Mac screen time, gaming, stress, weight and blood pressure. */
@@ -133,8 +133,12 @@ final class Cards {
         Prefs p = Prefs.of(c);
         if (rest) p.setRestDay(on ? (int) LocalDate.now().toEpochDay() : 0);
         else p.setNoCoffee(on ? app.openring.data.Caffeine.day() : 0);
-        if (rest) Toast.makeText(c, on ? "Today is a rest day. Your plan moves on." : "Today is a training day again.", Toast.LENGTH_LONG).show();
-        else Toast.makeText(c, on ? "No more caffeine today. Your goal moved on." : "Caffeine is open again for today.", Toast.LENGTH_LONG).show();
+        Snack.saved(c, nav, rest ? on ? "Today is a rest day. Your plan moves on." : "Today is a training day again." : on ? "No more caffeine today. Your goal moved on." : "Caffeine is open again for today.", new Runnable() {
+            @Override
+            public void run() {
+                mark(c, nav, rest, !on);
+            }
+        }, -1);
         store(c, nav, null, new Runnable() {
             @Override
             public void run() {
@@ -405,7 +409,7 @@ final class Cards {
         });
         card.addView(log, Ui.matchWrap());
         card.addView(Ui.gap(c, 8));
-        card.addView(act(c, nav, "Remove last entry", Ui.TEXT_3, false, new Runnable() {
+        card.addView(act(c, nav, "Remove last entry", Ui.TEXT_3, false, Undo.GAMES, new Runnable() {
             @Override
             public void run() {
                 Screens.undoGame(c);
@@ -437,7 +441,7 @@ final class Cards {
             };
             tick.run();
             if (in.mine) {
-                stop.setOnClickListener(done(c, nav, open, new Runnable() {
+                stop.setOnClickListener(done(c, nav, open, "Gaming time saved.", new Runnable() {
                     @Override
                     public void run() {
                         Screens.stopGame(c);
@@ -446,7 +450,7 @@ final class Cards {
                 box.addView(stop, Ui.matchWrap());
                 box.addView(Ui.gap(c, 10));
                 TextView away = Ui.button(c, "Throw this timer away", Ui.TEXT_3, false);
-                away.setOnClickListener(done(c, nav, open, new Runnable() {
+                away.setOnClickListener(done(c, nav, open, "Timer thrown away.", new Runnable() {
                     @Override
                     public void run() {
                         Screens.undoGame(c);
@@ -462,7 +466,7 @@ final class Cards {
         box.addView(Ui.text(c, "Time it from now, or add what you already played.", 13, Ui.TEXT_2, Ui.REGULAR));
         box.addView(Ui.gap(c, 14));
         TextView start = Ui.button(c, "Start timer now", GAME, true);
-        start.setOnClickListener(done(c, nav, open, new Runnable() {
+        start.setOnClickListener(done(c, nav, open, "Timer started. Stop it when you are done.", new Runnable() {
             @Override
             public void run() {
                 Screens.startGame(c);
@@ -567,7 +571,7 @@ final class Cards {
                 int from = end[0] - h.getValue() * 60 - m.getValue() * 5;
                 final double[] s = AllScreens.session(from < 0 ? day[0].minusDays(1) : day[0], Math.floorMod(from, 1440), end[0], System.currentTimeMillis() / 1000.0, ZoneId.systemDefault());
                 if (s == null) {
-                    Toast.makeText(c, "Pick a time that is already over.", Toast.LENGTH_LONG).show();
+                    Snack.show(c, Snack.WARN, "Pick a time that is already over.");
                     return;
                 }
                 open[0].dismiss();
@@ -576,7 +580,7 @@ final class Cards {
                     public void run() {
                         Screens.addGame(c, s);
                     }
-                });
+                }, "Logged " + NorthStar.hm((s[1] - s[0]) / 60) + " of gaming.", Undo.GAMES, Pages.SCREEN);
             }
         });
         box.addView(add, Ui.matchWrap());
@@ -586,12 +590,12 @@ final class Cards {
     }
 
     /** Closes the sheet and stores one change. */
-    private static View.OnClickListener done(final Context c, final Pages.Nav nav, final android.app.Dialog[] sheet, final Runnable what) {
+    private static View.OnClickListener done(final Context c, final Pages.Nav nav, final android.app.Dialog[] sheet, final String said, final Runnable what) {
         return new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 sheet[0].dismiss();
-                store(c, nav, v, what);
+                store(c, nav, v, what, said, Undo.GAMES, Pages.SCREEN);
             }
         };
     }
@@ -813,7 +817,7 @@ final class Cards {
                         public void run() {
                             StressLog.add(c, level);
                         }
-                    });
+                    }, "Saved: " + Stress.LEVELS[level - 1].toLowerCase(Locale.getDefault()) + " today.", Undo.STRESS, Pages.READINESS);
                 }
             });
             LinearLayout.LayoutParams lp = Ui.weight(1);
@@ -908,7 +912,7 @@ final class Cards {
         card.addView(weightForm(c, nav, null), Ui.matchWrap());
         card.addView(Ui.gap(c, 8));
         if (!log.isEmpty()) {
-            card.addView(act(c, nav, "Remove last entry", Ui.TEXT_3, false, new Runnable() {
+            card.addView(act(c, nav, "Remove last entry", Ui.TEXT_3, false, Undo.WEIGHT, new Runnable() {
                 @Override
                 public void run() {
                     Weights.undo(c);
@@ -955,7 +959,7 @@ final class Cards {
                 if (demo(c)) return;
                 final double w = BodyWeight.parse(kg.getText().toString());
                 if (Double.isNaN(w)) {
-                    Toast.makeText(c, "Weight must be between 30 and 250 kg.", Toast.LENGTH_LONG).show();
+                    Snack.show(c, Snack.WARN, "Weight must be between 30 and 250 kg.");
                     return;
                 }
                 final LocalDate on = weightDay;
@@ -966,7 +970,7 @@ final class Cards {
                     public void run() {
                         Weights.add(c, on, w);
                     }
-                });
+                }, "Saved " + Ui.fmt(w, 1) + " kg" + (on.equals(LocalDate.now()) ? "." : " for " + name(on, LocalDate.now()) + "."), Undo.WEIGHT, Pages.BODY);
             }
         });
         row.addView(save);
@@ -1032,7 +1036,7 @@ final class Cards {
         card.addView(add, Ui.matchWrap());
         card.addView(Ui.gap(c, 8));
         if (!log.isEmpty()) {
-            card.addView(act(c, nav, "Remove last reading", Ui.TEXT_3, false, new Runnable() {
+            card.addView(act(c, nav, "Remove last reading", Ui.TEXT_3, false, Undo.PRESSURE, new Runnable() {
                 @Override
                 public void run() {
                     Pressures.undo(c);
@@ -1111,7 +1115,7 @@ final class Cards {
                             public void picked(LocalDate d) {
                                 long t = d.atTime(m / 60, m % 60).atZone(ZoneId.systemDefault()).toEpochSecond();
                                 if (t > System.currentTimeMillis() / 1000 + 300) {
-                                    Toast.makeText(c, "That is still to come. Pick an earlier time.", Toast.LENGTH_LONG).show();
+                                    Snack.show(c, Snack.WARN, "That is still to come. Pick an earlier time.");
                                     return;
                                 }
                                 at[0] = t;
@@ -1153,7 +1157,7 @@ final class Cards {
                 if (demo(c)) return;
                 final double[] r = BloodPressure.parse(in[0].getText().toString(), in[1].getText().toString(), in[2].getText().toString());
                 if (r == null) {
-                    Toast.makeText(c, "Check the numbers. The upper one is the larger.", Toast.LENGTH_LONG).show();
+                    Snack.show(c, Snack.WARN, "Check the numbers. The upper one is the larger.");
                     return;
                 }
                 final long t = at[0] == 0 ? System.currentTimeMillis() / 1000 : at[0];
@@ -1163,7 +1167,7 @@ final class Cards {
                     public void run() {
                         Pressures.add(c, t, r);
                     }
-                });
+                }, "Saved " + Ui.fmt(r[0], 0) + "/" + Ui.fmt(r[1], 0) + ".", Undo.PRESSURE, Pages.BODY);
             }
         });
         box.addView(save, Ui.matchWrap());
@@ -1201,7 +1205,7 @@ final class Cards {
                         public void run() {
                             StressLog.add(c, level);
                         }
-                    });
+                    }, "Saved: " + Stress.LEVELS[level - 1].toLowerCase(Locale.getDefault()) + " today.", Undo.STRESS, Pages.READINESS);
                 }
             }));
         }
@@ -1221,30 +1225,44 @@ final class Cards {
 
     // ----------------------------------------------------------------- storing
 
-    private static TextView act(final Context c, final Pages.Nav nav, String label, int color, boolean filled, final Runnable what) {
+    /** Takes back the last entry of one log. */
+    private static TextView act(final Context c, final Pages.Nav nav, String label, int color, boolean filled, final String log, final Runnable what) {
         final TextView b = filled ? Ui.button(c, label, color, true) : Ui.smallButton(c, label, color);
         b.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (demo(c)) return;
                 b.setEnabled(false); // one tap is one entry
-                store(c, nav, v, what);
+                store(c, nav, v, what, "Last entry removed.", log, -1);
             }
         });
         return b;
     }
 
     /** Changes a log away from the screen, copies the logs to the sync folder and shows the page again. */
-    private static void store(final Context c, final Pages.Nav nav, final View v, final Runnable what) {
+    private static void store(Context c, Pages.Nav nav, View v, Runnable what) {
+        store(c, nav, v, what, null, null, -1);
+    }
+
+    /** And says so, with an Undo that puts {@code log}, one of {@link Undo}, back. */
+    private static void store(final Context c, final Pages.Nav nav, final View v, final Runnable what, final String said, final String log, final int page) {
         new Thread(new Runnable() {
             @Override
             public void run() {
+                final Runnable back = log == null ? null : Undo.of(c, log);
                 what.run();
                 // the sheet the tap came from may be gone by now, the page is not
                 (c instanceof android.app.Activity ? ((android.app.Activity) c).getWindow().getDecorView() : v).post(new Runnable() {
                     @Override
                     public void run() {
                         nav.reload();
+                        if (said == null) return;
+                        Snack.saved(c, nav, said, back == null ? null : new Runnable() {
+                            @Override
+                            public void run() {
+                                store(c, nav, v, back, "Taken back.", null, -1);
+                            }
+                        }, page);
                     }
                 });
                 AutoExport.runLogs(c);
@@ -1252,9 +1270,14 @@ final class Cards {
         }).start();
     }
 
-    static boolean demo(Context c) {
+    static boolean demo(final Context c) {
         if (!Prefs.of(c).demo()) return false;
-        Toast.makeText(c, "This is demo data. Leave the demo in Settings.", Toast.LENGTH_LONG).show();
+        Snack.show(c, Snack.INFO, "This is demo data. Leave the demo in Settings.", new Snack.Act("Settings", new Runnable() {
+            @Override
+            public void run() {
+                c.startActivity(new android.content.Intent(c, SettingsActivity.class));
+            }
+        }));
         return true;
     }
 }

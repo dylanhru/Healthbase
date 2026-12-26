@@ -562,13 +562,13 @@ public class CoreTest {
 
         // every toast in the app: literal texts fit in two lines, no raw error text on any message (issue #89)
         java.util.regex.Pattern literal = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"");
-        int toasts = 0;
+        int toasts = 0, snacks = 0;
         List<java.io.File> files = new ArrayList<java.io.File>();
         javaFiles(new java.io.File("app/src/main/java/app/openring"), files);
         check("toast scan: app sources found", files.size() > 0);
         for (java.io.File f : files) {
             String src = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
-            for (String call : new String[] {"toast(", "Toast.makeText(", "say(", "problem("}) {
+            for (String call : new String[] {"toast(", "Toast.makeText(", "say(", "problem(", "Snack.show(", "Snack.later(", "Snack.saved("}) {
                 for (int i = src.indexOf(call); i >= 0; i = src.indexOf(call, i + 1)) {
                     if (i > 0 && Character.isJavaIdentifierPart(src.charAt(i - 1)) && !call.startsWith("Toast")) continue;
                     String args = callArgs(src, i + call.length());
@@ -576,6 +576,11 @@ public class CoreTest {
                     check("no raw error text: " + where, !args.contains("getMessage()") && !args.matches("(?s).*\\+\\s*e\\s*$")
                             && !args.contains("failed: \""));
                     if (call.equals("say(") || call.equals("problem(")) continue;
+                    // a snackbar wraps; only over an open sheet, where what was typed is checked, it becomes a toast
+                    if (call.startsWith("Snack.") && !args.contains("Snack.WARN")) {
+                        snacks++;
+                        continue;
+                    }
                     // each literal is measured alone, so a toast built from parts ("..." + x + "...") could be longer
                     // than all of them: such texts must be built before and go through say(), or be a constant measured below
                     check("toast text is not built from parts: " + where, literal.matcher(args).replaceAll("\"\"").indexOf('+') < 0);
@@ -587,7 +592,7 @@ public class CoreTest {
                 }
             }
         }
-        check("toast scan: toast texts found", toasts > 0);
+        check("toast scan: toast texts found", toasts > 0 && snacks > 8);
 
         // raw exception text built anywhere on a screen, also into a variable shown later (as the export and
         // repair messages did before #89): only log lines and the SyncError mapping may use it
@@ -2634,6 +2639,25 @@ public class CoreTest {
         kept = FoodLog.change(FoodLog.add(kept, 3000000, "tea"), all.get(0), 350, 3000);
         check("remembered after other changes", FoodLog.repeats(kept, mac, FoodLog.entries(kept, mac)).isEmpty());
         check("nothing without the Mac", FoodLog.repeats(own, null, all).isEmpty());
+        // a deleted note comes back as a new one at its old time, with the number typed in for it
+        String log = FoodLog.add("", 1000000000L, "Two eggs"), del = FoodLog.change(log, FoodLog.entries(log, null).get(0), null, 1000001);
+        FoodLog.Entry egg = FoodLog.entries(FoodLog.change(log, FoodLog.entries(log, null).get(0), 150, 1000001), null).get(0);
+        check("deleted", FoodLog.entries(del, null).isEmpty());
+        List<FoodLog.Entry> again = FoodLog.entries(FoodLog.restore(del, egg, 1000100000L), FoodLog.HEAD + "\ng|p1000000000");
+        check("restored", again.size() == 1 && again.get(0).said.equals("Two eggs") && again.get(0).at == 1000000 && again.get(0).low == 150);
+        // what came in from the Mac
+        Map<String, String[]> had = new LinkedHashMap<String, String[]>(), has = new LinkedHashMap<String, String[]>();
+        check("nothing new", News.fresh(had, has) == null);
+        has.put("m1", new String[] {"Two eggs logged on your Mac.", "food"});
+        eq("one new log", News.fresh(had, has)[0], "Two eggs logged on your Mac.");
+        has.put("w1", new String[] {"75.0 kg logged on your Mac.", "body"});
+        eq("two new logs", String.join(" ", News.fresh(had, has)), "2 new entries came in from your Mac. overview");
+        check("no news twice", News.fresh(has, has) == null);
+        String knows = FoodLog.HEAD + "\ne|p1000000000|1000000|140|170|0|Boiled egg||Two eggs";
+        List<FoodLog.Entry> waiting = FoodLog.entries(log, null), done = FoodLog.entries(log, knows);
+        eq("calories came in", News.estimated(waiting, done)[0], "Two eggs: 140 to 170 kcal.");
+        check("typed calories are no news", News.estimated(waiting, Collections.singletonList(egg)) == null && News.estimated(done, done) == null);
+        eq("a long note is cut", News.brief("Porridge with banana, a spoon of honey, a flat white and two slices of toast"), "Porridge with banana, a spoon of honey, a flat white and two\u2026");
     }
 
     /** The same examples as test_mornings.py on the Mac. */

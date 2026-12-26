@@ -49,7 +49,7 @@ public final class Permissions {
             return;
         }
         Prefs.of(a).setMornings(false);
-        android.widget.Toast.makeText(a, "Not switched on. Android has to allow the calendar.", android.widget.Toast.LENGTH_LONG).show();
+        Snack.show(a, Snack.WARN, "Not switched on. Android has to allow the calendar.");
         // refused for good: Android does not ask again, only its own page can change it
         if (!a.shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR)) {
             a.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + a.getPackageName())));
@@ -61,7 +61,7 @@ public final class Permissions {
     static void calendars(final Activity a, final Runnable done) {
         final List<Mornings.Cal> all = Mornings.calendars(a);
         if (all.isEmpty()) {
-            android.widget.Toast.makeText(a, "No calendar found. Add your account to this phone first.", android.widget.Toast.LENGTH_LONG).show();
+            Snack.show(a, Snack.WARN, "No calendar found. Add your account to this phone first.");
             done.run();
             return;
         }

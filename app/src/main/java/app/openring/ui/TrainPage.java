@@ -20,7 +20,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -41,6 +40,7 @@ import app.openring.core.analysis.TS;
 import app.openring.core.training.Training;
 import app.openring.data.AutoExport;
 import app.openring.data.Photos;
+import app.openring.data.Undo;
 import app.openring.data.Workouts;
 
 /** Skill goals, what to train next, calendar and progress. The workout with its warm-up and the exercise library are views of their own. */
@@ -836,7 +836,7 @@ final class TrainPage {
                 for (EditText e : boxes) sb.append(e.getText()).append(' ');
                 if (log(c, session, x, sb.toString(), kg == null ? "" : kg.getText().toString())) {
                     forget(key);
-                    saved(c, nav, session);
+                    saved(c, nav, session, x.name + " saved.");
                 }
             }
         });
@@ -941,18 +941,22 @@ final class TrainPage {
         root.addView(tagged(workout(c, nav, log, g, show, true), EXERCISES));
     }
 
+    /** Takes back what was stored last; null for a change to an entry of the Mac, which keeps its own log. */
+    private static Runnable back;
+
     /** Checks and stores one exercise; says what is wrong and returns false when it cannot. */
     private static boolean log(Context c, String session, Training.Exercise x, String sets, String kg) {
         int[] n = Training.parseSets(sets);
         double w = Training.parseKg(kg);
         if (!good(c, n, w) || Cards.demo(c)) return false;
+        back = Undo.of(c, Undo.WORKOUTS);
         Workouts.add(c, session, x.id, n, w);
         return true;
     }
 
     private static boolean good(Context c, int[] sets, double kg) {
-        if (sets == null) Toast.makeText(c, "Fill in at least one set, from 1 to 600.", Toast.LENGTH_LONG).show();
-        else if (Double.isNaN(kg)) Toast.makeText(c, "Weight must be between 0 and 500 kg.", Toast.LENGTH_LONG).show();
+        if (sets == null) Snack.show(c, Snack.WARN, "Fill in at least one set, from 1 to 600.");
+        else if (Double.isNaN(kg)) Snack.show(c, Snack.WARN, "Weight must be between 0 and 500 kg.");
         return sets != null && !Double.isNaN(kg);
     }
 
@@ -1254,7 +1258,7 @@ final class TrainPage {
             try {
                 c.startActivity(i);
             } catch (ActivityNotFoundException e) {
-                Toast.makeText(c, "No app on this phone can open the video.", Toast.LENGTH_LONG).show();
+                Snack.show(c, Snack.WARN, "No app on this phone can open the video.");
             }
         }
     }
@@ -1307,7 +1311,7 @@ final class TrainPage {
                 public void onClick(View v) {
                     if (!log(c, "skill", x, sets.getText().toString(), "")) return;
                     dlg.dismiss();
-                    saved(c, nav, picked);
+                    saved(c, nav, picked, x.name + " saved.");
                 }
             });
             box.addView(save, Ui.matchWrap());
@@ -1333,24 +1337,29 @@ final class TrainPage {
         ask(c, "Delete " + Training.exercise(e.exercise).name + " of " + longDay(day()) + "?", "Delete", new Runnable() {
             @Override
             public void run() {
+                back = e.mac ? null : Undo.of(c, Undo.WORKOUTS);
                 Workouts.change(c, e, null, 0);
                 if (open != null) open.dismiss();
-                saved(c, nav, e.session);
+                saved(c, nav, e.session, Training.exercise(e.exercise).name + " deleted.");
             }
         });
     }
 
     private static void deleteAll(final Context c, final Pages.Nav nav, final List<Training.Entry> all, LocalDate day, final String session) {
         if (all.isEmpty()) {
-            Toast.makeText(c, "Nothing is logged on this day.", Toast.LENGTH_LONG).show();
+            Snack.show(c, Snack.WARN, "Nothing is logged on this day.");
             return;
         }
         if (Cards.demo(c)) return;
         ask(c, "Delete the whole workout of " + longDay(day) + " (" + all.size() + (all.size() == 1 ? " exercise" : " exercises") + ")?", "Delete", new Runnable() {
             @Override
             public void run() {
-                for (Training.Entry e : all) Workouts.change(c, e, null, 0);
-                saved(c, nav, session);
+                back = Undo.of(c, Undo.WORKOUTS);
+                for (Training.Entry e : all) {
+                    if (e.mac) back = null;
+                    Workouts.change(c, e, null, 0);
+                }
+                saved(c, nav, session, "Workout deleted.");
             }
         });
     }
@@ -1394,7 +1403,7 @@ final class TrainPage {
     private static void edit(final Context c, final Pages.Nav nav, List<Training.Entry> log, final LocalDate day, final String session) {
         final List<Training.Entry> has = logged(log, day, session);
         if (has.isEmpty()) {
-            Toast.makeText(c, "Nothing to change yet. Log an exercise first.", Toast.LENGTH_LONG).show();
+            Snack.show(c, Snack.WARN, "Nothing to change yet. Log an exercise first.");
             return;
         }
         List<Training.Exercise> xs = new ArrayList<Training.Exercise>();
@@ -1477,11 +1486,12 @@ final class TrainPage {
                     int[] n = Training.parseSets(sb.toString());
                     double k = Training.parseKg(w);
                     if (!good(c, n, k) || Cards.demo(c)) return;
+                    back = old != null && old.mac ? null : Undo.of(c, Undo.WORKOUTS);
                     if (old != null) Workouts.change(c, old, n, k);
                     else Workouts.addOn(c, day.atTime(12, 0).atZone(ZoneId.systemDefault()).toEpochSecond(), session, x.id, n, k);
                 }
                 dlg.dismiss();
-                saved(c, nav, session);
+                saved(c, nav, session, x.name + " saved.");
             }
         });
         box.addView(save, Ui.matchWrap());
@@ -1541,7 +1551,9 @@ final class TrainPage {
         return e;
     }
 
-    private static void saved(final Context c, Pages.Nav nav, String session) {
+    private static void saved(final Context c, final Pages.Nav nav, final String session, String said) {
+        final Runnable undo = back;
+        back = null;
         picked = session;
         new Thread(new Runnable() {
             @Override
@@ -1550,5 +1562,12 @@ final class TrainPage {
             }
         }).start();
         nav.reload();
+        Snack.saved(c, nav, said, undo == null ? null : new Runnable() {
+            @Override
+            public void run() {
+                undo.run();
+                saved(c, nav, session, "Taken back.");
+            }
+        }, -1);
     }
 }

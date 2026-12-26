@@ -62,7 +62,18 @@ public final class Food {
         return FoodLog.newest(own);
     }
 
-    static void forget(Context c, String id) {
+    /** The note logged last on this phone, or null. */
+    public static FoodLog.Entry last(Context c) {
+        String own = sp(c).getString(KEY, "");
+        if (!own.isEmpty()) for (FoodLog.Entry e : entries(c)) if (e.id.equals(FoodLog.newest(own))) return e;
+        return null;
+    }
+
+    public static synchronized void restore(Context c, FoodLog.Entry e) {
+        sp(c).edit().putString(KEY, FoodLog.restore(sp(c).getString(KEY, ""), e, System.currentTimeMillis())).apply();
+    }
+
+    public static void forget(Context c, String id) {
         for (FoodLog.Entry e : entries(c)) if (e.id.equals(id)) change(c, e, null);
     }
 

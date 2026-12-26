@@ -392,7 +392,8 @@ public final class SettingsActivity extends Activity implements RingManager.List
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
-                                android.widget.Toast.makeText(SettingsActivity.this, err == null ? (Prefs.of(SettingsActivity.this).syncDir() == null ? "Choose a folder first" : "Exported to the sync folder") : err, android.widget.Toast.LENGTH_LONG).show();
+                                boolean none = Prefs.of(SettingsActivity.this).syncDir() == null;
+                                Snack.show(SettingsActivity.this, err != null ? Snack.ERROR : none ? Snack.WARN : Snack.OK, err != null ? err : none ? "Choose a folder first" : "Exported to the sync folder");
                             }
                         });
                     }
@@ -756,7 +757,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
             @Override
             public void run() {
                 if (app.openring.sync.BedReminder.allowed(SettingsActivity.this)) bedtime(true);
-                else say("Allow notifications first");
+                else Snack.show(SettingsActivity.this, Snack.WARN, "Allow notifications first");
             }
         });
     }
@@ -912,7 +913,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES)));
                 } catch (android.content.ActivityNotFoundException e) {
-                    say("No browser found. The releases are at " + RELEASES);
+                    Snack.show(SettingsActivity.this, Snack.ERROR, "No browser found. The releases are at " + RELEASES);
                 }
             }
         });
@@ -1063,10 +1064,9 @@ public final class SettingsActivity extends Activity implements RingManager.List
         Toast.makeText(getApplicationContext(), m, Toast.LENGTH_LONG).show();
     }
 
-    /** A note: a toast when it fits in two lines, otherwise the small dialog so nothing is cut (issue #89). */
+    /** A note in a snackbar, which shows long texts in full too (issue #89). */
     void say(String m) {
-        if (Texts.fitsToast(m)) toast(m);
-        else dialog(null, m);
+        Snack.show(this, Snack.OK, m);
     }
 
     /** A failed action: its plain sentence says what to do, which a toast would cut after two lines (issues #60, #89). */
@@ -1095,7 +1095,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
     }
 
     void reanalyse() {
-        toast("Re analysing all nights, this can take a few minutes.");
+        Snack.show(this, Snack.INFO, "Re analysing all nights, this can take a few minutes.");
         new AsyncTask<Void, Void, Boolean>() {
             @Override
             protected Boolean doInBackground(Void... v) {
@@ -1109,7 +1109,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
 
             @Override
             protected void onPostExecute(Boolean ok) {
-                if (ok) toast("Analysis updated");
+                if (ok) say("Analysis updated");
                 else problem("The analysis failed. " + app.openring.core.SyncError.DETAILS);
             }
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);

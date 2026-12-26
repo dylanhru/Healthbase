@@ -10,7 +10,6 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -70,7 +69,7 @@ public final class LogActivity extends Activity {
             public void onClick(View v) {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                 cm.setPrimaryClip(ClipData.newPlainText("Healthbase diagnostics", copyText));
-                Toast.makeText(LogActivity.this, view == 2 ? "Copied. Note: raw events contain health values" : "Copied", Toast.LENGTH_LONG).show();
+                Snack.show(LogActivity.this, Snack.OK, view == 2 ? "Copied. Note: raw events contain health values" : "Copied");
             }
         });
         LinearLayout.LayoutParams clp = Ui.matchWrap();
@@ -144,7 +143,7 @@ public final class LogActivity extends Activity {
     }
 
     void repair() {
-        Toast.makeText(this, "Repairing, this can take a few minutes.", Toast.LENGTH_LONG).show();
+        Snack.show(this, Snack.INFO, "Repairing, this can take a few minutes.");
         new AsyncTask<Void, Void, String>() {
             @Override
             protected String doInBackground(Void... v) {
@@ -164,7 +163,7 @@ public final class LogActivity extends Activity {
 
             @Override
             protected void onPostExecute(String s) {
-                Toast.makeText(LogActivity.this, s, Toast.LENGTH_LONG).show();
+                Snack.show(LogActivity.this, s.equals("Done") ? Snack.OK : Snack.ERROR, s.equals("Done") ? "Repaired." : s);
                 view = 0;
                 refresh();
             }

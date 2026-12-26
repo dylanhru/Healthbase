@@ -32,7 +32,13 @@ import app.openring.sync.SyncService;
 /** Home: date navigation, the tabs (the later ones behind More) and the sync status strip. */
 public final class MainActivity extends Activity implements RingManager.Listener, Pages.Nav {
     private LocalDate date = LocalDate.now();
-    private int tab = Pages.TODAY;
+    int tab = Pages.TODAY;
+    /** Whether the person started the sync that runs, and the last one that was told about. */
+    private boolean asked;
+    private long toldSync;
+    /** What was there at the last look, for the message about what came in. Kept while the app is. */
+    private static java.util.Map<String, String[]> seenLogs;
+    private static java.util.List<app.openring.core.analysis.FoodLog.Entry> seenNotes;
     private ScrollView scroll;
     private TextView pageLabel, dateLabel, statusText;
     private ImageView before, after, back, forward;
@@ -470,7 +476,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
             demoDialog = null;
         }
         if (failed) {
-            android.widget.Toast.makeText(this, "Demo data could not be prepared. Please try again.", android.widget.Toast.LENGTH_LONG).show();
+            Snack.show(this, Snack.ERROR, "Demo data could not be prepared. Please try again.");
             Prefs prefs = Prefs.of(this);
             if (!prefs.setupDone() || !prefs.hasKey()) {
                 startActivity(new Intent(this, SetupActivity.class));
@@ -508,6 +514,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         SyncJob.schedule(this);
         RingManager.get(this).addListener(this);
         wasBusy = RingManager.get(this).busy();
+        toldSync = Prefs.of(this).lastSync();
         updateStatus();
         load();
         scroll.removeCallbacks(refreshLive);
@@ -601,6 +608,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 }
                 data = result;
                 render();
+                cameIn(result);
             }
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
@@ -1199,8 +1207,50 @@ public final class MainActivity extends Activity implements RingManager.Listener
         } else {
             statusStrip.setVisibility(View.GONE);
         }
-        if (wasBusy && !busy) load();
+        if (wasBusy && !busy) {
+            load();
+            synced(err);
+        }
         wasBusy = busy;
+    }
+
+    /** The end of a sync. A failed one is only told when it was asked for; the strip on top shows the others. */
+    private void synced(String err) {
+        long last = Prefs.of(this).lastSync();
+        if (last > toldSync) Snack.later(this, Snack.OK, "Your ring is synced.", null);
+        else if (asked && err != null) {
+            Snack.show(this, Snack.ERROR, app.openring.core.SyncError.plain(err), new Snack.Act("Try again", new Runnable() {
+                @Override
+                public void run() {
+                    sync();
+                }
+            }));
+        }
+        toldSync = last;
+        asked = false;
+    }
+
+    /** Tells about logs from the Mac and calories that came in since the last look. */
+    private void cameIn(DayData d) {
+        if (Prefs.of(this).demo()) return;
+        String[] n = null;
+        boolean food = false;
+        if (seenLogs != null) {
+            n = app.openring.core.analysis.News.estimated(seenNotes, d.notes);
+            food = n != null;
+            if (n == null) n = app.openring.core.analysis.News.fresh(seenLogs, d.fromMac);
+        } else seenLogs = new java.util.HashMap<String, String[]>();
+        seenLogs.putAll(d.fromMac); // never forgotten, so a file that is just being written brings nothing twice
+        seenNotes = d.notes;
+        if (n == null) return;
+        final int page = java.util.Arrays.asList("train", "food", "caffeine", "ready", "body").indexOf(n[1]);
+        final int to = page < 0 ? Pages.TODAY : new int[] {Pages.TRAIN, Pages.FOOD, Pages.CAFFEINE, Pages.READINESS, Pages.BODY}[page];
+        Snack.later(this, food ? Snack.OK : Snack.INFO, n[0], tab == to ? null : new Snack.Act("View", new Runnable() {
+            @Override
+            public void run() {
+                go(to);
+            }
+        }));
     }
 
     @Override
@@ -1252,7 +1302,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     @Override
     public void live() {
         if (Prefs.of(this).demo()) {
-            android.widget.Toast.makeText(this, "This needs a real ring. Leave the demo in Settings first.", android.widget.Toast.LENGTH_LONG).show();
+            Cards.demo(this);
             return;
         }
         startActivity(new Intent(this, LiveActivity.class));
@@ -1261,13 +1311,14 @@ public final class MainActivity extends Activity implements RingManager.Listener
     @Override
     public void sync() {
         if (Prefs.of(this).demo()) {
-            android.widget.Toast.makeText(this, "This is demo data. Leave the demo in Settings to sync.", android.widget.Toast.LENGTH_LONG).show();
+            Cards.demo(this);
             return;
         }
         if (!Permissions.granted(this)) {
             Permissions.request(this);
             return;
         }
+        asked = true;
         if (!RingManager.get(this).busy()) SyncService.start(this);
     }
 }

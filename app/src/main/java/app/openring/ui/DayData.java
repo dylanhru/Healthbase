@@ -32,6 +32,9 @@ public final class DayData {
     public app.openring.data.Facts facts;
     /** How stressed the last 28 days felt and what the body showed; null if it could not be read. */
     public app.openring.data.StressLog.Info stress;
+    /** All food notes, and what was logged on the Mac lately, for the message that something came in. */
+    public List<app.openring.core.analysis.FoodLog.Entry> notes = new ArrayList<app.openring.core.analysis.FoodLog.Entry>();
+    public Map<String, String[]> fromMac = new HashMap<String, String[]>();
     public JSONObject day;
     public JSONObject night;
     public final List<JSONObject> naps = new ArrayList<JSONObject>();
@@ -98,6 +101,11 @@ public final class DayData {
             d.weights = app.openring.data.Weights.load(c);
             d.pressures = app.openring.data.Pressures.load(c);
             d.screens = app.openring.data.Screens.load(c, LocalDate.now());
+        } catch (RuntimeException ignored) {
+        }
+        try {
+            d.notes = app.openring.data.Food.entries(c);
+            d.fromMac = app.openring.data.FromMac.logs(c, d.notes, d.workouts);
         } catch (RuntimeException ignored) {
         }
         try {

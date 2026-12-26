@@ -128,6 +128,12 @@ tap_text Edit;                            shot train-past-edit 2
 adb shell input keyevent KEYCODE_BACK; sleep 1
 tap_text Change;                          shot train-change 2
 adb shell input keyevent KEYCODE_BACK; adb shell input keyevent KEYCODE_BACK
+# the bar after logging, and its Undo
+launch --ei tab 7; sleep 2
+tap_text "Log a drink"; sleep 1
+tap_text "Double espresso";               shot snack 1
+tap_text Undo;                            shot snack-undo 0
+on_screen "Taken back." || { echo "::error::Undo did not take the drink back"; exit 1; }
 launch --ei tab 9 --ei train_view 1 --es day "$(date -d '2 days' +%F)"; shot train-planned
 launch --ei tab 0; sleep 2
 tap_text More;                            shot more 2
@@ -191,6 +197,7 @@ launch --es settings calendar;            shot settings-calendar
 on_screen "8:00 am Dentist" || { echo "::error::the first appointment of the morning was not found"; exit 1; }
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 launch --es settings bed;                   shot settings-bed
+tap_text "Save reminder";                 shot settings-saved 1
 tap_text "Show me the reminder now"; sleep 6
 adb shell dumpsys notification --noredact | grep -q "Be in bed by" || { echo "::error::the bedtime reminder did not show"; exit 1; }
 adb shell cmd statusbar expand-notifications; shot bed-reminder 2

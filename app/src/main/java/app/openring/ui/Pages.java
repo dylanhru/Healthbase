@@ -238,8 +238,19 @@ public final class Pages {
     }
 
     private static void drank(Context c, Nav nav, int mg, String note) {
+        Runnable back = app.openring.data.Undo.of(c, app.openring.data.Undo.CAFFEINE);
         app.openring.data.Caffeine.add(c, mg, note);
-        android.widget.Toast.makeText(c, "Logged. Your total for today is on the Caffeine page.", android.widget.Toast.LENGTH_SHORT).show();
+        coffee(c, nav, (note.equals(PRE) ? DRINKS[1] : note) + " logged (" + mg + " mg). Today: " + app.openring.data.Caffeine.todayMg(c) + " mg.", back);
+    }
+
+    private static void coffee(final Context c, final Nav nav, String said, final Runnable back) {
+        Snack.saved(c, nav, said, back == null ? null : new Runnable() {
+            @Override
+            public void run() {
+                back.run();
+                coffee(c, nav, "Taken back.", null);
+            }
+        }, back == null ? -1 : CAFFEINE);
         saveAndRefresh(c, nav);
     }
 
@@ -258,10 +269,9 @@ public final class Pages {
         undo.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                boolean gone = app.openring.data.Caffeine.undo(c);
-                if (gone) android.widget.Toast.makeText(c, "Last entry removed", android.widget.Toast.LENGTH_SHORT).show();
-                else android.widget.Toast.makeText(c, "Nothing logged on this phone to undo", android.widget.Toast.LENGTH_SHORT).show();
-                saveAndRefresh(c, nav);
+                Runnable back = app.openring.data.Undo.of(c, app.openring.data.Undo.CAFFEINE);
+                if (app.openring.data.Caffeine.undo(c)) coffee(c, nav, "Last entry removed.", back);
+                else Snack.show(c, Snack.INFO, "Nothing logged on this phone to undo.");
             }
         });
         card.addView(undo);
@@ -1372,7 +1382,7 @@ public final class Pages {
             items.add(new Sheet.Item(0, Ui.OXY, app.openring.data.ScreenUse.label(c, x), "Not used lately", null, null));
         }
         if (pkgs.isEmpty()) {
-            android.widget.Toast.makeText(c, "No apps known yet. Use the phone a little and try again.", android.widget.Toast.LENGTH_LONG).show();
+            Snack.show(c, Snack.WARN, "No apps known yet. Use the phone a little and try again.");
             return;
         }
         for (int i = 0; i < items.size(); i++) items.get(i).on = ex.contains(pkgs.get(i));
