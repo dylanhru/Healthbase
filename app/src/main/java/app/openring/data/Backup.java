@@ -61,6 +61,7 @@ public final class Backup {
         Json.put(o, "sleep_sounds", p.sleepSounds());
         Json.put(o, "low_bp", p.lowBp());
         Json.put(o, "morning_lead", p.morningLead());
+        Json.put(o, "bed_lead", p.bedLead());
         Json.put(o, "screen_exclude", new org.json.JSONArray(p.screenExcluded()));
         Json.put(o, "games_on", p.gamesOn());
         Json.put(o, "screen_min_show", p.screenMinShowMin());
@@ -295,6 +296,7 @@ public final class Backup {
         }
         if (o.has("background_sync")) p.setBackgroundSync(o.optBoolean("background_sync", true));
         if (o.has("screen_goal")) p.setScreenGoalMin(o.optInt("screen_goal", p.screenGoalMin()));
+        if (o.has("bed_lead")) p.setBedLead(Math.max(0, Math.min(120, o.optInt("bed_lead", 30))));
         if (o.has("morning_lead")) p.setMorningLead(Math.max(0, Math.min(240, o.optInt("morning_lead", 60))));
         if (o.has("low_bp")) p.setLowBp(o.optBoolean("low_bp"));
         if (o.has("sleep_sounds")) p.setSleepSounds(o.optBoolean("sleep_sounds", true));

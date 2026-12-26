@@ -2203,6 +2203,7 @@ public class CoreTest {
         screens();
         mornings();
         sameMeal();
+        bedtime();
         sleepSounds();
         sharedSettings();
         stress();
@@ -2605,6 +2606,18 @@ public class CoreTest {
         NorthStar.Star s = NorthStar.sleep(nights(7, 60, 480, 400), 420);
         check("bedtime before a training day", s.goal.equals("Be in bed by 12:15 am") && s.why.contains("You train at 7:00 am tomorrow, so get up at 6:15 am"));
         check("bedtimes before later sessions", late.bedBefore(3) == -15 && early.bedBefore(0) == NorthStar.NEVER);
+    }
+
+    /** The same examples as test_bedtime.py on the Mac. */
+    static void bedtime() {
+        int[] t = {-120, -100, 360};
+        eq("reminder title", Bedtime.title(t), "Be in bed by 10:00 pm");
+        eq("reminder", Bedtime.text(t, 0, -1), "Put your ring on now. Set your alarm for 6:00 am.");
+        eq("ring left off", Bedtime.text(t, 6, 80), "Put your ring on now. Its last night was 6 days ago. Set your alarm for 6:00 am.");
+        eq("ring nearly empty", Bedtime.text(t, 6, 18), "Your ring has 18% left. Charge it now, then put it on for the night. Set your alarm for 6:00 am.");
+        eq("no nights: title", Bedtime.title(null), "Wear your ring to bed tonight");
+        eq("no nights", Bedtime.text(null, -1, -1), "Put your ring on now. It has no night from the last two weeks.");
+        check("goal", Bedtime.goal(t) == -120 && Bedtime.goal(null) == -120 && Bedtime.goal(new int[] {30, 45, 480}) == 30);
     }
 
     /** One meal logged more than once: the lines from the Mac, and what is settled here. */

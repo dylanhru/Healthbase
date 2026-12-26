@@ -23,6 +23,7 @@ public final class Shared {
         now.put("screen_goal", p.screenGoalMin());
         now.put("sleep_sounds", p.sleepSounds() ? 1 : 0);
         now.put("low_bp", p.lowBp() ? 1 : 0);
+        now.put("bed_lead", p.bedLead());
         now.put("rest_day", p.restDay());
         now.put("no_coffee", p.noCoffee());
         now.put("screen_awake", p.screenAwake() ? 1 : 0);
@@ -60,6 +61,7 @@ public final class Shared {
             if (k.equals("screen_goal")) p.setScreenGoalMin(v);
             else if (k.equals("sleep_sounds")) p.setSleepSounds(v == 1);
             else if (k.equals("low_bp")) p.setLowBp(v == 1);
+            else if (k.equals("bed_lead")) p.setBedLead(v);
             else if (k.equals("rest_day")) p.setRestDay(v);
             else if (k.equals("no_coffee")) p.setNoCoffee(v);
             else if (k.equals("screen_awake")) p.setScreenAwake(v == 1);

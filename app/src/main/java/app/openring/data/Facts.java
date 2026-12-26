@@ -26,6 +26,8 @@ import app.openring.core.training.Training;
 public final class Facts {
     /** Goals per page, null where there is none. Training is separate because it depends on the picked goal. */
     public NorthStar.Star sleep, screen, ready, activity, caffeine, body, live, coverage;
+    /** Days since the last night with the ring, -1 without one in two weeks. */
+    public int ringAge = -1;
     /** Last night showed strain: no hard session today. */
     public boolean tired;
     /** When to train, from the last nights. */
@@ -186,6 +188,7 @@ public final class Facts {
                 if (o.optBoolean("main")) first = p;
                 else others.add(p);
             }
+            if (first != null && f.ringAge < 0) f.ringAge = age;
             JSONObject w = watch == null || first != null ? null : watch.optJSONObject(day.toString());
             if (w != null) first = piece(w, day, z); // only the watch was worn
             org.json.JSONArray more = first == null || w == null || !others.isEmpty() ? null : w.optJSONArray("naps");

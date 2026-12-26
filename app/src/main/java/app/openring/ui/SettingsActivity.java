@@ -149,6 +149,9 @@ public final class SettingsActivity extends Activity implements RingManager.List
             morningsCard = Ui.card(this);
             fillMornings(morningsCard);
             root.addView(morningsCard);
+            bedCard = Ui.card(this);
+            fillBed(bedCard);
+            root.addView(bedCard);
             screenCard = Ui.card(this);
             fillScreenCard(p);
             root.addView(screenCard);
@@ -247,6 +250,11 @@ public final class SettingsActivity extends Activity implements RingManager.List
         LinearLayout mornings = Ui.card(this);
         fillMornings(mornings);
         root.addView(mornings);
+
+        // ---- bedtime reminder ----
+        bedCard = Ui.card(this);
+        fillBed(bedCard);
+        root.addView(bedCard);
 
         // ---- screen time ----
         screenCard = Ui.card(this);
@@ -710,9 +718,68 @@ public final class SettingsActivity extends Activity implements RingManager.List
         });
     }
 
+    private LinearLayout bedCard;
+
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        if (bedCard != null) fillBed(bedCard); // back from Android's page for notifications
+    }
+
+    private void fillBed(final LinearLayout card) {
+        card.removeAllViews();
+        final Prefs p = Prefs.of(this);
+        card.addView(Ui.caption(this, "Bedtime reminder"));
+        card.addView(Ui.text(this, "One notification a night, before the bedtime of your sleep goal. It reminds you to put your ring on and when to set your alarm.", 12, Ui.TEXT_3, Ui.REGULAR));
+        if (p.bedLead() > 0 && !app.openring.sync.BedReminder.allowed(this)) {
+            card.addView(line("Notifications", "blocked by Android"));
+            action(card, "Allow notifications", Ui.SLEEP, new Runnable() {
+                @Override
+                public void run() {
+                    startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                }
+            });
+        }
+        final EditText lead = num(card, "Minutes before bedtime, 0 for no reminder", p.bedLead());
+        small(card, "Save reminder", Ui.OXY, new Runnable() {
+            @Override
+            public void run() {
+                p.setBedLead(SetupActivity.num(lead, 30, 0, 120));
+                p.setBedShown("");
+                fillBed(card);
+                say("Saved");
+                app.openring.data.AutoExport.logsSoon(SettingsActivity.this);
+                bedtime(false);
+            }
+        });
+        small(card, "Show me the reminder now", Ui.OXY, new Runnable() {
+            @Override
+            public void run() {
+                if (app.openring.sync.BedReminder.allowed(SettingsActivity.this)) bedtime(true);
+                else say("Allow notifications first");
+            }
+        });
+    }
+
+    /** Plans the reminder again, or shows tonight's at once. */
+    private void bedtime(final boolean show) {
+        final android.content.Context c = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (show) app.openring.sync.BedReminder.show(c, DayData.load(c, java.time.LocalDate.now()).facts, 10 * 60000);
+                    else app.openring.sync.BedReminder.refresh(c);
+                } catch (RuntimeException e) {
+                    app.openring.ble.RingManager.get(c).log("bedtime reminder: " + e.getMessage());
+                }
+            }
+        }).start();
+    }
+
     void scrollToSection() {
         String section = getIntent().getStringExtra("section");
-        final View card = "stages".equals(section) ? stagesCard : "screen".equals(section) ? screenCard : "games".equals(section) ? gamesCard : "calendar".equals(section) ? morningsCard : null;
+        final View card = "stages".equals(section) ? stagesCard : "screen".equals(section) ? screenCard : "games".equals(section) ? gamesCard : "calendar".equals(section) ? morningsCard : "bed".equals(section) ? bedCard : null;
         if (card == null) return;
         scroll.post(new Runnable() {
             @Override

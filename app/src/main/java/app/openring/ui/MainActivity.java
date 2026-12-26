@@ -566,7 +566,12 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 } catch (RuntimeException ignored) {
                 }
                 latest = app.openring.data.Db.get(MainActivity.this).latestDay();
-                return DayData.load(MainActivity.this, d);
+                DayData all = DayData.load(MainActivity.this, d);
+                try {
+                    app.openring.sync.BedReminder.plan(MainActivity.this, all.facts);
+                } catch (RuntimeException ignored) {
+                }
+                return all;
             }
 
             @Override

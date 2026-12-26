@@ -60,6 +60,12 @@ public final class Prefs {
     public boolean mornings() { return sp.getBoolean("mornings", false); }
     public void setMornings(boolean b) { sp.edit().putBoolean("mornings", b).apply(); }
     /** Minutes between getting up and the first appointment. */
+    /** Minutes from the bedtime reminder to the bedtime goal, 0 for no reminder. */
+    public int bedLead() { return sp.getInt("bed_lead", 30); }
+    public void setBedLead(int m) { sp.edit().putInt("bed_lead", m).apply(); }
+    /** The morning after the night that was last reminded of. */
+    public String bedShown() { return sp.getString("bed_shown", ""); }
+    public void setBedShown(String day) { sp.edit().putString("bed_shown", day).apply(); }
     public int morningLead() { return sp.getInt("morning_lead", 60); }
     public void setMorningLead(int m) { sp.edit().putInt("morning_lead", m).apply(); }
     /** Ids of the calendars that count, or null for each account's own. */

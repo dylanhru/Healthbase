@@ -189,6 +189,12 @@ tap_text "Get up in time for my calendar"; shot settings-calendars 3
 tap_text Save; sleep 2
 launch --es settings calendar;            shot settings-calendar
 on_screen "8:00 am Dentist" || { echo "::error::the first appointment of the morning was not found"; exit 1; }
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+launch --es settings bed;                   shot settings-bed
+tap_text "Show me the reminder now"; sleep 6
+adb shell dumpsys notification --noredact | grep -q "Be in bed by" || { echo "::error::the bedtime reminder did not show"; exit 1; }
+adb shell cmd statusbar expand-notifications; shot bed-reminder 2
+adb shell cmd statusbar collapse; sleep 1
 launch --es settings screen;                shot settings-screen-time
 launch --es settings games;                 shot settings-games
 # Find my ring (issue #74): in demo a made up signal fills the meter, a made up walk shows the
