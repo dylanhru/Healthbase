@@ -727,6 +727,25 @@ final class Cards {
             card.addView(Ui.text(c, "The line is the 7 day average on each day you weighed yourself. Touch it to read any day.", 12, Ui.TEXT_3, Ui.REGULAR));
         }
         card.addView(Ui.gap(c, 12));
+        card.addView(weightForm(c, nav, null), Ui.matchWrap());
+        card.addView(Ui.gap(c, 8));
+        if (!log.isEmpty()) {
+            card.addView(act(c, nav, "Remove last entry", Ui.TEXT_3, false, new Runnable() {
+                @Override
+                public void run() {
+                    Weights.undo(c);
+                }
+            }), Ui.matchWrap());
+            card.addView(Ui.gap(c, 8));
+        }
+        card.addView(Ui.text(c, "Weigh in the morning, before breakfast. A kilo up or down from one day to the next is mostly water, so watch the average. "
+                + "The newest entry also becomes the weight in your profile, which the calories use.", 12, Ui.TEXT_3, Ui.REGULAR));
+        return card;
+    }
+
+    /** Weight, day and Save; {@code after} runs once it is accepted, to close a sheet. */
+    private static LinearLayout weightForm(final Context c, final Pages.Nav nav, final Runnable after) {
+        final LocalDate today = LocalDate.now();
         if (weightDay == null || weightDay.isAfter(today)) weightDay = today;
         LinearLayout row = Ui.hbox(c);
         final EditText kg = TrainPage.field(c, "75.0", "", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -763,6 +782,7 @@ final class Cards {
                 }
                 final LocalDate on = weightDay;
                 weightDay = null;
+                if (after != null) after.run();
                 store(c, nav, v, new Runnable() {
                     @Override
                     public void run() {
@@ -772,20 +792,63 @@ final class Cards {
             }
         });
         row.addView(save);
-        card.addView(row, Ui.matchWrap());
-        card.addView(Ui.gap(c, 8));
-        if (!log.isEmpty()) {
-            card.addView(act(c, nav, "Remove last entry", Ui.TEXT_3, false, new Runnable() {
+        return row;
+    }
+
+    // ------------------------------------------------- the same logs from the button above the footer
+
+    static void logWeight(Context c, Pages.Nav nav) {
+        LinearLayout box = Ui.vbox(c);
+        box.addView(Ui.h2(c, "Log your weight"));
+        box.addView(Ui.gap(c, 14));
+        final android.app.Dialog[] open = new android.app.Dialog[1];
+        box.addView(weightForm(c, nav, new Runnable() {
+            @Override
+            public void run() {
+                open[0].dismiss();
+            }
+        }), Ui.matchWrap());
+        open[0] = Sheet.form(c, box);
+        open[0].show();
+    }
+
+    static void logStress(final Context c, final Pages.Nav nav) {
+        List<Sheet.Item> items = new ArrayList<Sheet.Item>();
+        for (int i = 0; i < 5; i++) {
+            final int level = i + 1;
+            items.add(new Sheet.Item(app.openring.R.drawable.ic_heart, LEVELS[i], Stress.LEVELS[i], null, null, new Runnable() {
                 @Override
                 public void run() {
-                    Weights.undo(c);
+                    if (demo(c)) return;
+                    store(c, nav, null, new Runnable() {
+                        @Override
+                        public void run() {
+                            StressLog.add(c, level);
+                        }
+                    });
                 }
-            }), Ui.matchWrap());
-            card.addView(Ui.gap(c, 8));
+            }));
         }
-        card.addView(Ui.text(c, "Weigh in the morning, before breakfast. A kilo up or down from one day to the next is mostly water, so watch the average. "
-                + "The newest entry also becomes the weight in your profile, which the calories use.", 12, Ui.TEXT_3, Ui.REGULAR));
-        return card;
+        Sheet.pick(c, "How stressed do you feel today?", null, items, false);
+    }
+
+    /** Starts or stops the game timer; null while a game runs that was started on the Mac. */
+    static TrainPage.Act game(final Context c, final Pages.Nav nav, Screens.Info in) {
+        final boolean start = Double.isNaN(in.playing);
+        if (!start && !in.mine) return null;
+        return new TrainPage.Act(start ? app.openring.R.drawable.ic_play : app.openring.R.drawable.ic_close, start ? "Start playing" : "Stop playing", GAME, null, new Runnable() {
+            @Override
+            public void run() {
+                if (demo(c)) return;
+                store(c, nav, null, new Runnable() {
+                    @Override
+                    public void run() {
+                        if (start) Screens.startGame(c);
+                        else Screens.stopGame(c);
+                    }
+                });
+            }
+        });
     }
 
     // ----------------------------------------------------------------- storing
@@ -809,7 +872,8 @@ final class Cards {
             @Override
             public void run() {
                 what.run();
-                v.post(new Runnable() {
+                // the sheet the tap came from may be gone by now, the page is not
+                (c instanceof android.app.Activity ? ((android.app.Activity) c).getWindow().getDecorView() : v).post(new Runnable() {
                     @Override
                     public void run() {
                         nav.reload();

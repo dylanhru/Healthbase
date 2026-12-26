@@ -148,24 +148,14 @@ final class TrainPage {
         final LocalDate day = day(), today = LocalDate.now();
         final String session = session(c, d);
         if (day.isAfter(today)) {
-            out.add(new Act(R.drawable.ic_play, "Do it today", COLOR, null, new Runnable() {
-                @Override
-                public void run() {
-                    open(nav, LocalDate.now(), session);
-                }
-            }));
+            out.add(new Act(R.drawable.ic_train, "Exercises", COLOR, EXERCISES, null));
             return out;
         }
         if (day.equals(today)) {
             out.add(new Act(R.drawable.ic_activity, "Warm-up", Ui.ACTIVE, WARM, null));
             out.add(new Act(R.drawable.ic_train, "Exercises", COLOR, EXERCISES, null));
         }
-        out.add(new Act(R.drawable.ic_add, "Add", Ui.OXY, null, new Runnable() {
-            @Override
-            public void run() {
-                add(c, nav, d.workouts, day, session);
-            }
-        }));
+        if (day.isBefore(today) && logged(d.workouts, day, session).isEmpty()) return out;
         out.add(new Act(R.drawable.ic_edit, "Edit", Ui.SLEEP, null, new Runnable() {
             @Override
             public void run() {
@@ -181,6 +171,75 @@ final class TrainPage {
             }));
         }
         return out;
+    }
+
+    /** The one main action of the open page, for the button above the footer. */
+    static Act main(final Context c, final DayData d, final Pages.Nav nav) {
+        if (view == LIBRARY) return null;
+        final LocalDate day = day();
+        final String session = session(c, d);
+        if (view == MAIN || day.isAfter(LocalDate.now())) {
+            return new Act(R.drawable.ic_play, view == MAIN ? "Start workout" : "Do it today", COLOR, null, new Runnable() {
+                @Override
+                public void run() {
+                    open(nav, LocalDate.now(), session);
+                }
+            });
+        }
+        return new Act(R.drawable.ic_add, "Add exercise", COLOR, null, new Runnable() {
+            @Override
+            public void run() {
+                add(c, nav, d.workouts, day, session);
+            }
+        });
+    }
+
+    /** What can be done with a day of the calendar. Nothing is kept for a day until an exercise is logged on it. */
+    private static void dayActions(final Context c, final Pages.Nav nav, List<Training.Entry> log, final Training.Goal g, final LocalDate d, final String soon) {
+        final boolean ahead = d.isAfter(LocalDate.now());
+        List<Sheet.Item> items = new ArrayList<Sheet.Item>(), gone = new ArrayList<Sheet.Item>();
+        Set<String> done = new java.util.LinkedHashSet<String>();
+        for (Training.Entry e : logged(log, d, null)) done.add(e.session);
+        for (final String s : done) {
+            final List<Training.Entry> w = logged(log, d, s);
+            items.add(new Sheet.Item(R.drawable.ic_train, COLOR, "Open " + Training.sessionName(s), w.size() + (w.size() == 1 ? " exercise" : " exercises") + " logged", null, new Runnable() {
+                @Override
+                public void run() {
+                    open(nav, d, s);
+                }
+            }));
+            gone.add(new Sheet.Item(R.drawable.ic_delete, Ui.HEART, "Delete " + Training.sessionName(s), null, null, new Runnable() {
+                @Override
+                public void run() {
+                    deleteAll(c, nav, w, d, s);
+                }
+            }));
+        }
+        if (soon != null && !done.contains(soon)) {
+            items.add(new Sheet.Item(R.drawable.ic_play, COLOR, "Open " + Training.sessionName(soon), "Suggested for this day", null, new Runnable() {
+                @Override
+                public void run() {
+                    open(nav, d, soon);
+                }
+            }));
+        }
+        items.add(new Sheet.Item(R.drawable.ic_add, Ui.OXY, ahead ? "Look at another workout" : "New workout", ahead ? "You can log it on the day itself" : "Choose what you trained", null, new Runnable() {
+            @Override
+            public void run() {
+                List<Sheet.Item> all = new ArrayList<Sheet.Item>();
+                for (final String[] s : Training.sessions()) {
+                    all.add(new Sheet.Item(R.drawable.ic_train, COLOR, s[1], Training.helps(g, s[0]), null, new Runnable() {
+                        @Override
+                        public void run() {
+                            open(nav, d, s[0]);
+                        }
+                    }));
+                }
+                Sheet.pick(c, "Choose a workout", longDay(d), all, true);
+            }
+        }));
+        items.addAll(gone);
+        Sheet.pick(c, longDay(d), d.equals(LocalDate.now()) ? "Today" : done.isEmpty() ? ahead ? "Still to come" : "Nothing logged" : null, items, false);
     }
 
     /** The session of the open workout: the picked one, else the day's first, else the suggested one. */
@@ -793,7 +852,7 @@ final class TrainPage {
         int sets = 0;
         for (Training.Entry e : mine) sets += e.sets.length;
         LinearLayout top = Ui.card(c);
-        top.addView(Ui.caption(c, "Workout you did"));
+        top.addView(Ui.caption(c, mine.isEmpty() ? "New workout" : "Workout you did"));
         top.addView(Ui.h1(c, longDay(day)));
         top.addView(Ui.body(c, Training.sessionName(show) + ", " + mine.size() + (mine.size() == 1 ? " exercise, " : " exercises, ") + sets + (sets == 1 ? " set" : " sets")));
         Set<String> others = new java.util.LinkedHashSet<String>();
@@ -817,13 +876,13 @@ final class TrainPage {
         }
         root.addView(top);
         LinearLayout card = Ui.card(c);
-        card.addView(Ui.caption(c, "What you did"));
+        if (!mine.isEmpty()) card.addView(Ui.caption(c, "What you did"));
         List<Training.Exercise> xs = new ArrayList<Training.Exercise>();
         for (Training.Entry e : mine) xs.add(Training.exercise(e.exercise));
         List<Gallery.Shot> set = shots(c, xs);
         int n = 0;
         for (Training.Entry e : mine) card.addView(did(c, nav, e, ++n, set));
-        if (mine.isEmpty()) card.addView(Ui.body(c, "Nothing is logged here any more. Tap Add to log an exercise for this day."));
+        if (mine.isEmpty()) card.addView(Ui.body(c, "Nothing logged yet. Tap Add exercise to log what you did. An empty day is not kept."));
         root.addView(card);
     }
 
@@ -834,7 +893,7 @@ final class TrainPage {
         top.addView(Ui.h1(c, longDay(day)));
         top.addView(Ui.body(c, Training.sessionName(show) + ". You can tick exercises off on the day itself. To train now, tap Do it today."));
         root.addView(top);
-        root.addView(workout(c, nav, log, g, show, true));
+        root.addView(tagged(workout(c, nav, log, g, show, true), EXERCISES));
     }
 
     /** Checks and stores one exercise; says what is wrong and returns false when it cannot. */
@@ -964,7 +1023,8 @@ final class TrainPage {
         ZoneId z = ZoneId.systemDefault();
         LocalDate today = LocalDate.now();
         YearMonth now = YearMonth.from(today), first = log.isEmpty() ? now : YearMonth.from(Training.day(log.get(0), z));
-        YearMonth m = month == null || month.isAfter(now) ? now : month;
+        YearMonth last = now.plusMonths(12), m = month == null || month.isAfter(last) ? now : month;
+        if (first.isAfter(now.minusMonths(12))) first = now.minusMonths(12);
         LocalDate from = m.atDay(1), to = m.plusMonths(1).atDay(1);
         LinearLayout card = Ui.card(c);
         LinearLayout head = Ui.hbox(c);
@@ -973,7 +1033,7 @@ final class TrainPage {
         title.addView(Ui.h2(c, m.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))));
         head.addView(title, Ui.weight(1));
         head.addView(move(c, nav, "\u2039", "Month before", m.minusMonths(1), m.isAfter(first)), Ui.sized(c, 48, 48));
-        head.addView(move(c, nav, "\u203a", "Month after", m.plusMonths(1), m.isBefore(now)), Ui.sized(c, 48, 48));
+        head.addView(move(c, nav, "\u203a", "Month after", m.plusMonths(1), m.isBefore(last)), Ui.sized(c, 48, 48));
         card.addView(head);
 
         Set<LocalDate> trained = new HashSet<LocalDate>();
@@ -992,12 +1052,12 @@ final class TrainPage {
                 week = Ui.hbox(c);
                 card.addView(week, Ui.matchWrap());
             }
-            week.addView(day(c, nav, day, !day.isBefore(from), trained.contains(day), day.equals(today), p.days.contains(day) ? p.sessions.get(p.days.indexOf(day)) : null), Ui.weight(1));
+            week.addView(day(c, nav, log, g, day, !day.isBefore(from), trained.contains(day), day.equals(today), p.days.contains(day) ? p.sessions.get(p.days.indexOf(day)) : null), Ui.weight(1));
         }
         // fill the last week, so its days stay under their names
         for (; day.getDayOfWeek() != java.time.DayOfWeek.MONDAY; day = day.plusDays(1)) week.addView(new View(c), Ui.weight(1));
         card.addView(Ui.gap(c, 6));
-        card.addView(Ui.text(c, "Filled: trained. Green outline: suggested for " + g.name.toLowerCase(Locale.getDefault()) + ". Grey outline: today. Tap a green day to open its workout.", 12, Ui.TEXT_3, Ui.REGULAR));
+        card.addView(Ui.text(c, "Filled: trained. Green outline: suggested for " + g.name.toLowerCase(Locale.getDefault()) + ". Grey outline: today. Tap any day to open, log or delete a workout.", 12, Ui.TEXT_3, Ui.REGULAR));
         card.addView(Ui.gap(c, 14));
         card.addView(Ui.caption(c, "Suggested for you"));
         for (int i = 0; i < p.days.size(); i++) {
@@ -1070,7 +1130,7 @@ final class TrainPage {
         return card;
     }
 
-    private static View day(Context c, final Pages.Nav nav, final LocalDate d, boolean inMonth, final boolean trained, boolean today, final String soon) {
+    private static View day(final Context c, final Pages.Nav nav, final List<Training.Entry> log, final Training.Goal g, final LocalDate d, boolean inMonth, final boolean trained, boolean today, final String soon) {
         LinearLayout cell = Ui.vbox(c);
         cell.setGravity(Gravity.CENTER);
         cell.setPadding(0, Ui.dp(c, 3), 0, Ui.dp(c, 3));
@@ -1081,21 +1141,18 @@ final class TrainPage {
         if (soon != null && !trained) {
             bg.setStroke(Ui.dp(c, 2), COLOR);
             t.setTextColor(COLOR);
-            t.setContentDescription("Training suggested on " + d.getDayOfMonth());
         } else if (today) {
             bg.setStroke(Ui.dp(c, 2), Ui.TEXT_2);
         }
         t.setBackground(bg);
         cell.addView(t, Ui.sized(c, 38, 38));
-        if (trained) t.setContentDescription("Workout of " + longDay(d));
-        if (trained || soon != null) {
-            cell.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    open(nav, d, trained ? null : soon);
-                }
-            });
-        }
+        t.setContentDescription(longDay(d) + (trained ? ", trained" : soon != null ? ", training suggested" : ""));
+        cell.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dayActions(c, nav, log, g, d, soon);
+            }
+        });
         return cell;
     }
 
@@ -1126,19 +1183,7 @@ final class TrainPage {
     // ------------------------------------------------------------------- dialogs
 
     private static Dialog sheet(Context c, View content) {
-        Dialog s = new Dialog(c);
-        s.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        ScrollView sv = new ScrollView(c);
-        sv.setBackground(Ui.surface(c, 28));
-        int p = Ui.dp(c, 22);
-        content.setPadding(p, p, p, p);
-        sv.addView(content);
-        s.setContentView(sv);
-        Window w = s.getWindow();
-        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
-        w.setGravity(Gravity.BOTTOM);
-        w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        return s;
+        return Sheet.form(c, content);
     }
 
     /** Opens in Brave. Open Ring itself has no internet access; without Brave, whatever opens links. */
@@ -1251,44 +1296,29 @@ final class TrainPage {
         });
     }
 
-    /** A list to choose from; {@code entries} holds what is logged for the exercise in the same place, or null. */
-    private static void choose(final Context c, final Pages.Nav nav, final LocalDate day, final String session, String title,
-            List<Training.Exercise> xs, final List<Training.Entry> entries, final Runnable all) {
-        LinearLayout box = Ui.vbox(c);
-        box.addView(Ui.h1(c, title));
-        box.addView(Ui.body(c, longDay(day) + ", " + Training.sessionName(session)));
-        box.addView(Ui.gap(c, 8));
-        final Dialog dlg = sheet(c, box);
+    /** The exercises to choose from, by their place in the gym; {@code entries} holds what is logged in the same place, or null. */
+    private static List<Sheet.Item> items(final Context c, final Pages.Nav nav, final LocalDate day, final String session, List<Training.Exercise> xs, List<Training.Entry> entries) {
+        java.util.Map<String, List<Sheet.Item>> by = new java.util.LinkedHashMap<String, List<Sheet.Item>>();
+        List<Gallery.Shot> set = shots(c, xs);
         for (int i = 0; i < xs.size(); i++) {
             final Training.Exercise x = xs.get(i);
             final Training.Entry e = entries.get(i);
-            LinearLayout row = Ui.hbox(c);
-            row.setMinimumHeight(Ui.dp(c, 52));
-            row.setBackground(Ui.touch(c, 12));
-            row.addView(Ui.text(c, x.name, 16, Ui.TEXT, Ui.REGULAR), Ui.weight(1));
-            row.addView(Ui.text(c, e == null ? "\u203a" : e.text(), 14, e == null ? Ui.TEXT_3 : COLOR, Ui.MEDIUM));
-            row.setOnClickListener(new View.OnClickListener() {
+            String area = Training.area("", x);
+            Sheet.Item it = new Sheet.Item(0, COLOR, x.name, e == null ? null : "Logged: " + e.text(), area, new Runnable() {
                 @Override
-                public void onClick(View v) {
-                    dlg.dismiss();
+                public void run() {
                     editor(c, nav, day, session, x, e);
                 }
             });
-            box.addView(row, Ui.matchWrap());
+            it.art = picture(c, x, x.photos, COLOR, false, set);
+            it.art.setOnClickListener(null);
+            it.art.setClickable(false);
+            if (!by.containsKey(area)) by.put(area, new ArrayList<Sheet.Item>());
+            by.get(area).add(it);
         }
-        if (all != null) {
-            box.addView(Ui.gap(c, 12));
-            TextView b = Ui.button(c, "Delete whole workout", Ui.HEART, false);
-            b.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    dlg.dismiss();
-                    all.run();
-                }
-            });
-            box.addView(b, Ui.matchWrap());
-        }
-        dlg.show();
+        List<Sheet.Item> out = new ArrayList<Sheet.Item>();
+        for (List<Sheet.Item> l : by.values()) out.addAll(l);
+        return out;
     }
 
     private static void add(Context c, Pages.Nav nav, List<Training.Entry> log, LocalDate day, String session) {
@@ -1299,7 +1329,7 @@ final class TrainPage {
             for (Training.Entry l : logged(log, day, session)) if (l.exercise.equals(x.id)) e = l;
             has.add(e);
         }
-        choose(c, nav, day, session, "Add an exercise", xs, has, null);
+        Sheet.pick(c, "Add an exercise", longDay(day) + ", " + Training.sessionName(session), items(c, nav, day, session, xs, has), true);
     }
 
     private static void edit(final Context c, final Pages.Nav nav, List<Training.Entry> log, final LocalDate day, final String session) {
@@ -1310,12 +1340,14 @@ final class TrainPage {
         }
         List<Training.Exercise> xs = new ArrayList<Training.Exercise>();
         for (Training.Entry e : has) xs.add(Training.exercise(e.exercise));
-        choose(c, nav, day, session, "Change an exercise", xs, has, new Runnable() {
+        List<Sheet.Item> items = items(c, nav, day, session, xs, has);
+        items.add(new Sheet.Item(R.drawable.ic_delete, Ui.HEART, "Delete whole workout", null, "Everything on this day", new Runnable() {
             @Override
             public void run() {
                 deleteAll(c, nav, has, day, session);
             }
-        });
+        }));
+        Sheet.pick(c, "Change an exercise", longDay(day) + ", " + Training.sessionName(session), items, true);
     }
 
     /** The numbers of one exercise on one day: new ones, or those of {@code old} to change or delete. */

@@ -80,7 +80,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         LinearLayout root = Ui.vbox(this);
         root.setBackgroundColor(Ui.BG);
 
-        // header: date navigation and settings
+        // header: date navigation and sync; Settings is in the More sheet
         LinearLayout header = Ui.hbox(this);
         int p = Ui.dp(this, 12);
         header.setPadding(p, Ui.dp(this, 10), p, Ui.dp(this, 4));
@@ -115,12 +115,6 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 sync();
             }
         }));
-        header.addView(iconButton(R.drawable.ic_settings, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this, SettingsActivity.class));
-            }
-        }));
         root.addView(header);
 
         // status strip
@@ -151,6 +145,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 Ui.dp(this, 66), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         np.bottomMargin = Ui.dp(this, 10);
         frame.addView(nav, np);
+        fab = Ui.hbox(this);
+        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 52), Gravity.BOTTOM | Gravity.END);
+        fp.setMargins(0, 0, Ui.dp(this, 16), Ui.dp(this, 88));
+        frame.addView(fab, fp);
         footer();
         setContentView(frame);
         // while the keyboard is open the footer would cover the box being typed in
@@ -160,7 +158,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 android.graphics.Rect r = new android.graphics.Rect();
                 frame.getWindowVisibleDisplayFrame(r);
                 int want = frame.getRootView().getHeight() - r.bottom > Ui.dp(MainActivity.this, 160) ? View.GONE : View.VISIBLE;
-                if (nav.getVisibility() != want) nav.setVisibility(want);
+                if (nav.getVisibility() != want) {
+                    nav.setVisibility(want);
+                    fab.setVisibility(want == View.VISIBLE && fab.getChildCount() > 0 ? View.VISIBLE : View.GONE);
+                }
             }
         });
         if (demoRun.running) {
@@ -204,6 +205,8 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private boolean preparingDemo;
     /** Scroll position to return to while stepping through days, -1 when none is pending. */
     private int wantedY = -1;
+    /** The page's one main action, floating above the footer. */
+    private LinearLayout fab;
     /** Where the Train page was left for a page inside it, and whether one is open. */
     private int trainY;
     private boolean insideTab;
@@ -528,7 +531,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
             ((LinearLayout) content).addView(banner, 0);
         }
         int p = Ui.dp(this, 16);
-        content.setPadding(p, Ui.dp(this, 4), p, Ui.dp(this, 92)); // the last card ends above the footer
+        content.setPadding(p, Ui.dp(this, 4), p, Ui.dp(this, action() == null ? 92 : 156)); // the last card ends above the footer and the button
         // keep the reading position when stepping through days (issue #6); the new content has no
         // height yet, so scroll after layout. A short day (no data) does not lose the position.
         final int y = wantedY >= 0 ? wantedY : scroll.getScrollY();
@@ -548,6 +551,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     /** The tabs, or inside a workout or the library only what belongs to that page. */
     private void footer() {
         nav.removeAllViews();
+        button();
         java.util.List<TrainPage.Act> acts = tab == Pages.TRAIN && data != null ? TrainPage.footer(this, data, this) : null;
         if (acts != null) {
             for (final TrainPage.Act a : acts) {
@@ -580,6 +584,119 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 showMore();
             }
         }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+    }
+
+    private void button() {
+        fab.removeAllViews();
+        final TrainPage.Act a = action();
+        fab.setVisibility(a == null ? View.GONE : View.VISIBLE);
+        if (a == null) return;
+        // tinted glass: the only filled button that floats, so it reads as the thing to do here
+        int ink = Ui.blend(a.color, 0xFF000000, 0.82f);
+        android.graphics.drawable.GradientDrawable glass = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] {Ui.alpha(Ui.blend(a.color, 0xFFFFFFFF, 0.24f), 0.94f), Ui.alpha(a.color, 0.92f)});
+        glass.setCornerRadius(Ui.dp(this, 26));
+        glass.setStroke(Ui.dp(this, 1), Ui.alpha(0xFFFFFFFF, 0.45f));
+        fab.setBackground(new android.graphics.drawable.LayerDrawable(new Drawable[] {glass, Ui.touch(this, 26)}));
+        fab.setElevation(Ui.dp(this, 10));
+        fab.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 20), 0);
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(a.icon);
+        icon.setImageTintList(ColorStateList.valueOf(ink));
+        fab.addView(icon, Ui.sized(this, 22, 22));
+        TextView t = Ui.text(this, a.label, 15, ink, Ui.MEDIUM);
+        t.setPadding(Ui.dp(this, 8), 0, 0, 0);
+        fab.addView(t);
+        fab.setContentDescription(a.label);
+        fab.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                a.run.run();
+            }
+        });
+    }
+
+    /** One main action per page, or null where a page is only for reading. */
+    private TrainPage.Act action() {
+        if (data == null) return null;
+        final Pages.Nav me = this;
+        switch (tab) {
+            case Pages.TRAIN:
+                return TrainPage.main(this, data, this);
+            case Pages.TODAY:
+                return new TrainPage.Act(R.drawable.ic_add, "Log", Ui.OXY, null, new Runnable() {
+                    @Override
+                    public void run() {
+                        logSheet();
+                    }
+                });
+            case Pages.READINESS:
+                return data.stress == null ? null : new TrainPage.Act(R.drawable.ic_add, "Log stress", Ui.READY, null, new Runnable() {
+                    @Override
+                    public void run() {
+                        Cards.logStress(MainActivity.this, me);
+                    }
+                });
+            case Pages.BODY:
+                return new TrainPage.Act(R.drawable.ic_add, "Log weight", Ui.OXY, null, new Runnable() {
+                    @Override
+                    public void run() {
+                        Cards.logWeight(MainActivity.this, me);
+                    }
+                });
+            case Pages.CAFFEINE:
+                return new TrainPage.Act(R.drawable.ic_add, "Log a drink", Pages.CAFFEINE_COLOR, null, new Runnable() {
+                    @Override
+                    public void run() {
+                        Pages.logDrink(MainActivity.this, me);
+                    }
+                });
+            case Pages.LIVE:
+                return new TrainPage.Act(R.drawable.ic_play, "Measure now", Ui.HEART, null, new Runnable() {
+                    @Override
+                    public void run() {
+                        live();
+                    }
+                });
+            case Pages.SCREEN:
+                return data.screens == null ? null : Cards.game(this, this, data.screens);
+            default:
+                return null;
+        }
+    }
+
+    /** Everything that is logged by hand, from the Overview. */
+    private void logSheet() {
+        final Pages.Nav me = this;
+        java.util.List<Sheet.Item> items = new java.util.ArrayList<Sheet.Item>();
+        items.add(new Sheet.Item(R.drawable.ic_caffeine, Pages.CAFFEINE_COLOR, "A drink", "Caffeine, counted from now", null, new Runnable() {
+            @Override
+            public void run() {
+                Pages.logDrink(MainActivity.this, me);
+            }
+        }));
+        items.add(new Sheet.Item(R.drawable.ic_train, TrainPage.COLOR, "A workout", "Today's session", null, new Runnable() {
+            @Override
+            public void run() {
+                go(Pages.TRAIN);
+                TrainPage.main(MainActivity.this, data, me).run.run();
+            }
+        }));
+        items.add(new Sheet.Item(R.drawable.ic_heart, Ui.OXY, "Your weight", null, null, new Runnable() {
+            @Override
+            public void run() {
+                Cards.logWeight(MainActivity.this, me);
+            }
+        }));
+        if (data.stress != null) {
+            items.add(new Sheet.Item(R.drawable.ic_readiness, Ui.READY, "Your stress", "How the day feels", null, new Runnable() {
+                @Override
+                public void run() {
+                    Cards.logStress(MainActivity.this, me);
+                }
+            }));
+        }
+        Sheet.pick(this, "What do you want to log?", null, items, false);
     }
 
     private void scrollTo(String tag) {
@@ -666,23 +783,24 @@ public final class MainActivity extends Activity implements RingManager.Listener
         gp.gravity = Gravity.CENTER_HORIZONTAL;
         gp.setMargins(0, 0, 0, Ui.dp(this, 10));
         list.addView(grab, gp);
-        for (int i = FOOTER_TABS; i < ORDER.length; i++) {
-            final int t = ORDER[i];
+        for (int i = FOOTER_TABS; i <= ORDER.length; i++) {
+            final int t = i < ORDER.length ? ORDER[i] : -1; // after the tabs: Settings
             LinearLayout row = Ui.hbox(this);
             row.setPadding(Ui.dp(this, 24), Ui.dp(this, 14), Ui.dp(this, 24), Ui.dp(this, 14));
             row.setBackground(Ui.touch(this, 0));
             ImageView icon = new ImageView(this);
-            icon.setImageResource(ICONS[t]);
-            icon.setImageTintList(ColorStateList.valueOf(COLORS[t]));
+            icon.setImageResource(t < 0 ? R.drawable.ic_settings : ICONS[t]);
+            icon.setImageTintList(ColorStateList.valueOf(t < 0 ? Ui.TEXT_2 : COLORS[t]));
             row.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
-            TextView label = Ui.text(this, LABELS[t], 16, t == tab ? COLORS[t] : Ui.TEXT, Ui.MEDIUM);
+            TextView label = Ui.text(this, t < 0 ? "Settings" : LABELS[t], 16, t == tab ? COLORS[t] : Ui.TEXT, Ui.MEDIUM);
             label.setPadding(Ui.dp(this, 18), 0, 0, 0);
             row.addView(label, Ui.weight(1));
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     sheet.dismiss();
-                    go(t);
+                    if (t < 0) startActivity(new Intent(MainActivity.this, SettingsActivity.class));
+                    else go(t);
                 }
             });
             list.addView(row, Ui.matchWrap());

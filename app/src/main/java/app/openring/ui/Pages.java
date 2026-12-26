@@ -215,15 +215,41 @@ public final class Pages {
         return box;
     }
 
+    private static final String[] DRINKS = {"Double espresso", "Pre-workout"};
+    private static final String PRE = "Bulk Nutrients Pre Workout 101, 1 serve (13.2 g)";
+    private static final int[] MG = {126, 272};
+
+    /** The drinks as a list to choose from. */
+    static void logDrink(final Context c, final Nav nav) {
+        List<Sheet.Item> items = new ArrayList<Sheet.Item>();
+        for (int i = 0; i < DRINKS.length; i++) {
+            final String note = i == 1 ? PRE : DRINKS[i];
+            final int mg = MG[i];
+            items.add(new Sheet.Item(app.openring.R.drawable.ic_caffeine, CAFFEINE_COLOR, DRINKS[i], mg + " mg of caffeine", null, new Runnable() {
+                @Override
+                public void run() {
+                    drank(c, nav, mg, note);
+                }
+            }));
+        }
+        Sheet.pick(c, "Log a drink", "Counted from now", items, true);
+    }
+
+    private static void drank(Context c, Nav nav, int mg, String note) {
+        app.openring.data.Caffeine.add(c, mg, note);
+        android.widget.Toast.makeText(c, "Logged. Your total for today is on the Caffeine page.", android.widget.Toast.LENGTH_SHORT).show();
+        saveAndRefresh(c, nav);
+    }
+
     /** One tap logging for the two usual drinks, plus undo. The log goes to the sync folder for Healthbase. */
     static View caffeineCard(final Context c, final Nav nav) {
         LinearLayout card = Ui.card(c);
         card.addView(Ui.caption(c, "Log caffeine now"));
         card.addView(Ui.gap(c, 10));
         LinearLayout row = Ui.hbox(c);
-        row.addView(drinkButton(c, nav, "Double espresso", "Double espresso", 126), Ui.weight(1));
+        row.addView(drinkButton(c, nav, DRINKS[0], DRINKS[0], MG[0]), Ui.weight(1));
         row.addView(Ui.gap(c, 0), new LinearLayout.LayoutParams(Ui.dp(c, 10), 1));
-        row.addView(drinkButton(c, nav, "Pre-workout", "Bulk Nutrients Pre Workout 101, 1 serve (13.2 g)", 272), Ui.weight(1));
+        row.addView(drinkButton(c, nav, DRINKS[1], PRE, MG[1]), Ui.weight(1));
         card.addView(row);
         TextView undo = Ui.text(c, "Undo last entry", 13, Ui.TEXT_3, Ui.REGULAR);
         undo.setPadding(0, Ui.dp(c, 12), 0, Ui.dp(c, 4));
@@ -245,9 +271,7 @@ public final class Pages {
         b.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                app.openring.data.Caffeine.add(c, mg, note);
-                android.widget.Toast.makeText(c, "Logged. The ring above is your total for today.", android.widget.Toast.LENGTH_SHORT).show();
-                saveAndRefresh(c, nav);
+                drank(c, nav, mg, note);
             }
         });
         return b;
@@ -1285,45 +1309,34 @@ public final class Pages {
         final Prefs p = Prefs.of(c);
         final java.util.Set<String> ex = p.screenExcluded();
         final List<String> pkgs = new ArrayList<String>();
-        List<String> labels = new ArrayList<String>();
+        final List<Sheet.Item> items = new ArrayList<Sheet.Item>();
         app.openring.data.Db db = app.openring.data.Db.get(c);
         // per day over the days app times are known (fewer than 10 right after installing 1.15)
         double since = db.appsStart();
         double days = since < 0 ? 10 : Math.max(1, Math.min(10, (System.currentTimeMillis() / 1000.0 - since) / 86400));
         for (java.util.Map.Entry<String, Double> e : app.openring.data.ScreenDays.recentApps(db, 10)) {
             pkgs.add(e.getKey());
-            labels.add(app.openring.data.ScreenUse.label(c, e.getKey()) + "  (" + span(e.getValue() / days) + " a day)");
+            items.add(new Sheet.Item(0, Ui.OXY, app.openring.data.ScreenUse.label(c, e.getKey()), span(e.getValue() / days) + " a day", null, null));
         }
         for (String x : ex) {
             if (pkgs.contains(x)) continue;
             pkgs.add(x);
-            labels.add(app.openring.data.ScreenUse.label(c, x) + "  (not used lately)");
+            items.add(new Sheet.Item(0, Ui.OXY, app.openring.data.ScreenUse.label(c, x), "Not used lately", null, null));
         }
         if (pkgs.isEmpty()) {
             android.widget.Toast.makeText(c, "No apps known yet. Use the phone a little and try again.", android.widget.Toast.LENGTH_LONG).show();
             return;
         }
-        final boolean[] checked = new boolean[pkgs.size()];
-        for (int i = 0; i < checked.length; i++) checked[i] = ex.contains(pkgs.get(i));
-        new android.app.AlertDialog.Builder(c)
-                .setTitle("Apps not to count")
-                .setMultiChoiceItems(labels.toArray(new String[0]), checked, new android.content.DialogInterface.OnMultiChoiceClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface dlg, int which, boolean on) {
-                        checked[which] = on;
-                    }
-                })
-                .setPositiveButton("Save", new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface dlg, int w) {
-                        List<String> out = new ArrayList<String>();
-                        for (int i = 0; i < checked.length; i++) if (checked[i]) out.add(pkgs.get(i));
-                        p.setScreenExcluded(out);
-                        nav.reload();
-                    }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+        for (int i = 0; i < items.size(); i++) items.get(i).on = ex.contains(pkgs.get(i));
+        Sheet.many(c, "Apps not to count", "Tick what should not count as screen time", items, new Runnable() {
+            @Override
+            public void run() {
+                List<String> out = new ArrayList<String>();
+                for (int i = 0; i < items.size(); i++) if (items.get(i).on) out.add(pkgs.get(i));
+                p.setScreenExcluded(out);
+                nav.reload();
+            }
+        });
     }
 
     /** "3h", "2h 30m" or "45m" for a goal in minutes. */

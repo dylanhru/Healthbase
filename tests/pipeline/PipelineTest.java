@@ -744,7 +744,7 @@ public class PipelineTest {
         // #27: a history from a newer app version
         byte[] newer = withVersion(dbBytes, 99);
         app.openring.data.Backup.Result rn = app.openring.data.Backup.read(ph, new java.io.ByteArrayInputStream(withDb(full, newer)));
-        check("newer version history is refused (#27)", !rn.ok && rn.message.contains("newer Open Ring"), rn.message);
+        check("newer version history is refused (#27)", !rn.ok && rn.message.contains("newer Healthbase"), rn.message);
         unchanged(ph, phoneEvents, otherKey, "after a newer version backup");
 
         // a healthy SQLite file that is not an Open Ring history

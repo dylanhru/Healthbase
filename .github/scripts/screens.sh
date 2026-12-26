@@ -24,7 +24,7 @@ adb logcat -c
 sleep 20   # let the launcher and Play services finish their start up work first
 
 # A slow emulator sometimes shows "<app> isn't responding" for a system app (the launcher, Play
-# services). It is not about Open Ring, but it would cover every screenshot: tap "Wait" until it is gone.
+# services). It is not about this app, but it would cover every screenshot: tap "Wait" until it is gone.
 system_dialog() { adb shell dumpsys window 2>/dev/null | grep -q "Application Not Responding"; }
 clear_dialogs() {
   for i in 1 2 3 4 5; do
@@ -128,6 +128,14 @@ adb shell input keyevent KEYCODE_BACK; adb shell input keyevent KEYCODE_BACK
 launch --ei tab 9 --ei train_view 1 --es day "$(date -d '2 days' +%F)"; shot train-planned
 launch --ei tab 0; sleep 2
 tap_text More;                            shot more 2
+adb shell input keyevent KEYCODE_BACK
+tap_text Log;                             shot log-sheet 2
+adb shell input keyevent KEYCODE_BACK
+launch --ei tab 9 --ei train_view 1 --es day "$(date -d 'yesterday' +%F)"; sleep 2
+tap_text "Add exercise";                  shot train-add 2
+adb shell input keyevent KEYCODE_BACK
+launch --ei tab 9; sleep 2; swipe_up
+tap_text 1;                               shot train-day 2
 adb shell input keyevent KEYCODE_BACK
 launch --es settings top;                   shot settings
 launch --es settings stages;                shot settings-stage-detail
