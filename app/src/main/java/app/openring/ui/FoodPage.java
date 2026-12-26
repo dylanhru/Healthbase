@@ -130,6 +130,8 @@ final class FoodPage {
         final EditText in = TrainPage.field(c, hint, "", type);
         in.setContentDescription(title);
         in.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        in.setHorizontallyScrolling(false); // a long note wraps, the keyboard keeps its Done key
+        in.setMaxLines(6);
         box.addView(in, Ui.matchWrap());
         box.addView(Ui.gap(c, 12));
         TextView save = Ui.button(c, "Save", COLOR, true);

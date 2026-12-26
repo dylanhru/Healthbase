@@ -34,9 +34,12 @@ public final class FoodLog {
         }
     }
 
+    /** Characters of one note, the same as in Healthbase on the Mac. */
+    static final int MAX_SAID = 2000;
+
     public static String clean(String said) {
         String s = said == null ? "" : said.replace('|', ' ').replaceAll("\\s+", " ").trim();
-        return s.length() > 300 ? s.substring(0, 300) : s;
+        return s.length() > MAX_SAID ? s.substring(0, MAX_SAID) : s;
     }
 
     /** Adds a note; lines Healthbase has had for long are dropped here. */

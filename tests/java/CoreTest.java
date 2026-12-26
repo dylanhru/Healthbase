@@ -2367,6 +2367,7 @@ public class CoreTest {
         shot = FoodLog.add(shot, 1000000000L, FoodLog.PHOTO);
         eq("the photo gets the id of its note", FoodLog.newest(shot), "p1000000001");
         check("a photo waits for the Mac", !FoodLog.entries(shot, photoMac).get(0).known() && !FoodLog.entries(shot, photoMac).get(1).known());
+        eq("a long food note is kept whole", FoodLog.clean(new String(new char[150]).replace("\0", "banana oats ")).length(), 1799);
         String own = FoodLog.add("", 1000000000L, " chicken burger, chips\n"), mac = FoodLog.HEAD + "\nl|chicken burger|500|700|Chicken burger\nl|chip|300|400|Chips\n";
         eq("csv for the Mac", FoodLog.toCsv(own), "id,logged,kcal,kcal_at,said\np1000000000,1000000,,0,chicken burger, chips\n");
         FoodLog.Entry e = FoodLog.entries(own, mac).get(0);
