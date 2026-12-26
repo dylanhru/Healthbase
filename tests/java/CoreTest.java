@@ -2195,6 +2195,7 @@ public class CoreTest {
         naps();
         caffeineFromMac();
         warmupTicks();
+        settingsScreen();
         trainingTimes();
         screens();
         sleepSounds();
@@ -2304,6 +2305,12 @@ public class CoreTest {
         List<NorthStar.Night> n = new ArrayList<NorthStar.Night>();
         for (int i = 0; i < count; i++) n.add(new NorthStar.Night(i, bed, wake, total));
         return n;
+    }
+
+    static void settingsScreen() {
+        eq("settings screen first", app.openring.core.SettingsScreen.pick(java.util.Arrays.asList("a.MainActivity", "a.ui.LongSettingsActivity", "a.SettingsActivity")), "a.SettingsActivity");
+        eq("else the main screen", app.openring.core.SettingsScreen.pick(java.util.Arrays.asList("a.PopupActivity", "a.MainActivity")), "a.MainActivity");
+        check("never a guess", app.openring.core.SettingsScreen.pick(java.util.Arrays.asList("a.PopupActivity")) == null);
     }
 
     /** The same examples as Healthbase's test_ticks.py. */

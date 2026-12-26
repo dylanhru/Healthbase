@@ -756,6 +756,45 @@ public final class SettingsActivity extends Activity implements RingManager.List
         parent.addView(Ui.gap(this, 6));
         parent.addView(Ui.text(this, "Opens the releases page in your browser, because this app has no internet access. "
                 + "A higher version number there means an update; installing it keeps your data.", 12, Ui.TEXT_3, Ui.REGULAR));
+        if (!"samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER)) return;
+        small(parent, "Open Auto Blocker", Ui.SLEEP, new Runnable() {
+            @Override
+            public void run() {
+                openAutoBlocker();
+            }
+        });
+        parent.addView(Ui.gap(this, 6));
+        parent.addView(Ui.text(this, "Samsung's Auto Blocker stops updates from outside its stores. Turn it off, install the update, then come back here and turn it on again.",
+                12, Ui.TEXT_3, Ui.REGULAR));
+    }
+
+    static final String BLOCKER = "com.samsung.android.rampart";
+
+    /** Samsung documents no address for this page: look for it on the phone, else open the security settings that hold it. */
+    void openAutoBlocker() {
+        java.util.List<String> names = new java.util.ArrayList<String>();
+        try {
+            android.content.pm.ActivityInfo[] all = getPackageManager().getPackageInfo(BLOCKER, android.content.pm.PackageManager.GET_ACTIVITIES).activities;
+            if (all != null) for (android.content.pm.ActivityInfo a : all) if (a.exported && a.permission == null) names.add(a.name);
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            // an older phone without it: the security settings below
+        }
+        String screen = app.openring.core.SettingsScreen.pick(names);
+        if (screen != null && opened(new Intent().setClassName(BLOCKER, screen))) return;
+        if (opened(new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) || opened(new Intent(android.provider.Settings.ACTION_SETTINGS))) {
+            toast("Tap Auto Blocker, or search for it at the top.");
+        } else {
+            toast("Open your phone's settings and search for Auto Blocker.");
+        }
+    }
+
+    private boolean opened(Intent i) {
+        try {
+            startActivity(i);
+            return true;
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            return false;
+        }
     }
 
     static final String RELEASES = "https://github.com/dylanhru/OpenRing/releases/latest";

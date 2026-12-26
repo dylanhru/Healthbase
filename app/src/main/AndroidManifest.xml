@@ -23,6 +23,8 @@
     <!-- App names for the list of apps not counted as screen time: Android 11 and newer only show
          an app the names of apps it declares interest in. Apps with a launcher icon are enough. -->
     <queries>
+        <!-- Samsung's Auto Blocker, to open its page from the updates card -->
+        <package android:name="com.samsung.android.rampart" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
