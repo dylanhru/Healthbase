@@ -155,6 +155,26 @@ public final class MainActivity extends Activity implements RingManager.Listener
         FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 52), Gravity.BOTTOM | Gravity.END);
         fp.setMargins(0, 0, Ui.dp(this, 16), Ui.dp(this, 88));
         frame.addView(fab, fp);
+        plus = new ImageView(this);
+        int in = Ui.dp(this, 14);
+        plus.setPadding(in, in, in, in);
+        plus.setImageResource(R.drawable.ic_add);
+        plus.setImageTintList(ColorStateList.valueOf(Ui.TEXT));
+        android.graphics.drawable.GradientDrawable round = Ui.rounded(Ui.blend(Ui.CARD, 0xFFFFFFFF, 0.16f), Ui.dp(this, 26));
+        round.setStroke(Ui.dp(this, 1), Ui.alpha(0xFFFFFFFF, 0.24f));
+        plus.setBackground(new android.graphics.drawable.LayerDrawable(new Drawable[] {round, Ui.touch(this, 26)}));
+        plus.setElevation(Ui.dp(this, 10));
+        plus.setContentDescription("Log something");
+        plus.setVisibility(View.GONE);
+        plus.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                logSheet();
+            }
+        });
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52), Gravity.BOTTOM | Gravity.END);
+        lp.setMargins(0, 0, Ui.dp(this, 16), Ui.dp(this, 88));
+        frame.addView(plus, lp);
         footer();
         setContentView(frame);
         // while the keyboard is open the footer would cover the box being typed in
@@ -167,6 +187,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 if (nav.getVisibility() != want) {
                     nav.setVisibility(want);
                     fab.setVisibility(want == View.VISIBLE && fab.getChildCount() > 0 ? View.VISIBLE : View.GONE);
+                    plus.setVisibility(want == View.VISIBLE && anything() ? View.VISIBLE : View.GONE);
                 }
             }
         });
@@ -213,6 +234,8 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private int wantedY = -1;
     /** The page's one main action, floating above the footer. */
     private LinearLayout fab;
+    /** Logs anything from any page: always in the same corner, the main action stands to its left. */
+    private ImageView plus;
     /** Where the Train page was left for a page inside it, and whether one is open. */
     private int trainY;
     private boolean insideTab;
@@ -552,7 +575,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
             ((LinearLayout) content).addView(banner, 0);
         }
         int p = Ui.dp(this, 16);
-        content.setPadding(p, Ui.dp(this, 4), p, Ui.dp(this, action() == null ? 92 : 156)); // the last card ends above the footer and the button
+        content.setPadding(p, Ui.dp(this, 4), p, Ui.dp(this, anything() || action() != null ? 156 : 92)); // the last card ends above the footer and the button
         // keep the reading position when stepping through days (issue #6); the new content has no
         // height yet, so scroll after layout. A short day (no data) does not lose the position.
         final int y = wantedY >= 0 ? wantedY : scroll.getScrollY();
@@ -610,6 +633,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private void button() {
         fab.removeAllViews();
         final TrainPage.Act a = action();
+        plus.setVisibility(anything() ? View.VISIBLE : View.GONE);
+        FrameLayout.LayoutParams at = (FrameLayout.LayoutParams) fab.getLayoutParams();
+        at.rightMargin = Ui.dp(this, anything() ? 78 : 16);
+        fab.setLayoutParams(at);
         fab.setVisibility(a == null ? View.GONE : View.VISIBLE);
         if (a == null) return;
         // tinted glass: the only filled button that floats, so it reads as the thing to do here
@@ -638,6 +665,11 @@ public final class MainActivity extends Activity implements RingManager.Listener
     }
 
     /** One main action per page, or null where a page is only for reading. */
+    /** Whether the round button shows; on Overview the main button already logs anything. */
+    private boolean anything() {
+        return data != null && tab != Pages.TODAY;
+    }
+
     private TrainPage.Act action() {
         if (data == null) return null;
         final Pages.Nav me = this;
@@ -712,6 +744,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         items.add(new Sheet.Item(R.drawable.ic_train, TrainPage.COLOR, "A workout", "Today's session", null, new Runnable() {
             @Override
             public void run() {
+                if (subPage() != null) TrainPage.back(MainActivity.this);
                 go(Pages.TRAIN);
                 TrainPage.main(MainActivity.this, data, me).run.run();
             }
@@ -730,6 +763,8 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 }
             }));
         }
+        TrainPage.Act game = data.screens == null ? null : Cards.game(this, this, data.screens);
+        if (game != null) items.add(new Sheet.Item(R.drawable.ic_screen, game.color, "Gaming time", game.label, null, game.run));
         Sheet.pick(this, "What do you want to log?", null, items, false);
     }
 

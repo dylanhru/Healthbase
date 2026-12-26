@@ -139,6 +139,14 @@ if on_screen "Sync now"; then echo "::error::pulling the sheet down did not clos
 adb shell input swipe 540 700 540 1500 4000 & sleep 3; shot pull 0; wait $!; sleep 4
 tap_text Log;                             shot log-sheet 2
 adb shell input keyevent KEYCODE_BACK
+# the round plus logs anything, also from a page with its own button
+launch --ei tab 9; sleep 2
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+set -- $(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep 'content-desc="Log something"' | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+if [ $# -ne 4 ]; then echo "::error::no plus button on Train"; exit 1; fi
+adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); shot log-anywhere 2
+on_screen "Your weight" || { echo "::error::the plus button did not open the log list"; exit 1; }
+adb shell input keyevent KEYCODE_BACK
 launch --ei tab 9 --ei train_view 1 --es day "$(date -d 'yesterday' +%F)"; sleep 2
 tap_text "Add exercise";                  shot train-add 2
 adb shell input keyevent KEYCODE_BACK
