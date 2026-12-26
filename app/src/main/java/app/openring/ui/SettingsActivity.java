@@ -153,7 +153,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
             root.addView(gamesCard);
             LinearLayout about = Ui.card(this);
             about.addView(Ui.caption(this, "About"));
-            about.addView(Ui.body(this, "Open Ring " + version() + ". Local first companion for the Oura Ring. Not affiliated with Oura Health. Not a medical device."));
+            about.addView(Ui.body(this, "Healthbase " + version() + ". Local first companion for the Oura Ring. Not affiliated with Oura Health. Not a medical device."));
             root.addView(about);
             scrollToSection();
             return;
@@ -355,7 +355,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         // ---- sync folder (healthbase) ----
         LinearLayout sync = Ui.card(this);
         sync.addView(Ui.caption(this, "Sync folder"));
-        sync.addView(Ui.body(this, "After every ring sync the daily CSV and the database are written into this folder. Share it with your computer (for example with Syncthing) and put the dashboard.html it builds back in the same folder: the All page shows it. Profile, goals and the screen time switches are kept the same in Healthbase, and the newest change wins."));
+        sync.addView(Ui.body(this, "After every ring sync the daily CSV and the database are written into this folder. Share it with your computer (for example with Syncthing) and put the dashboard.html it builds back in the same folder: the All page shows it. Profile, goals and the screen time switches are kept the same in Healthbase on your Mac, and the newest change wins."));
         final String dir = Prefs.of(this).syncDir();
         sync.addView(Ui.text(this, dir == null ? "No folder chosen" : "Folder: " + android.net.Uri.parse(dir).getLastPathSegment(), 12, Ui.TEXT_3, Ui.REGULAR));
         sync.addView(Ui.gap(this, 6));
@@ -444,7 +444,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
 
         LinearLayout about = Ui.card(this);
         about.addView(Ui.caption(this, "About"));
-        about.addView(Ui.body(this, "Open Ring " + version() + ". A local first companion for Oura Ring 3, 4 and 5. Protocol and algorithms ported from open_oura and open_health "
+        about.addView(Ui.body(this, "Healthbase " + version() + ". A local first companion for Oura Ring 3, 4 and 5. Built on the open source app Open Ring by busssard. Protocol and algorithms ported from open_oura and open_health "
                 + "(MIT, Thomas Marchand), with notes from ringverse, OpenStrap, BrightOura and the Gadgetbridge Ring 4 work. The Screen tab follows the idea of ScreenTime by Markus Fisch. Not affiliated with Oura Health. "
                 + "Not a medical device."));
         root.addView(about);
@@ -485,7 +485,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         card.removeAllViews();
         card.addView(Ui.caption(this, "Screen time"));
         card.addView(Ui.body(this, "When you used this phone (from unlocking until the screen goes off). It has its own tab (Screen) and helps the sleep analysis. "
-                + "Android only shares this after you switch on Open Ring under usage access in Android's settings. "
+                + "Android only shares this after you switch on Healthbase under usage access in Android's settings. "
                 + "It stays on this phone like everything else."));
         if (!p.demo() && !ScreenUse.supported()) {
             card.addView(Ui.gap(this, 6));
@@ -736,14 +736,25 @@ public final class SettingsActivity extends Activity implements RingManager.List
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         LinearLayout t = Ui.vbox(this);
         t.addView(Ui.text(this, "Installed version", 12, Ui.TEXT_3, Ui.REGULAR));
-        t.addView(Ui.text(this, "Open Ring " + version(), 18, Ui.TEXT, Ui.MEDIUM));
+        t.addView(Ui.text(this, "Healthbase " + version(), 18, Ui.TEXT, Ui.MEDIUM));
         LinearLayout.LayoutParams tl = Ui.weight(1);
         tl.setMargins(0, 0, Ui.dp(this, 8), 0);
         row.addView(t, tl);
-        TextView check = Ui.smallButton(this, "Check for updates", Ui.SLEEP);
-        check.setOnClickListener(new View.OnClickListener() {
+        parent.addView(row);
+        parent.addView(Ui.gap(this, 6));
+        boolean samsung = "samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER);
+        if (samsung) {
+            // its Auto Blocker stops the installation, so it comes first
+            action(parent, "1. Turn off Auto Blocker", Ui.SLEEP, new Runnable() {
+                @Override
+                public void run() {
+                    openAutoBlocker();
+                }
+            });
+        }
+        action(parent, (samsung ? "2. " : "") + "Check for updates", Ui.SLEEP, new Runnable() {
             @Override
-            public void onClick(View v) {
+            public void run() {
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES)));
                 } catch (android.content.ActivityNotFoundException e) {
@@ -751,21 +762,10 @@ public final class SettingsActivity extends Activity implements RingManager.List
                 }
             }
         });
-        row.addView(check);
-        parent.addView(row);
-        parent.addView(Ui.gap(this, 6));
+        parent.addView(Ui.gap(this, 8));
         parent.addView(Ui.text(this, "Opens the releases page in your browser, because this app has no internet access. "
-                + "A higher version number there means an update; installing it keeps your data.", 12, Ui.TEXT_3, Ui.REGULAR));
-        if (!"samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER)) return;
-        small(parent, "Open Auto Blocker", Ui.SLEEP, new Runnable() {
-            @Override
-            public void run() {
-                openAutoBlocker();
-            }
-        });
-        parent.addView(Ui.gap(this, 6));
-        parent.addView(Ui.text(this, "Samsung's Auto Blocker stops updates from outside its stores. Turn it off, install the update, then come back here and turn it on again.",
-                12, Ui.TEXT_3, Ui.REGULAR));
+                + "A higher version number there means an update; installing it keeps your data."
+                + (samsung ? " Afterwards, open Auto Blocker again and turn it back on." : ""), 12, Ui.TEXT_3, Ui.REGULAR));
     }
 
     static final String BLOCKER = "com.samsung.android.rampart";

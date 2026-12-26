@@ -52,7 +52,7 @@ public final class DataCheck {
         Prefs p = Prefs.of(c);
         Report r = new Report();
         StringBuilder t = new StringBuilder();
-        t.append("Open Ring data check\n");
+        t.append("Healthbase data check\n");
         t.append("Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append("), ")
                 .append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n');
         t.append("Ring ").append(mask(p.serial())).append(", hw ").append(p.hardware()).append(", fw ").append(p.firmware())

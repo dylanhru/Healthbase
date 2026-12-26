@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.util.*;
 import app.openring.core.training.Ticks;
 import app.openring.core.training.Training;
+import app.openring.core.training.WorkoutEdits;
 
 /**
  * Plain JVM tests for the protocol and analysis core. Vectors are the ones open_oura uses in its
@@ -2195,6 +2196,7 @@ public class CoreTest {
         naps();
         caffeineFromMac();
         warmupTicks();
+        workoutEdits();
         settingsScreen();
         trainingTimes();
         screens();
@@ -2305,6 +2307,27 @@ public class CoreTest {
         List<NorthStar.Night> n = new ArrayList<NorthStar.Night>();
         for (int i = 0; i < count; i++) n.add(new NorthStar.Night(i, bed, wake, total));
         return n;
+    }
+
+    /** The same examples as Healthbase's test_workout_edits.py. */
+    static void workoutEdits() {
+        java.time.ZoneId z = java.time.ZoneId.of("Europe/Zurich");
+        String day = "2026-12-22", rows = Training.CSV_HEAD + day + "T18:10:00,a,dip,8 8,0\n" + day + "T18:10:00,a,pullup,5,0\n";
+        List<Training.Entry> mac = Training.fromCsv(rows, z, true);
+        WorkoutEdits mine = new WorkoutEdits();
+        mine.put(mac.get(0), new int[] {9, 9}, 5, 2000, 0, z);
+        mine.put(mac.get(1), null, 0, 2000, 0, z);
+        String file = WorkoutEdits.HEAD + "applied,,,,,0\n" + day + ",a,dip,9 9,5,2000\n" + day + ",a,pullup,,0,2001\n";
+        eq("changes written like Healthbase", mine.toCsv(), file);
+        WorkoutEdits.apply(mac, WorkoutEdits.parse(file).edits, 0, z);
+        check("a change shows at once", mac.size() == 1 && mac.get(0).text().equals("9, 9 with 5 kg") && mac.get(0).mac);
+        mine.prune(2000);
+        check("taken changes are dropped", mine.edits.size() == 1 && mine.edits.get(0).sets == null);
+        mine.put(Training.fromCsv(rows, z, true).get(0), new int[] {7}, 0, 1500, 9000, z);
+        check("always newer than what was taken", mine.edits.get(1).at == 9001);
+        List<Training.Entry> own = Training.fromCsv(rows, z, false);
+        WorkoutEdits me = new WorkoutEdits(), theirs = WorkoutEdits.parse(file + "bad\n");
+        check("the other device's changes are taken once", me.take(own, theirs, z) && !me.take(own, theirs, z) && me.applied == 2001 && own.size() == 1 && own.get(0).best() == 9);
     }
 
     static void settingsScreen() {

@@ -69,7 +69,7 @@ public final class LogActivity extends Activity {
             @Override
             public void onClick(View v) {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                cm.setPrimaryClip(ClipData.newPlainText("Open Ring diagnostics", copyText));
+                cm.setPrimaryClip(ClipData.newPlainText("Healthbase diagnostics", copyText));
                 Toast.makeText(LogActivity.this, view == 2 ? "Copied. Note: raw events contain health values" : "Copied", Toast.LENGTH_LONG).show();
             }
         });

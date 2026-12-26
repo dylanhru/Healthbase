@@ -365,7 +365,7 @@ public final class SetupActivity extends Activity {
 
     void welcome() {
         LinearLayout l = page("Your ring, your phone",
-                "Open Ring reads your Oura Ring directly over Bluetooth and computes sleep, readiness, activity and body signals on this phone. "
+                "Healthbase reads your Oura Ring directly over Bluetooth and computes sleep, readiness, activity and body signals on this phone. "
                         + "No account, no cloud, no subscription. Your data never leaves the device unless you export it.");
         Charts.ScoreRing r = new Charts.ScoreRing(this, 86, "Ready", Ui.READY, true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 170), Ui.dp(this, 170));
@@ -545,7 +545,7 @@ public final class SetupActivity extends Activity {
         LinearLayout rcard = Ui.card(this);
         rcard.addView(Ui.h2(this, "Restore from a backup"));
         rcard.addView(Ui.gap(this, 4));
-        rcard.addView(Ui.body(this, "Moving to a new phone or reinstalling? Pick an Open Ring backup file (saved in Settings, Key and backup). "
+        rcard.addView(Ui.body(this, "Moving to a new phone or reinstalling? Pick a Healthbase backup file (saved in Settings, Key and backup). "
                 + "It restores the key and your settings, and a full backup also brings back all your history. A text file that "
                 + "only holds the key works too. If this phone already has newer history, the app asks before replacing it."));
         restoreStatus = Ui.text(this, "", 13, Ui.TEXT_2, Ui.REGULAR);

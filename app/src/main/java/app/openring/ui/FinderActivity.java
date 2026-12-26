@@ -579,7 +579,7 @@ public final class FinderActivity extends Activity implements SensorEventListene
         if (!demo && !Permissions.granted(this)) {
             bandText.setText("Not listening");
             String what = android.os.Build.VERSION.SDK_INT >= 31 ? "the Nearby devices permission"
-                    : "the Location permission (Android 11 and older ask for it to find Bluetooth devices; Open Ring has no internet and keeps no place)";
+                    : "the Location permission (Android 11 and older ask for it to find Bluetooth devices; Healthbase has no internet and keeps no place)";
             if (permissionBlocked) {
                 issue("To hear the ring, this app needs " + what + ". Android no longer asks, so switch it on in the app's settings.", "Open app settings", new Runnable() {
                     @Override

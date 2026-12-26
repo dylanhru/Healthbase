@@ -75,7 +75,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         }
         Window w = getWindow();
         w.setStatusBarColor(Ui.BG);
-        w.setNavigationBarColor(Ui.CARD);
+        w.setNavigationBarColor(Ui.BG);
 
         LinearLayout root = Ui.vbox(this);
         root.setBackgroundColor(Ui.BG);
@@ -141,21 +141,28 @@ public final class MainActivity extends Activity implements RingManager.Listener
         scroll.setVerticalScrollBarEnabled(false);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-        View edge = new View(this);
-        edge.setBackgroundColor(Ui.LINE);
-        root.addView(edge, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
-        nav = Ui.hbox(this);
-        nav.setBackgroundColor(Ui.blend(Ui.BG, Ui.CARD, 0.6f));
-        nav.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
-        for (int i = 0; i < FOOTER_TABS; i++) nav.addView(navItem(ORDER[i]), Ui.weight(1));
-        nav.addView(footerItem(R.drawable.ic_more, "More", new View.OnClickListener() {
+        // the footer floats over the page as a glass pill; on a tablet it stays as wide as on a phone
+        final android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        frame.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        nav = new GlassBar(this, scroll);
+        int side = Ui.dp(this, 6);
+        nav.setPadding(side, side, side, side);
+        FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 24), Ui.dp(this, 480)),
+                Ui.dp(this, 66), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        np.bottomMargin = Ui.dp(this, 10);
+        frame.addView(nav, np);
+        footer();
+        setContentView(frame);
+        // while the keyboard is open the footer would cover the box being typed in
+        frame.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
             @Override
-            public void onClick(View v) {
-                showMore();
+            public void onGlobalLayout() {
+                android.graphics.Rect r = new android.graphics.Rect();
+                frame.getWindowVisibleDisplayFrame(r);
+                int want = frame.getRootView().getHeight() - r.bottom > Ui.dp(MainActivity.this, 160) ? View.GONE : View.VISIBLE;
+                if (nav.getVisibility() != want) nav.setVisibility(want);
             }
-        }), Ui.weight(1));
-        root.addView(nav);
-        setContentView(root);
+        });
         if (demoRun.running) {
             // a preparation started before the phone was turned: show its progress again
             preparingDemo = true;
@@ -218,7 +225,6 @@ public final class MainActivity extends Activity implements RingManager.Listener
     void handleExtras(Intent i) {
         if (i == null) return;
         if (i.hasExtra("tab")) tab = i.getIntExtra("tab", tab);
-        TrainPage.show(i.getIntExtra("train_view", TrainPage.MAIN));
         if (i.getBooleanExtra("analysis", false)) Pages.analysisOpen = true;
         if (i.hasExtra("period")) Pages.analysisPeriod = i.getIntExtra("period", 1);
         String day = i.getStringExtra("day");
@@ -229,6 +235,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
             } catch (RuntimeException ignored) {
             }
         }
+        TrainPage.show(i.getIntExtra("train_view", TrainPage.MAIN), day != null && i.hasExtra("train_view") ? date : null);
         if (i.getBooleanExtra("demo", false)) startDemo(true);
         // screen test: open Settings at a card ("stages")
         String section = i.getStringExtra("settings");
@@ -521,7 +528,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
             ((LinearLayout) content).addView(banner, 0);
         }
         int p = Ui.dp(this, 16);
-        content.setPadding(p, Ui.dp(this, 4), p, p);
+        content.setPadding(p, Ui.dp(this, 4), p, Ui.dp(this, 92)); // the last card ends above the footer
         // keep the reading position when stepping through days (issue #6); the new content has no
         // height yet, so scroll after layout. A short day (no data) does not lose the position.
         final int y = wantedY >= 0 ? wantedY : scroll.getScrollY();
@@ -534,16 +541,50 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 if (scroll.getScrollY() >= y) wantedY = -1;
             }
         });
+        footer();
+        nav.invalidate();
+    }
+
+    /** The tabs, or inside a workout or the library only what belongs to that page. */
+    private void footer() {
+        nav.removeAllViews();
+        java.util.List<TrainPage.Act> acts = tab == Pages.TRAIN && data != null ? TrainPage.footer(this, data, this) : null;
+        if (acts != null) {
+            for (final TrainPage.Act a : acts) {
+                View item = footerItem(a.icon, a.label, a.color, false, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (a.run != null) a.run.run();
+                        else scrollTo(a.tag);
+                    }
+                });
+                nav.addView(item, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            }
+            return;
+        }
         boolean inFooter = false;
         for (int i = 0; i < FOOTER_TABS; i++) inFooter |= ORDER[i] == tab;
-        for (int i = 0; i < nav.getChildCount(); i++) {
-            LinearLayout item = (LinearLayout) nav.getChildAt(i);
-            // the last place is More: lit in the colour of the open tab when that tab lives in the sheet
-            boolean on = i < FOOTER_TABS ? ORDER[i] == tab : !inFooter;
-            int col = on ? COLORS[tab] : Ui.TEXT_3;
-            ((ImageView) item.getChildAt(0)).setImageTintList(ColorStateList.valueOf(col));
-            ((TextView) item.getChildAt(1)).setTextColor(col);
+        for (int i = 0; i < FOOTER_TABS; i++) {
+            final int t = ORDER[i];
+            nav.addView(footerItem(ICONS[t], LABELS[t], COLORS[t], t == tab, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    go(t);
+                }
+            }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         }
+        // the last place is More: lit in the colour of the open tab when that tab lives in the sheet
+        nav.addView(footerItem(R.drawable.ic_more, "More", inFooter ? Ui.TEXT_2 : COLORS[tab], !inFooter, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showMore();
+            }
+        }), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+    }
+
+    private void scrollTo(String tag) {
+        View part = scroll.findViewWithTag(tag);
+        if (part != null) scroll.smoothScrollTo(0, Math.max(0, part.getTop() - Ui.dp(this, 4)));
     }
 
     /** Every page starts with one goal for today; Train builds its own because it has a button. */
@@ -590,29 +631,22 @@ public final class MainActivity extends Activity implements RingManager.Listener
         return sb.toString();
     }
 
-    View navItem(final int i) {
-        return footerItem(ICONS[i], LABELS[i], new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                go(i);
-            }
-        });
-    }
-
-    private View footerItem(int iconRes, String label, View.OnClickListener l) {
+    /** An icon in its own colour over its name; the open one sits on a lighter piece of glass. */
+    private View footerItem(int iconRes, String label, int color, boolean on, View.OnClickListener l) {
         LinearLayout item = Ui.vbox(this);
-        item.setGravity(Gravity.CENTER_HORIZONTAL);
-        item.setMinimumHeight(Ui.dp(this, 48));
+        item.setGravity(Gravity.CENTER);
         ImageView icon = new ImageView(this);
         icon.setImageResource(iconRes);
-        icon.setImageTintList(ColorStateList.valueOf(Ui.TEXT_3));
+        icon.setImageTintList(ColorStateList.valueOf(color));
         item.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
-        TextView t = Ui.text(this, label, 11, Ui.TEXT_3, Ui.MEDIUM);
+        TextView t = Ui.text(this, label, 11, on ? color : Ui.TEXT, Ui.MEDIUM);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
         item.addView(t, Ui.matchWrap());
         item.setOnClickListener(l);
-        item.setBackground(Ui.touch(this, 14));
+        item.setSelected(on);
+        Drawable touch = Ui.touch(this, 27);
+        item.setBackground(on ? new android.graphics.drawable.LayerDrawable(new Drawable[] {Ui.rounded(Ui.alpha(0xFFFFFFFF, 0.13f), Ui.dp(this, 27)), touch}) : touch);
         return item;
     }
 
@@ -622,8 +656,8 @@ public final class MainActivity extends Activity implements RingManager.Listener
         sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout list = Ui.vbox(this);
         float r = Ui.dp(this, 28);
-        android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.CARD, 0);
-        bg.setCornerRadii(new float[] {r, r, r, r, 0, 0, 0, 0});
+        android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.alpha(Ui.blend(Ui.CARD, 0xFFFFFFFF, 0.07f), 0.96f), r);
+        bg.setStroke(Ui.dp(this, 1), Ui.alpha(0xFFFFFFFF, 0.16f));
         list.setBackground(bg);
         list.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 20));
         View grab = new View(this);
@@ -634,15 +668,14 @@ public final class MainActivity extends Activity implements RingManager.Listener
         list.addView(grab, gp);
         for (int i = FOOTER_TABS; i < ORDER.length; i++) {
             final int t = ORDER[i];
-            int col = t == tab ? COLORS[t] : Ui.TEXT_2;
             LinearLayout row = Ui.hbox(this);
             row.setPadding(Ui.dp(this, 24), Ui.dp(this, 14), Ui.dp(this, 24), Ui.dp(this, 14));
             row.setBackground(Ui.touch(this, 0));
             ImageView icon = new ImageView(this);
             icon.setImageResource(ICONS[t]);
-            icon.setImageTintList(ColorStateList.valueOf(col));
+            icon.setImageTintList(ColorStateList.valueOf(COLORS[t]));
             row.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
-            TextView label = Ui.text(this, LABELS[t], 16, col, Ui.MEDIUM);
+            TextView label = Ui.text(this, LABELS[t], 16, t == tab ? COLORS[t] : Ui.TEXT, Ui.MEDIUM);
             label.setPadding(Ui.dp(this, 18), 0, 0, 0);
             row.addView(label, Ui.weight(1));
             row.setOnClickListener(new View.OnClickListener() {
@@ -677,7 +710,17 @@ public final class MainActivity extends Activity implements RingManager.Listener
             }
         });
         list.addView(close, Ui.matchWrap());
-        sheet.setContentView(list);
+        FrameLayout around = new FrameLayout(this);
+        int edge = Ui.dp(this, 12);
+        around.setPadding(edge, 0, edge, Ui.dp(this, 10));
+        around.addView(list, new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels - 2 * edge, Ui.dp(this, 480)), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
+        around.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                sheet.dismiss();
+            }
+        });
+        sheet.setContentView(around);
         Window w = sheet.getWindow();
         w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
         w.setGravity(Gravity.BOTTOM);

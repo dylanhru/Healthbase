@@ -37,6 +37,7 @@ public final class AutoExport {
             write(c, tree, StressLog.CSV, "text/csv", 6);
             write(c, tree, Shared.FILE, "application/json", 7);
             write(c, tree, Workouts.WARM, "text/csv", 8);
+            write(c, tree, Workouts.EDITS, "text/csv", 9);
             write(c, tree, DB, "application/octet-stream", 1);
             return null;
         } catch (Exception e) {
@@ -69,6 +70,7 @@ public final class AutoExport {
             changed(c, tree, StressLog.CSV, "text/csv", 6);
             changed(c, tree, Shared.FILE, "application/json", 7);
             changed(c, tree, Workouts.WARM, "text/csv", 8);
+            changed(c, tree, Workouts.EDITS, "text/csv", 9);
             return null;
         } catch (Exception e) {
             return "log export failed: " + e;
@@ -93,7 +95,7 @@ public final class AutoExport {
         if (!new String(now.toByteArray(), StandardCharsets.UTF_8).equals(read(c, name))) write(c, tree, name, mime, kind);
     }
 
-    /** kind: 0 daily CSV, 1 database, 2 caffeine, 3 workouts, 4 weight, 5 gaming, 6 stress, 7 settings, 8 warm-up. */
+    /** kind: 0 daily CSV, 1 database, 2 caffeine, 3 workouts, 4 weight, 5 gaming, 6 stress, 7 settings, 8 warm-up, 9 changes to workouts logged on the Mac. */
     private static void write(Context c, Uri tree, String name, String mime, int kind) throws Exception {
         ContentResolver cr = c.getContentResolver();
         Uri file = find(cr, tree, name);
@@ -120,6 +122,7 @@ public final class AutoExport {
         else if (kind == 5) Screens.csv(c, os);
         else if (kind == 6) StressLog.csv(c, os);
         else if (kind == 8) Workouts.warmCsv(c, os);
+        else if (kind == 9) Workouts.editsCsv(c, os);
         else os.write(Shared.json(c).getBytes(StandardCharsets.UTF_8));
     }
 

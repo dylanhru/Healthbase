@@ -346,9 +346,9 @@ public final class NorthStar {
         boolean ring = ringHours <= 12, watch = watchHours <= 12;
         String both = "Wear the ring at night and the watch at the gym, so no part of the day is missing.";
         if (!ring && !watch) {
-            return new Star("Put on your watch or ring and sync it", "Neither has a reading from the last 12 hours.", "Open Open Ring once a day. The ring only hands over its data when it syncs.", 2);
+            return new Star("Put on your watch or ring and sync it", "Neither has a reading from the last 12 hours.", "Open Healthbase on your phone once a day. The ring only hands over its data when it syncs.", 2);
         }
-        if (!ring) return new Star("Sync your ring in Open Ring", "Your watch is up to date, your ring has nothing from the last 12 hours.", both, 1);
+        if (!ring) return new Star("Sync your ring in Healthbase on your phone", "Your watch is up to date, your ring has nothing from the last 12 hours.", both, 1);
         if (!watch) {
             return new Star("Wear your watch to your next workout", "Your ring is up to date, your watch has nothing from the last 12 hours. The watch follows your heart rate better while you move.", both, 1);
         }

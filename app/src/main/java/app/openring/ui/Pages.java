@@ -1078,8 +1078,8 @@ public final class Pages {
             LinearLayout card = Ui.card(c);
             card.addView(Ui.h2(c, "See when you use your phone"));
             card.addView(Ui.gap(c, 6));
-            card.addView(Ui.body(c, "Open Ring can show how long and when this phone's screen was on, next to your sleep, "
-                    + "and give it a score. For this, switch on Open Ring in Android's usage access list (the button takes you there). "
+            card.addView(Ui.body(c, "Healthbase can show how long and when this phone's screen was on, next to your sleep, "
+                    + "and give it a score. For this, switch on Healthbase in Android's usage access list (the button takes you there). "
                     + "Like everything else it stays on this phone."));
             card.addView(Ui.gap(c, 12));
             TextView allow = Ui.button(c, "Allow usage access", Ui.OXY, true);
@@ -1099,7 +1099,7 @@ public final class Pages {
         final app.openring.data.ScreenDays.Info in = d.screen;
         boolean today = d.date.equals(java.time.LocalDate.now());
         if (in == null || in.day == null) {
-            root.addView(infoCard(c, "Screen time", "No screen time known for this day. Open Ring has screen time from about a week "
+            root.addView(infoCard(c, "Screen time", "No screen time known for this day. Healthbase has screen time from about a week "
                     + "before you allowed usage access."));
             if (in != null) root.addView(screenRows(c, in, nav));
             return root;

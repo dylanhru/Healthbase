@@ -99,7 +99,7 @@ final class Devices {
         LinearLayout card = Ui.card(c);
         card.addView(Ui.caption(c, "Your devices"));
         card.addView(Ui.gap(c, 8));
-        card.addView(device(c, RING, "Oura Ring", "Bluetooth to this phone. Open Ring's three scores use the ring alone."));
+        card.addView(device(c, RING, "Oura Ring", "Bluetooth to this phone. Healthbase's three scores use the ring alone."));
         String sleep = Watch.newest(d.watchDays, "asleep_min"), steps = Watch.newest(d.watchDays, "steps");
         String text;
         if (sleep != null || steps != null) {

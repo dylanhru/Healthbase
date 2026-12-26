@@ -15,16 +15,19 @@ import java.util.List;
 
 import app.openring.core.training.Ticks;
 import app.openring.core.training.Training;
+import app.openring.core.training.WorkoutEdits;
 
 /**
  * The workout log. What is logged here stays in a private preferences file and goes to the sync
  * folder as open-ring-workouts.csv; workouts logged in Healthbase on the Mac are read from
- * healthbase-workouts.csv and only shown, never written back.
+ * healthbase-workouts.csv and stay the
+ * Mac's: a change made here goes to the Mac as a {@link WorkoutEdits} file and shows here at once.
  */
 public final class Workouts {
     private Workouts() {}
 
-    public static final String CSV = "open-ring-workouts.csv", MAC = "healthbase-workouts.csv", WARM = "open-ring-warmup.csv", MAC_WARM = "healthbase-warmup.csv";
+    public static final String CSV = "open-ring-workouts.csv", MAC = "healthbase-workouts.csv", WARM = "open-ring-warmup.csv", MAC_WARM = "healthbase-warmup.csv",
+            EDITS = "open-ring-workout-edits.csv", MAC_EDITS = "healthbase-workout-edits.csv";
     private static final String KEY = "log";
 
     private static SharedPreferences sp(Context c) {
@@ -46,10 +49,54 @@ public final class Workouts {
         store(c, log);
     }
 
-    /** Takes back an exercise ticked off on this phone today. */
-    public static synchronized void remove(Context c, String session, String exercise) {
+    /** Adds an exercise to a day that is over, at the time of that day's workout. */
+    public static synchronized void addOn(Context c, long at, String session, String exercise, int[] sets, double kg) {
         List<Training.Entry> log = own(c);
-        if (Training.remove(log, session, exercise, LocalDate.now(), ZoneId.systemDefault())) store(c, log);
+        Training.add(log, at, session, exercise, sets, kg, ZoneId.systemDefault());
+        store(c, log);
+    }
+
+    /** Changes a logged exercise of any day, or deletes it when {@code sets} is null. One from the Mac is changed there too. */
+    public static synchronized void change(Context c, Training.Entry e, int[] sets, double kg) {
+        ZoneId z = ZoneId.systemDefault();
+        if (e.mac) {
+            WorkoutEdits mine = edits(c);
+            mine.put(e, sets, kg, System.currentTimeMillis(), sp(c).getLong("edits_theirs", 0), z);
+            keep(c, mine);
+            return;
+        }
+        List<Training.Entry> log = own(c);
+        WorkoutEdits.apply(log, Collections.singletonList(new WorkoutEdits.Edit(Training.day(e, z).toString(), e.session, e.exercise, sets, kg, 1)), 0, z);
+        store(c, log);
+    }
+
+    private static WorkoutEdits edits(Context c) {
+        return WorkoutEdits.parse(sp(c).getString("edits", ""));
+    }
+
+    private static void keep(Context c, WorkoutEdits e) {
+        sp(c).edit().putString("edits", e.toCsv()).apply();
+    }
+
+    /** Takes over what was changed on the Mac. Reads the sync folder, so call it from a worker thread. */
+    public static void takeEdits(Context c) {
+        if (Prefs.of(c).demo()) return;
+        WorkoutEdits theirs = WorkoutEdits.parse(AutoExport.read(c, MAC_EDITS));
+        boolean changed;
+        synchronized (Workouts.class) {
+            WorkoutEdits mine = edits(c);
+            mine.prune(theirs.applied);
+            List<Training.Entry> log = own(c);
+            changed = mine.take(log, theirs, ZoneId.systemDefault());
+            if (changed) store(c, log);
+            keep(c, mine);
+            sp(c).edit().putLong("edits_theirs", theirs.applied).apply();
+        }
+        if (changed) AutoExport.logsSoon(c); // the answer, so the Mac can drop them
+    }
+
+    public static void editsCsv(Context c, OutputStream os) throws IOException {
+        os.write(edits(c).toCsv().getBytes(StandardCharsets.UTF_8));
     }
 
     /** The goal picked on the Train page. */
@@ -101,7 +148,9 @@ public final class Workouts {
     public static List<Training.Entry> load(Context c) {
         if (Prefs.of(c).demo()) return demo(LocalDate.now(), ZoneId.systemDefault());
         List<Training.Entry> log = own(c);
-        log.addAll(Training.fromCsv(AutoExport.read(c, MAC), ZoneId.systemDefault(), true));
+        List<Training.Entry> mac = Training.fromCsv(AutoExport.read(c, MAC), ZoneId.systemDefault(), true);
+        WorkoutEdits.apply(mac, edits(c).edits, 0, ZoneId.systemDefault());
+        log.addAll(mac);
         Collections.sort(log, new Comparator<Training.Entry>() {
             @Override
             public int compare(Training.Entry a, Training.Entry b) {

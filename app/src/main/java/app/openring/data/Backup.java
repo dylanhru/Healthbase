@@ -98,7 +98,7 @@ public final class Backup {
     }
 
     static final String DAMAGED = "The history in this backup is damaged, nothing was changed.";
-    static final String NEWER = "This backup comes from a newer Open Ring. Update the app first, nothing was changed.";
+    static final String NEWER = "This backup comes from a newer Healthbase. Update the app first, nothing was changed.";
     static final String NOT_OPENED = "The history in this backup could not be opened. Your history on this phone was kept, nothing was changed.";
     /** Re dating after a sync moves times by minutes, a sync adds hours. */
     static final double SLACK_S = 3600;
@@ -149,7 +149,7 @@ public final class Backup {
             } else {
                 json = new String(readAll(in, 1 << 20), StandardCharsets.UTF_8).trim();
             }
-            if (json == null) return fail(p, "This file is not an Open Ring backup.");
+            if (json == null) return fail(p, "This file is not a Healthbase backup.");
             p.o = json.startsWith("{") ? Json.parse(json) : null;
             p.key = Hex.parseKey(p.o != null ? p.o.optString("key", "") : json);
             if (p.key == null) return fail(p, p.o == null ? "No 32 character key found in this file." : "The backup holds no valid ring key.");

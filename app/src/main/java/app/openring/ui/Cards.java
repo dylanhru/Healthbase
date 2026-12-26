@@ -207,7 +207,7 @@ final class Cards {
         card.addView(legend(c, names, colors));
         card.addView(Ui.gap(c, 6));
         card.addView(Ui.text(c, "The last 14 days. Touch a bar to read it. Time with both screens on counts once. "
-                + (in.mac ? "The Mac part comes from Healthbase through the sync folder." : "Open Healthbase on your Mac and share the sync folder to add the Mac."), 12, Ui.TEXT_3, Ui.REGULAR));
+                + (in.mac ? "The Mac part comes from Healthbase on your Mac through the sync folder." : "Open Healthbase on your Mac and share the sync folder to add the Mac."), 12, Ui.TEXT_3, Ui.REGULAR));
         if (!in.macApps.isEmpty()) {
             card.addView(Ui.gap(c, 12));
             card.addView(Ui.caption(c, "On your Mac today"));
