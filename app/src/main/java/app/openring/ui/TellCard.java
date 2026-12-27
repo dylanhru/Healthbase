@@ -36,7 +36,7 @@ final class TellCard {
 
     static void open(final Context c, final Pages.Nav nav) {
         if (!Prefs.of(c).demo() && Prefs.of(c).syncDir() == null) {
-            Snack.show(c, Snack.WARN, "Your Mac does the sorting. Choose a sync folder in Settings first.");
+            Snack.show(c, Snack.WARN, "Choose a sync folder in Settings first.");
             return;
         }
         LinearLayout box = Ui.vbox(c);
