@@ -166,6 +166,7 @@ launch --ei tab 10; sleep 3; find_tap "Day before"; shot food-day-before 3
 swipe_up;                                 shot food-day-review 1
 launch --ei tab 10; sleep 3; find_tap "Why and how"; shot food-why 1
 launch --ei tab 1; sleep 3; swipe_up;       shot sleep-nap 1
+launch --ei tab 0; sleep 3; find_tap "Say what you ate[^\"]*"; shot today-tell 1
 # the bar after logging, and its Undo
 launch --ei tab 7; sleep 2
 tap_text "Log a drink"; sleep 1
