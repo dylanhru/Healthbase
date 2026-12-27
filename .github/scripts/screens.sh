@@ -131,22 +131,22 @@ tap_text() {
 }
 # scrolls down until something with this text or description is on screen, then taps it
 TALL=$(adb shell wm size | tr -d '\r' | grep -o '[0-9]*$' | tail -1)
-find_tap() {
-  low=
+find_tap() {   # find_tap text [sheet]: a sheet covers the footer, and a swipe beside it would close it
+  low= sheet=$2
   for i in 1 2 3 4 5 6 7 8; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
     set -- "$1" $(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
     if [ $# -eq 5 ]; then
       y=$(( ($3 + $5) / 2 ))
       # low on the screen the floating footer can lie over it: scroll a little first, and tap once it no longer moves
-      if [ $y -lt $(( TALL * 78 / 100 )) ] || [ "$y" = "$low" ]; then spot="$(( ($2 + $4) / 2 )) $y"; adb shell input tap $spot; return; fi
+      if [ $y -lt $(( TALL * 78 / 100 )) ] || [ "$y" = "$low" ] || [ -n "$sheet" ]; then spot="$(( ($2 + $4) / 2 )) $y"; adb shell input tap $spot; return; fi
       low=$y
       adb shell input swipe 30 1400 30 900 600; sleep 1
       continue
     fi
     swipe_up
   done
-  echo "::error::no '$1' found"; exit 1
+  echo "::error::no '$1' found"; DIRTY=1
 }
 find_tap "Set 1 of [^\"]*, change";        shot train-wheel 2
 adb shell input keyevent KEYCODE_BACK
@@ -155,7 +155,7 @@ launch --ei tab 9 --ei train_view 1; sleep 2
 swipe_up; swipe_up;                       shot train-sets 1
 launch --ei tab 9 --ei train_view 1; sleep 2
 find_tap "Timer for [^\"]*";              shot train-timer 2
-find_tap "Start set [0-9]*"; sleep 9; adb shell input tap $spot; shot train-timer-ask 1   # Stop is where Start was; a running clock cannot be searched
+find_tap "Start set [0-9]*" sheet; sleep 9; adb shell input tap $spot; shot train-timer-ask 1   # Stop is where Start was; a running clock cannot be searched
 adb shell input keyevent KEYCODE_BACK
 launch --ei tab 9 --ei train_view 3;       shot train-goal
 launch --ei tab 9; sleep 2
