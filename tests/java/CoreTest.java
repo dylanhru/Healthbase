@@ -2209,6 +2209,7 @@ public class CoreTest {
         combine();
         training();
         weeklyReview();
+        tellHealthbase();
         receipts();
         starsByDay();
         foodDay();
@@ -2415,6 +2416,21 @@ public class CoreTest {
         check("nothing came back yet", !Receipts.food(own, null, null, file).safe() && Receipts.food("", null, null, file).safe());
         check("a broken receipt confirms nothing", Receipts.confirmed("x\n" + file + "," + sha + ",soon", file, sha) == 0);
         check("all five goals can be shared", app.openring.core.SharedSettings.parse("{\"goal\": [4, 50]}").get("goal")[0] == 4 && !app.openring.core.SharedSettings.parse("{\"goal\": [5, 50]}").containsKey("goal"));
+    }
+
+    static void tellHealthbase() {
+        String own = TellLog.add(TellLog.add("", 1000000000L, "Eggs, 75 kilos | and\ndips"), 1000000000L, "Soup"), none = TellLog.add(own, 1000000001L, "  ");
+        eq("told: sent to the Mac", TellLog.toCsv(own), "id,logged,said\nt1000000000,1000000,Eggs, 75 kilos and dips\nt1000000001,1000000,Soup\n");
+        eq("told: nothing said, nothing kept", none, own);
+        List<TellLog.Note> n = TellLog.notes(own, null);
+        check("told: newest first and waiting", n.size() == 2 && n.get(0).said.equals("Soup") && n.get(1).state().equals("Waiting for your Mac to sort it"));
+        n = TellLog.notes(own, TellLog.HEAD + "\nt1000000000|done|Eggs, 8:00 AM; Weight 75 kg|Dip: say the sets\nt1000000001|wait||Claude took too long\nbroken|line\n");
+        eq("told: what was logged and what not", n.get(1).state(), "Logged: Eggs, 8:00 AM; Weight 75 kg\nNot logged: Dip: say the sets");
+        eq("told: a problem", n.get(0).state(), "Not sorted yet: Claude took too long");
+        String back = TellLog.takeBack(own, "t1000000000");
+        check("told: taken back here", TellLog.toCsv(back).contains("\nt1000000000,1000000,\n") && TellLog.notes(back, null).size() == 1);
+        check("told: taken back on the Mac", TellLog.notes(own, TellLog.HEAD + "\nt1000000001|gone||").size() == 1);
+        check("told: two weeks are kept", TellLog.notes(TellLog.add(own, 1000000000L + 15 * 86400000L, "Tea"), null).size() == 1);
     }
 
     static void weeklyReview() {

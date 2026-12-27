@@ -1,0 +1,56 @@
+package app.openring.data;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import app.openring.core.analysis.TellLog;
+
+/**
+ * Notes about anything. They go to the sync folder as open-ring-tell.csv; Healthbase on the Mac sorts them into the food,
+ * caffeine, weight and workout logs and answers in healthbase-told.txt. The app itself never contacts anything.
+ */
+public final class Tell {
+    private Tell() {}
+
+    public static final String CSV = "open-ring-tell.csv", FROM_MAC = "healthbase-told.txt";
+    private static final String KEY = "log", MAC_KEY = "mac";
+
+    private static SharedPreferences sp(Context c) {
+        return c.getApplicationContext().getSharedPreferences("openring_tell", Context.MODE_PRIVATE);
+    }
+
+    /** Takes over Healthbase's answer. Reads the sync folder, so call it from a worker thread. */
+    public static void take(Context c) {
+        if (Prefs.of(c).demo()) return;
+        String mac = AutoExport.read(c, FROM_MAC);
+        if (mac != null && mac.startsWith(TellLog.HEAD)) sp(c).edit().putString(MAC_KEY, mac).apply();
+    }
+
+    public static synchronized void add(Context c, String said) {
+        sp(c).edit().putString(KEY, TellLog.add(sp(c).getString(KEY, ""), System.currentTimeMillis(), said)).apply();
+    }
+
+    /** Healthbase deletes everything it logged from this note. */
+    public static synchronized void takeBack(Context c, String id) {
+        sp(c).edit().putString(KEY, TellLog.takeBack(sp(c).getString(KEY, ""), id)).apply();
+    }
+
+    /** Newest first. */
+    public static List<TellLog.Note> notes(Context c) {
+        if (Prefs.of(c).demo()) {
+            long now = System.currentTimeMillis();
+            String own = TellLog.add("", now - 3600000, "Coffee and two eggs at 8, weighed 74 kilos, 3 sets of 8 dips");
+            return TellLog.notes(own, TellLog.HEAD + "\n" + own.substring(0, own.indexOf('|')) + "|done|Coffee and two eggs, 8:00 AM; Weight 74 kg, 8:00 AM; Dip: 8, 8, 8|");
+        }
+        return TellLog.notes(sp(c).getString(KEY, ""), sp(c).getString(MAC_KEY, null));
+    }
+
+    static void csv(Context c, OutputStream os) throws IOException {
+        os.write(TellLog.toCsv(sp(c).getString(KEY, "")).getBytes(StandardCharsets.UTF_8));
+    }
+}

@@ -32,6 +32,7 @@ public final class AutoExport {
             write(c, tree, CSV, "text/csv", 0);
             write(c, tree, Caffeine.CSV, "text/csv", 2);
             write(c, tree, Food.CSV, "text/csv", 10);
+            write(c, tree, Tell.CSV, "text/csv", 13);
             write(c, tree, Workouts.CSV, "text/csv", 3);
             write(c, tree, Weights.CSV, "text/csv", 4);
             write(c, tree, Pressures.CSV, "text/csv", 11);
@@ -82,6 +83,7 @@ public final class AutoExport {
             Uri tree = Uri.parse(dir);
             changed(c, tree, Caffeine.CSV, "text/csv", 2);
             changed(c, tree, Food.CSV, "text/csv", 10);
+            changed(c, tree, Tell.CSV, "text/csv", 13);
             FoodPhotos.send(c);
             changed(c, tree, Workouts.CSV, "text/csv", 3);
             changed(c, tree, Weights.CSV, "text/csv", 4);
@@ -141,7 +143,7 @@ public final class AutoExport {
         return true;
     }
 
-    /** kind: 0 daily CSV, 1 database, 2 caffeine, 3 workouts, 4 weight, 5 gaming, 6 stress, 7 settings, 8 warm-up, 9 changes to workouts logged on the Mac, 10 food, 11 blood pressure, 12 morning appointments. */
+    /** kind: 0 daily CSV, 1 database, 2 caffeine, 3 workouts, 4 weight, 5 gaming, 6 stress, 7 settings, 8 warm-up, 9 changes to workouts logged on the Mac, 10 food, 11 blood pressure, 12 morning appointments, 13 notes to sort. */
     private static void write(Context c, Uri tree, String name, String mime, int kind) throws Exception {
         ContentResolver cr = c.getContentResolver();
         Uri file = find(cr, tree, name);
@@ -172,11 +174,12 @@ public final class AutoExport {
         else if (kind == 10) Food.csv(c, os);
         else if (kind == 11) Pressures.csv(c, os);
         else if (kind == 12) Mornings.csv(c, os);
+        else if (kind == 13) Tell.csv(c, os);
         else os.write(Shared.json(c).getBytes(StandardCharsets.UTF_8));
     }
 
     /** The logs kept by hand, as the person calls them, with their files and kinds. */
-    private static final Object[][] LOGS = {{"food", Food.CSV, 10}, {"caffeine", Caffeine.CSV, 2}, {"workouts", Workouts.CSV, 3}, {"weight", Weights.CSV, 4},
+    private static final Object[][] LOGS = {{"food", Food.CSV, 10}, {"what you told Healthbase", Tell.CSV, 13}, {"caffeine", Caffeine.CSV, 2}, {"workouts", Workouts.CSV, 3}, {"weight", Weights.CSV, 4},
             {"blood pressure", Pressures.CSV, 11}, {"stress", StressLog.CSV, 6}, {"games", Screens.GAMES, 5}, {"warm-ups", Workouts.WARM, 8}, {"changed workouts", Workouts.EDITS, 9}};
 
     /** Which logs the computer has confirmed and which still wait for it. Reads the sync folder, so call it from a worker thread. */
