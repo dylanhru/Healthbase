@@ -130,9 +130,10 @@ tap_text() {
   if [ $# -eq 5 ]; then adb shell input tap $(( ($2 + $4) / 2 )) $(( ($3 + $5) / 2 )); else echo "::error::no '$1' on screen"; exit 1; fi
 }
 # scrolls down until something with this text or description is on screen, then taps it
+spot="540 1200"
 TALL=$(adb shell wm size | tr -d '\r' | grep -o '[0-9]*$' | tail -1)
 find_tap() {   # find_tap text [sheet]: a sheet covers the footer, and a swipe beside it would close it
-  low= sheet=$2
+  low= sheet=${2:-}
   for i in 1 2 3 4 5 6 7 8; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
     set -- "$1" $(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
