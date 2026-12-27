@@ -21,11 +21,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 import app.openring.ble.RingManager;
 import app.openring.core.Hex;
 import app.openring.core.Protocol;
+import app.openring.core.SettingsFind;
 import app.openring.core.Texts;
 import org.json.JSONObject;
 
@@ -61,6 +64,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         scroll = s;
         s.setBackgroundColor(Ui.BG);
         root = Ui.vbox(this);
+        root.setFocusableInTouchMode(true); // so the keyboard waits for a tap into the search
         int p = Ui.dp(this, 16);
         root.setPadding(p, Ui.dp(this, 8), p, p);
         s.addView(root);
@@ -98,9 +102,11 @@ public final class SettingsActivity extends Activity implements RingManager.List
     /**
      * Cards in the order people use them (issue #14): updates and the ring first, things set once in
      * the middle, rare and risky actions last. Each card's main action is a big button, the rest small.
+     * One area shows at a time, picked with the chips on top. The search goes through all of them.
      */
     void build() {
         root.removeAllViews();
+        cards.clear();
         final Prefs p = Prefs.of(this);
         LinearLayout top = Ui.hbox(this);
         top.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -119,7 +125,8 @@ public final class SettingsActivity extends Activity implements RingManager.List
         top.addView(Ui.h1(this, "Settings"));
         root.addView(top);
         root.addView(Ui.gap(this, 8));
-        // jump chips: the page is long, these get you to a section in one tap
+        root.addView(searchField(), Ui.matchWrap());
+        root.addView(Ui.gap(this, 10));
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
         chips = Ui.hbox(this);
@@ -129,8 +136,10 @@ public final class SettingsActivity extends Activity implements RingManager.List
         status = Ui.text(this, RingManager.get(this).status(), 12, Ui.TEXT_2, Ui.REGULAR);
         root.addView(status);
         root.addView(Ui.gap(this, 8));
+        nothing = Ui.text(this, "", 14, Ui.TEXT_2, Ui.REGULAR);
+        nothing.setVisibility(View.GONE);
+        root.addView(nothing);
         if (p.demo()) {
-            hs.setVisibility(View.GONE);
             LinearLayout demo = Ui.card(this);
             demo.addView(Ui.caption(this, "Demo mode"));
             demo.addView(Ui.body(this, "You are looking at a made up person's data. Your own data (if any) is kept separately and untouched."));
@@ -143,31 +152,32 @@ public final class SettingsActivity extends Activity implements RingManager.List
                 }
             });
             root.addView(demo);
-            root.addView(updatesCard());
+            add(APP, updatesCard(), "version new release download");
             stagesCard = stageDetailCard(p);
-            root.addView(stagesCard);
+            add(SLEEP, stagesCard, "rem deep light stages night");
             morningsCard = Ui.card(this);
             fillMornings(morningsCard);
-            root.addView(morningsCard);
+            add(SLEEP, morningsCard, "wake up alarm meeting");
             bedCard = Ui.card(this);
             fillBed(bedCard);
-            root.addView(bedCard);
+            add(SLEEP, bedCard, "notification alert night");
             screenCard = Ui.card(this);
             fillScreenCard(p);
-            root.addView(screenCard);
+            add(SCREEN, screenCard, "limit usage minutes app video music");
             gamesCard = app.openring.ui.games.GamesActivity.settingsCard(this);
-            root.addView(gamesCard);
+            add(GAMES, gamesCard, "play");
             LinearLayout about = Ui.card(this);
             about.addView(Ui.caption(this, "About"));
             about.addView(Ui.body(this, "Healthbase " + version() + ". Local first companion for the Oura Ring. Not affiliated with Oura Health. Not a medical device."));
-            root.addView(about);
+            add(APP, about, "version licence privacy medical");
+            areaChips();
             scrollToSection();
             return;
         }
 
         // ---- updates ----
         LinearLayout updates = updatesCard();
-        root.addView(updates);
+        add(APP, updates, "version new release download");
 
         // ---- ring ----
         LinearLayout ring = Ui.card(this);
@@ -211,7 +221,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         LinearLayout.LayoutParams swl = Ui.matchWrap();
         swl.setMargins(0, Ui.dp(this, 10), 0, 0);
         ring.addView(sw, swl);
-        root.addView(ring);
+        add(RING, ring, "oura bluetooth connect battery background sync serial");
 
         // ---- profile ----
         LinearLayout prof = Ui.card(this);
@@ -240,30 +250,31 @@ public final class SettingsActivity extends Activity implements RingManager.List
                 reanalyse();
             }
         });
-        root.addView(prof);
+        addPressure(prof, p);
+        add(PROFILE, prof, "me body kilos calories gender hypotension dizzy");
 
         // ---- sleep stage detail ----
         stagesCard = stageDetailCard(p);
-        root.addView(stagesCard);
+        add(SLEEP, stagesCard, "rem deep light stages night");
 
         // ---- morning appointments ----
-        LinearLayout mornings = Ui.card(this);
-        fillMornings(mornings);
-        root.addView(mornings);
+        morningsCard = Ui.card(this);
+        fillMornings(morningsCard);
+        add(SLEEP, morningsCard, "wake up alarm meeting");
 
         // ---- bedtime reminder ----
         bedCard = Ui.card(this);
         fillBed(bedCard);
-        root.addView(bedCard);
+        add(SLEEP, bedCard, "notification alert night");
 
         // ---- screen time ----
         screenCard = Ui.card(this);
         fillScreenCard(p);
-        root.addView(screenCard);
+        add(SCREEN, screenCard, "limit usage minutes app video music");
 
         // ---- ring games (issue #15) ----
         gamesCard = app.openring.ui.games.GamesActivity.settingsCard(this);
-        root.addView(gamesCard);
+        add(GAMES, gamesCard, "play");
 
         // ---- measurements ----
         LinearLayout feat = Ui.card(this);
@@ -310,7 +321,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
                 readFromRing();
             }
         });
-        root.addView(feat);
+        add(RING, feat, "sensor oxygen spo2 pulse");
 
         // ---- key ----
         LinearLayout key = Ui.card(this);
@@ -349,7 +360,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         });
         key.addView(Ui.gap(this, 6));
         key.addView(Ui.text(this, "The backup holds your ring key in readable form. Keep it as private as the key itself.", 12, Ui.TEXT_3, Ui.REGULAR));
-        root.addView(key);
+        add(DATA, key, "restore password secret new phone save");
 
         // ---- data ----
         LinearLayout data = Ui.card(this);
@@ -366,7 +377,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
                 create("open-ring.db", "application/octet-stream", EXPORT_DB);
             }
         });
-        root.addView(data);
+        add(DATA, data, "download spreadsheet excel save");
 
         // ---- sync folder (healthbase) ----
         LinearLayout sync = Ui.card(this);
@@ -417,7 +428,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
                 }).start();
             }
         });
-        root.addView(sync);
+        add(DATA, sync, "syncthing mac computer dashboard healthbase");
 
         // ---- help ----
         LinearLayout help = Ui.card(this);
@@ -435,7 +446,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
                 reanalyse();
             }
         });
-        root.addView(help);
+        add(APP, help, "problem error support log");
 
         // ---- danger ----
         LinearLayout danger = Ui.card(this);
@@ -474,33 +485,183 @@ public final class SettingsActivity extends Activity implements RingManager.List
                 });
             }
         });
-        root.addView(danger);
+        add(DATA, danger, "remove erase reset forget new ring delete");
 
         LinearLayout about = Ui.card(this);
         about.addView(Ui.caption(this, "About"));
         about.addView(Ui.body(this, "Healthbase " + version() + ". A local first companion for Oura Ring 3, 4 and 5. Built on the open source app Open Ring by busssard. Protocol and algorithms ported from open_oura and open_health "
                 + "(MIT, Thomas Marchand), with notes from ringverse, OpenStrap, BrightOura and the Gadgetbridge Ring 4 work. The Screen tab follows the idea of ScreenTime by Markus Fisch. Not affiliated with Oura Health. "
                 + "Not a medical device."));
-        root.addView(about);
-        String[] sections = {"Updates", "Ring", "Profile", "Sleep stages", "Calendar", "Screen time", "Games", "Measurements", "Key and backup", "Export", "Help", "Careful", "About"};
-        View[] targets = {updates, ring, prof, stagesCard, mornings, screenCard, gamesCard, feat, key, data, help, danger, about};
-        for (int i = 0; i < sections.length; i++) {
-            final View t = targets[i];
-            TextView chip = Ui.button(this, sections[i], Ui.TEXT_2, false);
+        add(APP, about, "version licence privacy medical");
+        areaChips();
+        scrollToSection();
+    }
+
+    private static final String APP = "App", RING = "Ring", PROFILE = "Profile", SLEEP = "Sleep", SCREEN = "Screen time", GAMES = "Games", DATA = "Backup and data";
+    private static final String[] AREAS = {APP, RING, PROFILE, SLEEP, SCREEN, GAMES, DATA};
+    /** The area that shows, and what is typed into the search. Both stay when the page is built again. */
+    private String area = APP, typed = "";
+    private EditText search;
+    private TextView nothing;
+    private final List<Found> cards = new ArrayList<Found>();
+
+    /** A card, its area and other words people may look for it with. */
+    private static final class Found {
+        final String area, words;
+        final View card;
+
+        Found(String area, View card, String words) {
+            this.area = area;
+            this.card = card;
+            this.words = words;
+        }
+    }
+
+    private void add(String area, View card, String words) {
+        cards.add(new Found(area, card, words));
+        root.addView(card);
+    }
+
+    private View searchField() {
+        LinearLayout box = Ui.hbox(this);
+        box.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        box.setBackground(Ui.input(this));
+        android.widget.ImageView glass = new android.widget.ImageView(this);
+        glass.setImageResource(app.openring.R.drawable.ic_search);
+        glass.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.TEXT_2));
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22));
+        gl.setMargins(Ui.dp(this, 14), 0, 0, 0);
+        box.addView(glass, gl);
+        search = new EditText(this);
+        search.setText(typed);
+        search.setHint("Search settings");
+        search.setHintTextColor(Ui.TEXT_3);
+        search.setTextColor(Ui.TEXT);
+        search.setSingleLine(true);
+        search.setBackground(null);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        int pd = Ui.dp(this, 12);
+        search.setPadding(pd, pd, pd, pd);
+        box.addView(search, Ui.weight(1));
+        final android.widget.ImageView x = new android.widget.ImageView(this);
+        x.setImageResource(app.openring.R.drawable.ic_close);
+        x.setImageTintList(android.content.res.ColorStateList.valueOf(Ui.TEXT_2));
+        x.setContentDescription("Clear search");
+        x.setPadding(pd, pd, pd, pd);
+        x.setVisibility(typed.isEmpty() ? View.GONE : View.VISIBLE);
+        x.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                search.setText("");
+            }
+        });
+        box.addView(x, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                typed = s.toString();
+                x.setVisibility(typed.isEmpty() ? View.GONE : View.VISIBLE);
+                areaChips();
+            }
+        });
+        return box;
+    }
+
+    /** Everything a card says. What was typed into its fields is left out. */
+    private static void read(View v, StringBuilder out) {
+        if (v instanceof EditText) return;
+        if (v instanceof TextView) out.append(((TextView) v).getText()).append(' ');
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) read(g.getChildAt(i), out);
+        }
+    }
+
+    /** Shows the picked area, or every card the search finds, and draws the chips to match. */
+    private void areaChips() {
+        boolean finding = !typed.trim().isEmpty();
+        List<String> texts = new ArrayList<String>();
+        for (Found f : cards) {
+            StringBuilder s = new StringBuilder(f.area).append(' ').append(f.words).append(' ');
+            if (finding) read(f.card, s);
+            texts.add(s.toString());
+        }
+        boolean[] fits = SettingsFind.match(typed, texts);
+        boolean any = false;
+        chips.removeAllViews();
+        for (final String name : AREAS) {
+            int count = 0;
+            boolean there = false;
+            for (int i = 0; i < fits.length; i++) {
+                Found f = cards.get(i);
+                if (!f.area.equals(name)) continue;
+                there = true;
+                boolean shown = finding ? fits[i] : name.equals(area);
+                f.card.setVisibility(shown ? View.VISIBLE : View.GONE);
+                if (shown) count++;
+            }
+            if (!there) continue; // the demo has no ring
+            any |= count > 0;
+            boolean on = !finding && name.equals(area);
+            TextView chip = Ui.button(this, finding && count > 0 ? name + "  " + count : name, on ? Ui.ACTIVE : Ui.TEXT_2, false);
+            if (on) chip.setBackground(Ui.rounded(Ui.alpha(Ui.ACTIVE, 0.18f), Ui.dp(this, 24)));
+            chip.setSelected(on);
+            chip.setAlpha(finding && count == 0 ? 0.35f : 1);
             chip.setTextSize(13);
-            int ph = Ui.dp(this, 14), pv = Ui.dp(this, 7);
+            int ph = Ui.dp(this, 14), pv = Ui.dp(this, 9);
             chip.setPadding(ph, pv, ph, pv);
             chip.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    scroll.smoothScrollTo(0, t.getTop() - Ui.dp(SettingsActivity.this, 8));
+                    openArea(name);
                 }
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.setMargins(0, 0, Ui.dp(this, 8), 0);
             chips.addView(chip, lp);
         }
-        scrollToSection();
+        nothing.setVisibility(finding && !any ? View.VISIBLE : View.GONE);
+        nothing.setText("Nothing in Settings matches \u201c" + typed.trim() + "\u201d.");
+    }
+
+    private void openArea(String name) {
+        area = name;
+        if (typed.isEmpty()) areaChips();
+        else search.setText(""); // draws the chips too
+        ((android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(), 0);
+        search.clearFocus();
+        scroll.scrollTo(0, 0);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (typed.isEmpty()) super.onBackPressed();
+        else search.setText("");
+    }
+
+    private void addPressure(LinearLayout card, final Prefs p) {
+        LinearLayout.LayoutParams swl = Ui.matchWrap();
+        swl.setMargins(0, Ui.dp(this, 14), 0, 0);
+        Switch pressure = new Switch(this);
+        pressure.setText("I tend to have low blood pressure");
+        pressure.setTextColor(Ui.TEXT);
+        pressure.setChecked(p.lowBp());
+        pressure.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
+                p.setLowBp(on);
+            }
+        });
+        card.addView(pressure, swl);
+        card.addView(Ui.text(this, "Adds water and a snack before morning training, a note on standing up slowly, and smaller meals to your advice.", 12, Ui.TEXT_3, Ui.REGULAR));
     }
 
     private LinearLayout screenCard, gamesCard;
@@ -577,18 +738,6 @@ public final class SettingsActivity extends Activity implements RingManager.List
         card.addView(sounds, swl);
         card.addView(Ui.text(this, "A video or music app that plays for an hour or more without a touch, starts between 8 pm and 5 am, and is followed by an hour of "
                 + "leaving the phone alone, counts as sleep sounds. It is not screen time and not time awake.", 12, Ui.TEXT_3, Ui.REGULAR));
-        Switch pressure = new Switch(this);
-        pressure.setText("I tend to have low blood pressure");
-        pressure.setTextColor(Ui.TEXT);
-        pressure.setChecked(p.lowBp());
-        pressure.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
-                p.setLowBp(on);
-            }
-        });
-        card.addView(pressure, swl);
-        card.addView(Ui.text(this, "Adds water and a snack before morning training, a note on standing up slowly, and smaller meals to your advice.", 12, Ui.TEXT_3, Ui.REGULAR));
     }
 
     /** Reads new screen time and analyses the nights it touches, in the background. */
@@ -799,6 +948,8 @@ public final class SettingsActivity extends Activity implements RingManager.List
         String section = getIntent().getStringExtra("section");
         final View card = "stages".equals(section) ? stagesCard : "screen".equals(section) ? screenCard : "games".equals(section) ? gamesCard : "calendar".equals(section) ? morningsCard : "bed".equals(section) ? bedCard : null;
         if (card == null) return;
+        for (Found f : cards) if (f.card == card) area = f.area;
+        areaChips();
         scroll.post(new Runnable() {
             @Override
             public void run() {

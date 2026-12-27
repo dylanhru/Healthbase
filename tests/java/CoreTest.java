@@ -22,6 +22,16 @@ public class CoreTest {
         }
     }
 
+    static void settingsFind() {
+        List<String> cards = Arrays.asList("Sleep Morning appointments calendar wake up", "Screen time Daily goal in minutes", "Ring Find my ring batter\u00edes");
+        eq("search by words in any order", Arrays.toString(SettingsFind.match(" goal SCREEN ", cards)), "[false, true, false]");
+        eq("search ignores accents", Arrays.toString(SettingsFind.match("batteries", cards)), "[false, false, true]");
+        eq("an empty search fits all", Arrays.toString(SettingsFind.match("  ", cards)), "[true, true, true]");
+        for (String typo : new String[] {"calender", "calndar", "calenddar", "claendar"}) eq("typo " + typo, Arrays.toString(SettingsFind.match(typo, cards)), "[true, false, false]");
+        eq("too far off", Arrays.toString(SettingsFind.match("kalender", cards)), "[false, false, false]");
+        eq("short words must fit", Arrays.toString(SettingsFind.match("rong", cards)) + Arrays.toString(SettingsFind.match("rng", cards)), "[false, false, true][false, false, false]");
+    }
+
     static void eq(String name, Object a, Object b) {
         boolean ok = a == null ? b == null : a.equals(b);
         if (!ok) System.out.println("  expected " + b + " got " + a);
@@ -487,6 +497,7 @@ public class CoreTest {
     }
 
     public static void main(String[] args) throws Exception {
+        settingsFind();
         protocol();
         history();
         bundles();

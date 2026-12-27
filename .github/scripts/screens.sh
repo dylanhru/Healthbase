@@ -203,6 +203,8 @@ launch --ei tab 9; sleep 2; swipe_up
 tap_text 1;                               shot train-day 2
 adb shell input keyevent KEYCODE_BACK
 launch --es settings top;                   shot settings
+tap_text "Search settings"; adb shell input text calender; shot settings-search 2
+on_screen "MORNING APPOINTMENTS" || { echo "::error::the settings search did not find the calendar card"; exit 1; }
 launch --es settings stages;                shot settings-stage-detail
 # a made up calendar: the appointment at 8:00 counts, the one at 7:00 is marked as free
 Z=$(adb shell getprop persist.sys.timezone | tr -d '\r'); Z=${Z:-UTC}
