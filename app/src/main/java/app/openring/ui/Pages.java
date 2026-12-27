@@ -100,6 +100,7 @@ public final class Pages {
         fl.setMargins(0, Ui.dp(c, 12), 0, 0);
         rings.addView(find, fl);
         root.addView(rings);
+        root.addView(TellCard.card(c, nav));
         if (d.facts != null) root.addView(week(c, d, nav));
         root.addView(FoodPage.card(c, nav, app.openring.data.Food.entries(c), true));
         root.addView(caffeineCard(c, nav));

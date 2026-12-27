@@ -356,6 +356,11 @@ public final class MainActivity extends Activity implements RingManager.Listener
         TrainPage.show(i.getIntExtra("train_view", TrainPage.MAIN), day != null && i.hasExtra("train_view") ? date : null);
         if (i.getBooleanExtra("demo", false)) startDemo(true);
         // the shortcut on the app icon; taken out so a turned screen does not open it again
+        if (i.getBooleanExtra("tell", false)) {
+            i.removeExtra("tell");
+            tab = Pages.TODAY;
+            TellCard.open(this, this);
+        }
         if (i.getBooleanExtra("food", false)) {
             i.removeExtra("food");
             tab = Pages.FOOD;
@@ -899,6 +904,12 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private void logSheet() {
         final Pages.Nav me = this;
         java.util.List<Sheet.Item> items = new java.util.ArrayList<Sheet.Item>();
+        items.add(new Sheet.Item(R.drawable.ic_edit, TellCard.COLOR, "Tell Healthbase", "Anything, in your own words", null, new Runnable() {
+            @Override
+            public void run() {
+                TellCard.open(MainActivity.this, me);
+            }
+        }));
         items.add(new Sheet.Item(R.drawable.ic_camera, FoodPage.COLOR, "Food photo", "Take a picture, the calories follow later", null, new Runnable() {
             @Override
             public void run() {

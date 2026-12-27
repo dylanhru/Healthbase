@@ -186,6 +186,10 @@ if on_screen "Sync now"; then echo "::error::pulling the sheet down did not clos
 # pulling the page down shows the sign (the demo has nothing to sync)
 adb shell input swipe 540 700 540 1500 4000 & sleep 3; shot pull 0; wait $!; sleep 4
 tap_text Log;                             shot log-sheet 2
+tap_text "Tell Healthbase";               shot log-tell 3
+adb shell input keyevent KEYCODE_BACK; sleep 1
+if on_screen "Log it"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
+tap_text Log; sleep 2
 tap_text "Food or drink";                 shot log-food 3
 adb shell input keyevent KEYCODE_BACK; sleep 1
 if on_screen "Log food or drink"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi  # the first back only closed the keyboard

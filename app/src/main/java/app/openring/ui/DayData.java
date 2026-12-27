@@ -87,6 +87,7 @@ public final class DayData {
         try {
             app.openring.data.Caffeine.take(c);
             app.openring.data.Food.take(c);
+            app.openring.data.Tell.take(c);
             app.openring.data.Workouts.takeWarm(c);
             app.openring.data.Workouts.takeEdits(c);
             app.openring.data.Shared.take(c);
