@@ -65,13 +65,6 @@ def main():
         android:pathData="{fg}" />
 </vector>
 ''')
-    st = path(g, 12, 12.4, 10.6)
-    write("app/src/main/res/drawable/ic_stat_ring.xml", f'''<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <!-- notification icon: the ring with its infinity sign, white on transparent (tools/make_icon.py) -->
-    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
-        android:pathData="{st}" />
-</vector>
-''')
     big = path(g, 256, 258, 160, 1)
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <rect width="512" height="512" rx="112" fill="{HIGHLIGHT}"/>

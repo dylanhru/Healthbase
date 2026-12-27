@@ -12,6 +12,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 
 import app.openring.core.analysis.FoodLog;
+import app.openring.core.analysis.Receipts;
 
 /**
  * Food notes in the person's own words. They go to the sync folder as open-ring-food.csv; Healthbase on the Mac
@@ -21,7 +22,7 @@ public final class Food {
     private Food() {}
 
     public static final String CSV = "open-ring-food.csv", FROM_MAC = "healthbase-food.txt";
-    private static final String KEY = "log", MAC_KEY = "mac";
+    private static final String KEY = "log", MAC_KEY = "mac", RECEIPT = "received";
 
     private static SharedPreferences sp(Context c) {
         return c.getApplicationContext().getSharedPreferences("openring_food", Context.MODE_PRIVATE);
@@ -30,8 +31,19 @@ public final class Food {
     /** Takes over Healthbase's answer. Reads the sync folder, so call it from a worker thread. */
     public static void take(Context c) {
         if (Prefs.of(c).demo()) return;
-        String mac = AutoExport.read(c, FROM_MAC);
+        String mac = AutoExport.read(c, FROM_MAC), got = AutoExport.read(c, Receipts.FILE);
         if (mac != null && mac.startsWith(FoodLog.HEAD)) sp(c).edit().putString(MAC_KEY, mac).apply();
+        if (got != null) sp(c).edit().putString(RECEIPT, got).apply();
+    }
+
+    /** Which notes the computer has confirmed, from what was read last. */
+    public static Receipts.Food received(Context c) {
+        if (Prefs.of(c).demo()) {
+            Receipts.Food f = new Receipts.Food();
+            f.at = System.currentTimeMillis() / 1000 - 60;
+            return f;
+        }
+        return Receipts.food(sp(c).getString(KEY, ""), sp(c).getString(MAC_KEY, null), sp(c).getString(RECEIPT, null), CSV);
     }
 
     public static List<FoodLog.Entry> entries(Context c) {

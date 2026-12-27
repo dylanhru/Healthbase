@@ -152,7 +152,7 @@ final class Drag extends FrameLayout {
             View v = g.getChildAt(i);
             float cx = x + g.getScrollX() - v.getLeft(), cy = y + g.getScrollY() - v.getTop();
             if (v.getVisibility() != View.VISIBLE || cx < 0 || cy < 0 || cx >= v.getWidth() || cy >= v.getHeight()) continue;
-            if (v instanceof ViewGroup && taken((ViewGroup) v, cx, cy)) return true;
+            if (v instanceof ViewGroup ? taken((ViewGroup) v, cx, cy) : v.canScrollVertically(-1)) return true;
         }
         return false;
     }

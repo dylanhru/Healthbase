@@ -40,6 +40,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private static java.util.Map<String, String[]> seenLogs;
     private static java.util.List<app.openring.core.analysis.FoodLog.Entry> seenNotes;
     private ScrollView scroll;
+    private Pull pull;
     private TextView pageLabel, dateLabel, statusText;
     private ImageView before, after, back, forward;
     private ProgressBar statusBar;
@@ -158,12 +159,13 @@ public final class MainActivity extends Activity implements RingManager.Listener
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
-        root.addView(new Pull(this, scroll, new Runnable() {
+        pull = new Pull(this, scroll, new Runnable() {
             @Override
             public void run() {
                 sync();
             }
-        }), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        });
+        root.addView(pull, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         // the footer floats over the page as a glass pill; on a tablet it stays as wide as on a phone
         final android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
@@ -709,8 +711,14 @@ public final class MainActivity extends Activity implements RingManager.Listener
         nav.invalidate();
     }
 
+    /** Pages with data of the ring; the others have nothing to fetch from it. */
+    private static boolean ofRing(int t) {
+        return t == Pages.TODAY || t == Pages.SLEEP || t == Pages.READINESS || t == Pages.ACTIVITY || t == Pages.BODY || t == Pages.LIVE;
+    }
+
     /** The tabs, or inside a workout or the library only what belongs to that page. */
     private void footer() {
+        pull.allow(ofRing(tab));
         nav.removeAllViews();
         button();
         java.util.List<TrainPage.Act> acts = tab == Pages.TRAIN && data != null ? TrainPage.footer(this, data, this) : null;

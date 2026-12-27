@@ -19,13 +19,13 @@ def row(values):
 
 
 p = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-ex = ",\n".join("        " + row([x["id"], x["name"], x["kind"], "load" if x.get("load") else "", x["video"], x["by"], *x["cues"], x["fig"], x["photos"], x["photo_by"], x["start"], x["area"]]) for x in p["exercises"])
-ses = ",\n".join("        " + row([s["id"], s["name"], s["note"], s.get("area", "")]) for s in p["sessions"])
+ex = ",\n".join("        " + row([x["id"], x["name"], x["kind"], "load" if x.get("load") else "", x["video"], x["by"], *(x["cues"] or ["", "", ""]), x["fig"], x["photos"], x["photo_by"], x["start"], x["area"]]) for x in p["exercises"])
+ses = ",\n".join("        " + row([s["id"], s["name"], s["note"], s.get("area", ""), "main" if s.get("main") else ""]) for s in p["sessions"])
 items = ",\n".join("        {" + ", ".join(row(i) for i in s["items"]) + "}" for s in p["sessions"])
-goals = ",\n".join("        " + row([g["id"], g["name"], g["photo"], g["done"]]) for g in p["goals"])
+goals = ",\n".join("        " + row([g["id"], g["name"], g["photo"], g["done"], g.get("light", "short")]) for g in p["goals"])
 steps = ",\n".join("        {" + ", ".join(row([s["id"], s["target"], s["weight"], s["line"]]) for s in g["steps"]) + "}" for g in p["goals"])
 focus = ",\n".join("        {" + ", ".join(row(f) for f in g["focus"]) + "}" for g in p["goals"])
-drills = ",\n".join("        " + row([d["id"], d["name"], d["amount"], d["video"], d["start"], d["by"], d["cue"], d["group"]]) for d in p["drills"])
+drills = ",\n".join("        " + row([d["id"], d["name"], d["amount"], d["video"], d["start"], d["by"], d["cue"], d["group"], d.get("fig", "")]) for d in p["drills"])
 groups = ",\n".join("        " + row([g["id"], g["name"], g["area"]]) for g in p["warmup_groups"])
 areas = ",\n".join("        " + row([a["id"], a["name"]]) for a in p["areas"])
 warm = ",\n".join("        " + row(s["warmup"]) for s in p["sessions"])
@@ -35,12 +35,12 @@ OUT.write_text(f'''package app.openring.core.training;
 final class TrainingPlan {{
     private TrainingPlan() {{}}
 
-    /** id, name, exercise shown as its picture, words once it is reached. */
+    /** id, name, exercise shown as its picture, words once it is reached, session for a light day. */
     static final String[][] GOALS = {{
 {goals}
     }};
 
-    /** Per goal: exercise id, target (seconds or reps), share of the way in %, line (p planche, h handstand, b both). */
+    /** Per goal: exercise id, target (seconds or reps), share of the way in %, line (Training.covers says which lines a line proves). */
     static final String[][][] STEPS = {{
 {steps}
     }};
@@ -50,7 +50,7 @@ final class TrainingPlan {{
 {focus}
     }};
 
-    /** Warm-up drills: id, name, amount, video id, second the drill starts, video by, cue, group. */
+    /** Warm-up drills: id, name, amount, video id, second the drill starts, video by, cue, group, drawing or empty. */
     static final String[][] DRILLS = {{
 {drills}
     }};
@@ -70,7 +70,7 @@ final class TrainingPlan {{
 {warm}
     }};
 
-    /** id, name, note, the one area for all of it or empty. */
+    /** id, name, note, the one area for all of it or empty, "main" for a hard session. */
     static final String[][] SESSIONS = {{
 {ses}
     }};
@@ -80,7 +80,7 @@ final class TrainingPlan {{
 {items}
     }};
 
-    /** id, name, hold or reps, "load" when weight can be added, video id, video by, three cues, figure, number of photos, photo by, second the exercise starts in the video. */
+    /** id, name, hold, reps, min or done, "load" when weight can be added, video id, video by, three cues (or empty), figure, number of photos, photo by (empty: only a drawing), second the exercise starts in the video. */
     static final String[][] EXERCISES = {{
 {ex}
     }};

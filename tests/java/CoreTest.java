@@ -2197,6 +2197,8 @@ public class CoreTest {
         travel();
         combine();
         training();
+        weeklyReview();
+        receipts();
         northStar();
         naps();
         caffeineFromMac();
@@ -2232,7 +2234,7 @@ public class CoreTest {
         java.time.LocalDate mon = java.time.LocalDate.parse("2026-12-21");
         long t = mon.atTime(18, 0).atZone(z).toEpochSecond();
         for (Training.Exercise x : Training.all()) {
-            check("exercise complete: " + x.name, x.video.length() == 11 && x.by.length() > 0 && x.cues.length == 3 && x.photos >= 1 && x.photos <= 2 && x.photoBy.length() > 0);
+            check("exercise complete: " + x.name, (x.video.isEmpty() || x.video.length() == 11) && x.by.isEmpty() == x.video.isEmpty() && (x.cues.length == 3 || x.cues.length == 0) && x.photos >= 1 && x.photos <= 2);
             for (String part : x.figure.split(";")) {
                 String[] n = part.split(" ");
                 boolean head = n[0].equals("h") || n[0].equals("j");
@@ -2248,7 +2250,7 @@ public class CoreTest {
         check("weight", Training.parseKg("") == 0 && Training.parseKg("7,5") == 7.5 && Double.isNaN(Training.parseKg("-1")) && Double.isNaN(Training.parseKg("x")));
 
         Training.Goal pl = Training.goal("planche"), hs = Training.goal("handstand"), both = Training.goal("hs2planche");
-        check("three goals, the first for an unknown id", Training.goals().size() == 3 && Training.goal("?") == pl);
+        check("five goals, the first for an unknown id", Training.goals().size() == 5 && Training.goal("?") == pl);
         for (Training.Goal g : Training.goals()) {
             int sum = 0;
             for (Training.Step s : g.steps) sum += s.weight;
@@ -2262,7 +2264,7 @@ public class CoreTest {
             java.util.Set<String> seen = new java.util.HashSet<String>();
             String at = "";
             for (String[] it : Training.items(s[0])) {
-                String here = Training.area(s[0], Training.exercise(it[0].equals("skill") ? "lean" : it[0]));
+                String here = it[0].equals("skill") ? Training.skillArea(s[0]) : Training.area(s[0], Training.exercise(it[0]));
                 check("session " + s[0] + " visits " + here + " once", here.equals(at) ? here.length() > 0 : seen.add(here));
                 at = here;
             }
@@ -2313,6 +2315,78 @@ public class CoreTest {
         check("the Mac's CSV with 60.0 kg", Training.fromCsv("ts,session,exercise,sets,kg\n2026-12-22T18:00:00,b,squat,8 6,60.0\n", z, true).get(0).text().equals("8, 6 with 60 kg"));
     }
 
+    private static void week(List<Training.Entry> log, long start, int dip, int pull, java.time.ZoneId z) {
+        for (int d = 0; d < 5; d += 2) {
+            Training.add(log, start + d * 86400L, "a", "dip", new int[] {dip, dip, dip, dip}, 0, z);
+            Training.add(log, start + d * 86400L, "a", "pullup", new int[] {pull, pull, pull, pull}, 0, z);
+        }
+    }
+
+    private static String aim(String id, int sets, int lo, int hi, int[] last, double kg, int step) {
+        Training.Target t = Training.targets(Training.exercise(id), sets, lo, hi, new Training.Entry(0, "a", id, last, kg, false), false, step);
+        return Training.join(t.sets, " ") + " with " + Training.kg(t.kg);
+    }
+
+    /** The same examples as Healthbase's test_weekly_review_adjusts_the_next_week and test_ring_goals. */
+    static void receipts() {
+        String own = FoodLog.add("", 1000000000L, "One banana"), file = "open-ring-food.csv", sha = "652c8c2d590e94d42ada5bf36b5be5ed95d5dbca0c6ce0c8b5b4af01bf4e87b6";
+        eq("the same fingerprint as on the Mac", Receipts.fingerprint(FoodLog.toCsv(own)), sha);
+        String got = "file,sha256,at\n" + file + "," + sha + ",1000100\n";
+        Receipts.Food f = Receipts.food(own, null, got, file);
+        check("the receipt confirms every note", f.safe() && f.at == 1000100 && f.title(1).equals("Your entry is on your computer"));
+        String two = FoodLog.add(own, 1000060000L, "Soup"), mac = FoodLog.HEAD + "\ne|p1000000000|1000000|80|120|0|Banana||One banana\n";
+        f = Receipts.food(two, mac, got, file);
+        check("a new note waits", !f.safe() && f.at == 0 && f.waiting.size() == 1 && f.waiting.contains("p1000060000") && f.since == 1000060);
+        eq("one entry waits", f.title(2), "1 entry waits for your computer");
+        check("after a day it says where to look", !f.text(1000100).contains("Syncthing") && f.text(1100100).contains("Syncthing"));
+        String changed = FoodLog.change(own, FoodLog.entries(own, mac).get(0), 90, 1000200);
+        f = Receipts.food(changed, mac, got, file);
+        check("a correction waits", !f.safe() && f.waiting.isEmpty() && f.change);
+        f = Receipts.food(own, mac, null, file);
+        check("an older Healthbase without receipts", f.safe() && f.at == 0);
+        check("nothing came back yet", !Receipts.food(own, null, null, file).safe() && Receipts.food("", null, null, file).safe());
+        check("a broken receipt confirms nothing", Receipts.confirmed("x\n" + file + "," + sha + ",soon", file, sha) == 0);
+        check("all five goals can be shared", app.openring.core.SharedSettings.parse("{\"goal\": [4, 50]}").get("goal")[0] == 4 && !app.openring.core.SharedSettings.parse("{\"goal\": [5, 50]}").containsKey("goal"));
+    }
+
+    static void weeklyReview() {
+        java.time.ZoneId z = java.time.ZoneId.of("Australia/Perth");
+        java.time.LocalDate mon = java.time.LocalDate.parse("2026-12-21");
+        long t = mon.atTime(18, 0).atZone(z).toEpochSecond(), w = 7 * 86400L;
+        eq("review: more on every set", aim("dip", 4, 6, 12, new int[] {8, 8, 7, 7}, 10, 2), "9 9 8 8 with 10");
+        eq("review: repeat", aim("dip", 4, 6, 12, new int[] {8, 8, 7, 7}, 10, 0), "8 8 7 7 with 10");
+        eq("review: lighter", aim("dip", 4, 6, 12, new int[] {8, 8, 7, 7}, 20, -1), "8 8 7 7 with 17.5");
+        eq("review: fewer reps", aim("dip", 4, 6, 12, new int[] {10, 10, 10, 10}, 0, -1), "9 9 9 9 with 0");
+        eq("review: a bigger step", aim("benchpress", 4, 6, 10, new int[] {10, 10, 10, 10}, 60, 2), "6 6 6 6 with 65");
+        List<Training.Entry> log = new ArrayList<Training.Entry>();
+        eq("review: nothing yet", Training.review(log, mon, z).mode, "first");
+        week(log, t, 8, 6, z);
+        eq("review: the first week still runs", Training.review(log, mon.plusDays(5), z).mode, "first");
+        Training.Review r = Training.review(log, mon.plusWeeks(1), z);
+        check("review: all new", r.mode.equals("same") && r.days == 3 && r.rows.size() == 2 && r.rows.get(0).gain == Training.Change.NEW && r.why.contains("2 new"));
+        week(log, t + w, 10, 6, z);
+        r = Training.review(log, mon.plusWeeks(2), z);
+        check("review: more", r.mode.equals("more") && r.rows.get(0).gain == 1 && r.rows.get(0).step == 2 && r.rows.get(1).gain == 0 && r.rows.get(1).step == 1);
+        eq("review: why", r.why, "You did 3 full sessions last week. Exercises: 1 went up, 1 stayed the same. What went up now goes up on every set.");
+        check("review: step", Training.stepOf(log, mon.plusWeeks(2), r, "dip", z) == 2 && Training.stepOf(log, mon.plusWeeks(2), r, "squat", z) == 1);
+        week(log, t + 2 * w, 7, 4, z);
+        r = Training.review(log, mon.plusWeeks(3), z);
+        check("review: lighter week", r.mode.equals("lighter") && r.rows.get(0).step == -1 && r.rows.get(1).step == -1);
+        Training.add(log, t + 3 * w, "a", "dip", new int[] {6, 6, 6, 6}, 0, z);
+        check("review: grows again once done", Training.stepOf(log, mon.plusWeeks(3).plusDays(2), r, "dip", z) == 1);
+        eq("review: easy week", Training.review(log, mon.plusWeeks(5), z).mode, "easy");
+        Training.Goal ring = Training.goal("ringmu"), cross = Training.goal("cross");
+        check("ring goals", ring.steps.length == 9 && cross.steps.length == 9 && Training.currentStep(ring, best("ringmu", 1)) == 8 && Training.currentStep(cross, best("cross", 3)) == 9);
+        List<Training.Entry> none = new ArrayList<Training.Entry>();
+        check("ring sessions", Training.recommend(none, mon, ring, false, null, 0, z).session.startsWith("r") && Training.recommend(none, mon, ring, true, null, 0, z).session.equals("rshort"));
+        Training.add(none, t, "free", "swim", new int[] {40}, 2, z);
+        Training.add(none, t, "free", "bandstretch", new int[] {1}, 0, z);
+        check("a free workout does not replace the plan", Training.recommend(none, mon, ring, false, null, 0, z).session.startsWith("r"));
+        eq("amounts", none.get(0).text() + ", " + none.get(1).text(), "40 min, 2 km, Done");
+        Training.Sum s = Training.sum(none, mon, mon.plusDays(1), z);
+        check("cardio minutes", s.cardio == 40 && s.reps == 0 && s.hold == 0);
+    }
+
     static List<NorthStar.Night> nights(int count, int bed, int wake, int total) {
         List<NorthStar.Night> n = new ArrayList<NorthStar.Night>();
         for (int i = 0; i < count; i++) n.add(new NorthStar.Night(i, bed, wake, total));
@@ -2354,7 +2428,7 @@ public class CoreTest {
         java.util.Map<String, long[]> mac = Ticks.parse("day,drill,done,at\n2026-12-26,u-hang,0,1500\n2026-12-26,w-circles,1,99999\n", day);
         check("the newest tick wins, never from the future", Ticks.merge(phone, mac, 5000) && !Ticks.merge(phone, mac, 5000));
         eq("written back", Ticks.toCsv(phone, day), "day,drill,done,at\n2026-12-26,u-hang,0,1500\n2026-12-26,w-circles,1,5000\n");
-        check("goal is shared", app.openring.core.SharedSettings.parse("{\"goal\": [2, 50], \"excluded_apps\": \"a.b,c.d\"}").get("goal")[0] == 2 && Training.goals().size() == 3);
+        check("goal is shared", app.openring.core.SharedSettings.parse("{\"goal\": [2, 50], \"excluded_apps\": \"a.b,c.d\"}").get("goal")[0] == 2 && Training.goals().size() == 5);
     }
 
     /** The same examples as Healthbase's test_food.py. */

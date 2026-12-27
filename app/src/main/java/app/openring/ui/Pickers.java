@@ -262,6 +262,102 @@ final class Pickers {
         return s;
     }
 
+    /** Kinds of numbers with their own wheels. */
+    static final int SECONDS = 0, MINUTES = 1, REPS = 2, KG = 3, KM = 4;
+
+    interface Amount {
+        void picked(double value);
+    }
+
+    /** Minutes and seconds, hours and minutes, repetitions, or a weight or distance with its part after the point. */
+    static final class Wheels extends LinearLayout {
+        private final int kind;
+        private final NumberPicker a, b;
+
+        Wheels(Context c, int kind, double value) {
+            super(c);
+            this.kind = kind;
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER);
+            int whole = (int) value;
+            if (kind == REPS) {
+                a = wheel(c, 1, Math.max(100, whole), null, "Reps");
+                a.setValue(Math.max(1, whole));
+                b = null;
+                add(a, "reps");
+            } else if (kind == SECONDS || kind == MINUTES) {
+                a = wheel(c, 0, 10, null, kind == SECONDS ? "Minutes" : "Hours");
+                b = wheel(c, 0, 59, null, kind == SECONDS ? "Seconds" : "Minutes");
+                a.setValue(whole / 60);
+                b.setValue(whole % 60);
+                add(a, kind == SECONDS ? "min" : "h");
+                add(b, kind == SECONDS ? "s" : "min");
+            } else {
+                boolean kg = kind == KG;
+                a = wheel(c, 0, 500, null, kg ? "Kilograms" : "Kilometres");
+                b = wheel(c, 0, kg ? 3 : 9, kg ? new String[] {".0", ".25", ".5", ".75"} : tenths(), "Part");
+                int parts = (int) Math.round(value * (kg ? 4 : 10));
+                a.setValue(parts / (kg ? 4 : 10));
+                b.setValue(parts % (kg ? 4 : 10));
+                add(a, "");
+                add(b, kg ? "kg" : "km");
+            }
+        }
+
+        private void add(NumberPicker p, String unit) {
+            addView(p, new LayoutParams(Ui.dp(getContext(), 84), LayoutParams.WRAP_CONTENT));
+            if (!unit.isEmpty()) {
+                TextView t = Ui.text(getContext(), unit, 16, Ui.TEXT_2, Ui.REGULAR);
+                t.setPadding(Ui.dp(getContext(), 6), 0, Ui.dp(getContext(), 14), 0);
+                addView(t);
+            }
+        }
+
+        private static String[] tenths() {
+            String[] s = new String[10];
+            for (int i = 0; i < 10; i++) s[i] = "." + i;
+            return s;
+        }
+
+        double value() {
+            a.clearFocus(); // a wheel still turning keeps the number under the line
+            if (kind == REPS) return a.getValue();
+            if (kind == KG) return Math.min(500, a.getValue() + b.getValue() / 4.0);
+            if (kind == KM) return Math.min(500, a.getValue() + b.getValue() / 10.0);
+            return Math.max(1, Math.min(600, a.getValue() * 60 + b.getValue()));
+        }
+    }
+
+    /** One number on wheels; {@code other} is a second way to enter it, or null. */
+    static void amount(Context c, String title, String note, int kind, double value, int color, final Amount then, String otherLabel, final Runnable other) {
+        LinearLayout box = Ui.vbox(c);
+        if (note != null) {
+            TextView n = Ui.text(c, note, 14, Ui.TEXT_2, Ui.REGULAR);
+            n.setGravity(Gravity.CENTER);
+            box.addView(n, Ui.matchWrap());
+        }
+        final Wheels w = new Wheels(c, kind, value);
+        box.addView(w, Ui.matchWrap());
+        final Dialog s = sheet(c, title, box, color, new Runnable() {
+            @Override
+            public void run() {
+                then.picked(w.value());
+            }
+        });
+        if (other != null) {
+            TextView b = Ui.button(c, otherLabel, color, false);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    s.dismiss();
+                    other.run();
+                }
+            });
+            box.addView(b, Ui.matchWrap());
+        }
+        s.show();
+    }
+
     static NumberPicker wheel(Context c, int from, int to, String[] names, String label) {
         NumberPicker p = new NumberPicker(c);
         p.setMinValue(from);

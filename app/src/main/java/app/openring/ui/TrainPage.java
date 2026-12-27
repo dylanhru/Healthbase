@@ -6,13 +6,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.graphics.Bitmap;
-import android.text.Editable;
 import android.text.InputType;
-import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
@@ -53,8 +50,14 @@ final class TrainPage {
     /** The session picked by hand, null for the suggested one. */
     private static String picked;
 
-    /** Numbers changed but not saved yet, so they survive when the page is drawn again. */
-    private static final Map<String, String> DRAFTS = new HashMap<String, String>();
+    /** Sets still to do and weights changed before the first set, so they survive when the page is drawn again. */
+    private static final Map<String, List<Integer>> LEFT = new HashMap<String, List<Integer>>();
+    private static final Map<String, Integer> LEFT_AT = new HashMap<String, Integer>();
+    private static final Map<String, Double> KGS = new HashMap<String, Double>();
+    /** The data on screen; a sheet may stay open while the page behind it is loaded again. */
+    private static DayData shown;
+    /** Something was ticked off since the page was loaded. */
+    private static boolean dirty;
     /** Rows of the warm-up that show their drills. */
     private static final Set<String> OPEN = new java.util.HashSet<String>();
     /** Month opened in the history, null for this month. */
@@ -63,8 +66,10 @@ final class TrainPage {
     private static LocalDate on;
     static final String WARM = "warm", EXERCISES = "exercises";
 
-    /** The page itself, the workout, or the exercise library. */
-    static final int MAIN = 0, WORKOUT = 1, LIBRARY = 2;
+    /** The page itself, the workout, the exercise library, or everything about the goal. */
+    static final int MAIN = 0, WORKOUT = 1, LIBRARY = 2, GOAL = 3;
+    /** The goal was opened from a workout, so Back leads there. */
+    private static boolean fromWorkout;
     private static int view = MAIN;
     private static boolean opening;
 
@@ -106,6 +111,7 @@ final class TrainPage {
     /** The open view's name for the header, null for the page itself. */
     static String title() {
         if (view == LIBRARY) return "Exercise library";
+        if (view == GOAL) return "My goal";
         if (view != WORKOUT) return null;
         LocalDate d = day();
         return d.equals(LocalDate.now()) ? "Workout today" : (d.isAfter(LocalDate.now()) ? "Plan, " : "Workout, ") + d.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()));
@@ -156,6 +162,7 @@ final class TrainPage {
             out.add(new Act(R.drawable.ic_activity, "Warm-up", Ui.ACTIVE, WARM, null));
             return out;
         }
+        if (view == GOAL) return out;
         final LocalDate day = day(), today = LocalDate.now();
         final String session = session(c, d);
         if (day.isAfter(today)) {
@@ -163,30 +170,22 @@ final class TrainPage {
             return out;
         }
         if (day.equals(today)) {
-            out.add(new Act(R.drawable.ic_activity, "Warm-up", Ui.ACTIVE, WARM, null));
+            if (!Training.warmup(session).isEmpty()) out.add(new Act(R.drawable.ic_activity, "Warm-up", Ui.ACTIVE, WARM, null));
             out.add(new Act(R.drawable.ic_train, "Exercises", COLOR, EXERCISES, null));
         }
-        if (day.isBefore(today) && logged(d.workouts, day, session).isEmpty()) return out;
-        out.add(new Act(R.drawable.ic_edit, "Edit", Ui.SLEEP, null, new Runnable() {
+        if (logged(d.workouts, day, session).isEmpty()) return out;
+        out.add(new Act(R.drawable.ic_delete, "Delete", Ui.HEART, null, new Runnable() {
             @Override
             public void run() {
-                edit(c, nav, d.workouts, day, session);
+                deleteAll(c, nav, logged(d.workouts, day, session), day, session);
             }
         }));
-        if (day.isBefore(today)) {
-            out.add(new Act(R.drawable.ic_delete, "Delete", Ui.HEART, null, new Runnable() {
-                @Override
-                public void run() {
-                    deleteAll(c, nav, logged(d.workouts, day, session), day, session);
-                }
-            }));
-        }
         return out;
     }
 
     /** The one main action of the open page, for the button above the footer. */
     static Act main(final Context c, final DayData d, final Pages.Nav nav) {
-        if (view == LIBRARY) return null;
+        if (view == LIBRARY || view == GOAL) return null;
         final LocalDate day = day();
         final String session = session(c, d);
         if (view == MAIN || day.isAfter(LocalDate.now())) {
@@ -200,7 +199,7 @@ final class TrainPage {
         return new Act(R.drawable.ic_add, "Add exercise", COLOR, null, new Runnable() {
             @Override
             public void run() {
-                add(c, nav, d.workouts, day, session);
+                add(c, nav, day, session);
             }
         });
     }
@@ -239,7 +238,7 @@ final class TrainPage {
             public void run() {
                 List<Sheet.Item> all = new ArrayList<Sheet.Item>();
                 for (final String[] s : Training.sessions()) {
-                    all.add(new Sheet.Item(R.drawable.ic_train, COLOR, s[1], Training.helps(g, s[0]), null, new Runnable() {
+                    all.add(new Sheet.Item(R.drawable.ic_train, COLOR, s[1], Training.about(g, s[0]), null, new Runnable() {
                         @Override
                         public void run() {
                             open(nav, d, s[0]);
@@ -279,20 +278,33 @@ final class TrainPage {
     /** Back from a view to the page; false when the page itself is open. */
     static boolean back(Pages.Nav nav) {
         if (view == MAIN) return false;
+        if (view == GOAL && fromWorkout) {
+            open(nav, WORKOUT);
+            return true;
+        }
         if (on != null) picked = null;
         on = null;
         open(nav, MAIN);
+        if (dirty) nav.reload();
+        dirty = false;
         return true;
     }
 
     static View build(final Context c, DayData d, final Pages.Nav nav) {
         LinearLayout root = Ui.vbox(c);
         root.setFocusableInTouchMode(true); // the keyboard waits until a number is tapped
+        shown = d;
         List<Training.Entry> log = d.workouts;
         Training.Goal g = Workouts.goal(c);
+        Map<String, Integer> best = Training.bests(log, Long.MAX_VALUE);
         if (view != MAIN) {
             LocalDate day = day(), today = LocalDate.now();
-            if (view == LIBRARY) {
+            if (view == GOAL) {
+                root.addView(goals(c, nav, g, best));
+                root.addView(goal(c, nav, g, best));
+                root.addView(steps(c, nav, g, best));
+                root.addView(way(c, log, g));
+            } else if (view == LIBRARY) {
                 root.addView(tagged(library(c, nav), EXERCISES));
                 root.addView(tagged(drills(c), WARM));
             } else if (day.isBefore(today)) {
@@ -303,22 +315,20 @@ final class TrainPage {
                 String show = session(c, d);
                 if (app.openring.data.Prefs.of(c).lowBp()) root.addView(careful(c));
                 root.addView(sessions(c, nav, log, show));
-                root.addView(tagged(warmup(c, nav, show), WARM));
+                if (!Training.warmup(show).isEmpty()) root.addView(tagged(warmup(c, nav, show), WARM));
                 root.addView(tagged(workout(c, nav, log, g, show, false), EXERCISES));
             }
             return root;
         }
-        Map<String, Integer> best = Training.bests(log, Long.MAX_VALUE);
         Training.Plan p = plan(c, d);
-        root.addView(goals(c, nav, g, best));
         root.addView(star(c, nav, p));
+        root.addView(review(c, nav, log));
+        root.addView(link(c, nav, g, best));
         root.addView(history(c, nav, log, g, p, d.facts == null ? null : d.facts.gym));
-        root.addView(goal(c, nav, g, best));
-        root.addView(steps(c, nav, g, best));
-        progress(c, root, log, g);
+        progress(c, root, log);
         LinearLayout lib = Ui.card(c);
         lib.addView(Ui.h2(c, "Exercise library \u203a"));
-        lib.addView(Ui.body(c, Training.all().size() + " exercises and " + Training.drills().size() + " warm-up drills with form cues and videos"));
+        lib.addView(Ui.body(c, Training.all().size() + " exercises and " + Training.drills().size() + " warm-up drills from pull-ups to swimming, with form cues and videos"));
         lib.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -327,6 +337,63 @@ final class TrainPage {
         });
         root.addView(lib);
         return root;
+    }
+
+    /** One line about the goal; everything about it is on its own page, as its step is part of the workouts. */
+    private static View link(Context c, final Pages.Nav nav, Training.Goal g, Map<String, Integer> best) {
+        int step = Training.currentStep(g, best), n = g.steps.length;
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.h2(c, "My goal: " + g.name + ", " + Math.round(Training.progress(g, best)) + "% \u203a"));
+        card.addView(Ui.gap(c, 6));
+        card.addView(new Ui.Bar(c, Training.progress(g, best) / 100, COLOR), Ui.sized(c, -1, 6));
+        card.addView(Ui.gap(c, 8));
+        card.addView(Ui.body(c, (step == n ? "Goal reached" : "Step " + (step + 1) + " of " + n + ": " + g.steps[step].x.name)
+                + ". It is the first exercise of your workouts. Open for every step, a test or another goal."));
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                fromWorkout = false;
+                open(nav, GOAL);
+            }
+        });
+        return card;
+    }
+
+    /** What last week showed and what this week does with it. */
+    private static View review(Context c, final Pages.Nav nav, List<Training.Entry> log) {
+        Training.Review r = Training.review(log, LocalDate.now(), ZoneId.systemDefault());
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.caption(c, "Weekly review"));
+        card.addView(Ui.gap(c, 4));
+        card.addView(Ui.h2(c, r.goal));
+        card.addView(Ui.gap(c, 4));
+        card.addView(Ui.body(c, r.why));
+        if (r.rows.isEmpty()) return card;
+        final String key = "weekly review";
+        boolean open = OPEN.contains(key);
+        TextView more = Ui.text(c, r.rows.size() + (r.rows.size() == 1 ? " exercise" : " exercises") + ", one by one  " + (open ? "\u25b4" : "\u25be"), 14, COLOR, Ui.MEDIUM);
+        more.setPadding(0, Ui.dp(c, 12), 0, Ui.dp(c, 8));
+        more.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!OPEN.remove(key)) OPEN.add(key);
+                nav.redraw();
+            }
+        });
+        card.addView(more, Ui.matchWrap());
+        if (open) for (Training.Change ch : r.rows) {
+            LinearLayout row = Ui.hbox(c);
+            row.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 8));
+            int color = ch.gain == 1 ? COLOR : ch.gain == -1 ? Ui.HEART : Ui.TEXT_2;
+            row.addView(Ui.text(c, ch.gain == 1 ? "\u2191" : ch.gain == -1 ? "\u2193" : ch.gain == 0 ? "\u2192" : "\u2022", 20, color, Ui.MEDIUM), Ui.sized(c, 30, -2));
+            LinearLayout text = Ui.vbox(c);
+            text.addView(Ui.text(c, ch.x.name, 15, Ui.TEXT, Ui.MEDIUM));
+            text.addView(Ui.text(c, (ch.before == null ? "First time" : ch.before.text()) + " \u2192 " + ch.after.text(), 13, Ui.TEXT_2, Ui.REGULAR));
+            text.addView(Ui.text(c, ch.x.min && ch.step > 0 ? "A little more" : Training.stepText(ch.step), 13, color, Ui.REGULAR));
+            row.addView(text, Ui.weight(1));
+            card.addView(row, Ui.matchWrap());
+        }
+        return card;
     }
 
     private static View careful(Context c) {
@@ -408,13 +475,22 @@ final class TrainPage {
     private static List<Gallery.Shot> drillShots(Context c, List<Training.Drill> ds) {
         List<Gallery.Shot> out = new ArrayList<Gallery.Shot>();
         for (Training.Drill d : ds) {
-            if (Photos.get(c, d.id, 1, false) != null) out.add(new Gallery.Shot(d.id, 1, d.name, d.amount + ". " + d.cue, null, watch(c, d.video, d.start)));
+            boolean photo = Photos.get(c, d.id, 1, false) != null;
+            if (photo || !d.figure.isEmpty()) out.add(new Gallery.Shot(d.id, photo ? 1 : 0, d.name, d.amount + ". " + d.cue, photo ? null : d.figure, watch(c, d.video, d.start)));
         }
         return out;
     }
 
+    /** A drill's photo or drawing, null when it has neither. */
+    private static View drillPicture(Context c, Training.Drill d, List<Gallery.Shot> set) {
+        Bitmap b = Photos.get(c, d.id, 1, false);
+        if (b == null && d.figure.isEmpty()) return null;
+        return opens(b == null ? new Figure(c, d.figure, COLOR) : photo(c, b, ImageView.ScaleType.CENTER_CROP), d.name, d.id, b == null ? 0 : 1, set);
+    }
+
+    /** Null without a video. */
     private static Runnable watch(final Context c, final String video, final int start) {
-        return new Runnable() {
+        return video.isEmpty() ? null : new Runnable() {
             @Override
             public void run() {
                 openVideo(c, Training.videoUrl(video, start));
@@ -430,7 +506,7 @@ final class TrainPage {
     }
 
     private static String unit(Training.Exercise x, int n) {
-        return x.hold ? "s" : n == 1 ? "rep" : "reps";
+        return Training.unit(x, n);
     }
 
     private static HorizontalScrollView chips(Context c, List<TextView> chips) {
@@ -483,7 +559,7 @@ final class TrainPage {
         card.addView(pct);
         card.addView(new Ui.Bar(c, Training.progress(g, best) / 100, COLOR), Ui.sized(c, -1, 8));
         card.addView(Ui.gap(c, 8));
-        card.addView(Ui.text(c, "An estimate that compares your best holds with the full goal. It is not today\u2019s workout: finishing a session does not raise it, a longer or harder hold does. Expect months to years.", 12, Ui.TEXT_3, Ui.REGULAR));
+        card.addView(Ui.text(c, "An estimate that compares your best holds with the full goal. Your next step is part of every workout, as its first exercise. Finishing a session does not raise it, a longer or harder hold does. Expect months to years.", 12, Ui.TEXT_3, Ui.REGULAR));
         card.addView(Ui.gap(c, 10));
         card.addView(Ui.h2(c, step == n ? "Goal reached" : "Step " + (step + 1) + " of " + n + ": " + s.x.name));
         int have = Training.best(best, s.x.id);
@@ -519,7 +595,7 @@ final class TrainPage {
                 List<Sheet.Item> all = new ArrayList<Sheet.Item>();
                 Training.Goal g = Workouts.goal(c);
                 for (final String[] s : Training.sessions()) {
-                    all.add(new Sheet.Item(R.drawable.ic_train, COLOR, s[1], Training.helps(g, s[0]), null, new Runnable() {
+                    all.add(new Sheet.Item(R.drawable.ic_train, COLOR, s[1], Training.about(g, s[0]), null, new Runnable() {
                         @Override
                         public void run() {
                             picked = s[0];
@@ -547,11 +623,11 @@ final class TrainPage {
     private static LinearLayout drill(final Context c, final Training.Drill d, int color, List<Gallery.Shot> set) {
         LinearLayout row = Ui.hbox(c);
         row.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 4));
-        Bitmap b = Photos.get(c, d.id, 1, false);
-        if (b != null) {
+        View pic = drillPicture(c, d, set);
+        if (pic != null) {
             LinearLayout.LayoutParams lp = Ui.sized(c, 96, 64);
             lp.setMargins(0, 0, Ui.dp(c, 12), 0);
-            row.addView(opens(photo(c, b, ImageView.ScaleType.CENTER_CROP), d.name, d.id, 1, set), lp);
+            row.addView(pic, lp);
         }
         LinearLayout text = Ui.vbox(c);
         text.addView(Ui.text(c, d.name + ", " + d.amount, 15, color, Ui.MEDIUM));
@@ -607,8 +683,8 @@ final class TrainPage {
         box.setPadding(0, Ui.dp(c, 14), 0, Ui.dp(c, 6));
         LinearLayout head = Ui.hbox(c);
         head.setBackground(Ui.touch(c, 12));
-        Bitmap pic = Photos.get(c, first.id, 1, false);
-        if (pic != null) head.addView(opens(photo(c, pic, ImageView.ScaleType.CENTER_CROP), first.name, first.id, 1, set), Ui.sized(c, 96, 64));
+        View pic = drillPicture(c, first, set);
+        if (pic != null) head.addView(pic, Ui.sized(c, 96, 64));
         LinearLayout text = Ui.vbox(c);
         text.setPadding(pic == null ? 0 : Ui.dp(c, 12), 0, 0, 0);
         text.addView(Ui.text(c, b.name(), 15, Ui.TEXT, Ui.MEDIUM));
@@ -684,38 +760,50 @@ final class TrainPage {
         card.addView(Ui.gap(c, 10));
         String[][] items = Training.items(show);
         List<View> rows = new ArrayList<View>();
+        Training.Review rev = Training.review(log, today, z);
         int ticked = 0, number = 0;
+        double full = 0;
         String at = "";
         List<Training.Exercise> xs = new ArrayList<Training.Exercise>();
         for (String[] it : items) xs.add("skill".equals(it[0]) ? Training.today(g, log, show, today, z).x : Training.exercise(it[0]));
-        List<Gallery.Shot> set = shots(c, xs);
+        List<Training.Exercise> pictures = new ArrayList<Training.Exercise>(xs);
+        if (!planned) for (Training.Entry e : logged(log, today, show)) if (!xs.contains(Training.exercise(e.exercise))) pictures.add(Training.exercise(e.exercise));
+        List<Gallery.Shot> set = shots(c, pictures);
         for (String[] it : items) {
             final Training.Exercise x;
-            String plan;
+            String plan, badge = null, here;
             Training.Target t;
             if ("skill".equals(it[0])) {
                 Training.Step s = Training.today(g, log, show, today, z);
                 x = s.x;
+                here = Training.skillArea(show);
                 Training.Entry last = Training.last(log, x.id, midnight);
-                int[] sets = Training.skillSets(s, Training.best(Training.bests(log, midnight), x.id), last == null ? null : last.sets, easy);
+                int[] sets = Training.skillSets(s, Training.best(Training.bests(log, midnight), x.id), last == null ? null : last.sets, easy, Training.stepOf(log, today, rev, x.id, z));
                 t = new Training.Target(sets, 0, false);
-                plan = sets.length + " sets of " + sets[0] + " " + unit(x, sets[0]) + ", rest 2 to 3 min. Do this first, while fresh.";
+                plan = sets.length + (sets.length == 1 ? " set of " : " sets of ") + sets[0] + " " + unit(x, sets[0]) + ", rest 2 to 3 min. Do this first, while fresh. "
+                        + s.target + " " + unit(x, s.target) + " in one set brings you to the next step.";
+                badge = "Step " + (java.util.Arrays.asList(g.steps).indexOf(s) + 1) + " of " + g.steps.length + " to " + g.name + " \u203a";
             } else {
                 x = Training.exercise(it[0]);
+                here = Training.area(show, x);
                 Training.Entry last = Training.last(log, x.id, midnight);
-                t = Training.targets(x, Integer.parseInt(it[1]), Integer.parseInt(it[2]), Integer.parseInt(it[3]), last, easy);
+                int move = Training.stepOf(log, today, rev, x.id, z);
+                t = Training.targets(x, Integer.parseInt(it[1]), Integer.parseInt(it[2]), Integer.parseInt(it[3]), last, easy, move);
                 plan = t.sets.length + (t.sets.length == 1 ? " set of " : " sets of ") + (it[2].equals(it[3]) ? it[2] : it[2] + " to " + it[3]) + " " + unit(x, 2);
                 if (t.ready) plan += ". You are at the top: try a harder version.";
-                else if (x.load && last == null) {
-                    plan += "squat".equals(x.id) || "rdl".equals(x.id) ? ". Pick a weight that leaves two reps in reserve." : ". Start without added weight.";
+                else if (x.load && last == null && !x.min) {
+                    plan += BODYWEIGHT.contains(x.id) ? ". Start without added weight." : ". Pick a weight that leaves two reps in reserve.";
                 }
+                if (last != null && move != 1 && !x.min) plan += (plan.endsWith(".") ? "" : ".") + " Weekly review: " + Training.stepText(move).toLowerCase(Locale.US) + ".";
             }
-            Training.Entry done = null;
-            if (!planned) for (Training.Entry e : log) if (e.exercise.equals(x.id) && e.session.equals(show) && Training.day(e, z).equals(today)) done = e;
-            if (done != null) ticked++;
-            String here = Training.area(show, x);
+            Row row = new Row(c, nav, today, show, x, t.sets, t.kg);
+            Training.Entry done = planned ? null : row.entry();
+            if (done != null) {
+                ticked++;
+                full += Math.min(1, (double) done.sets.length / t.sets.length);
+            }
             if (!here.equals(at)) rows.add(area(c, at = here));
-            rows.add(row(c, nav, x, ++number, plan, t, Training.last(log, x.id, midnight), done, show, set, planned));
+            rows.add(row(row, ++number, plan, badge, Training.last(log, x.id, midnight), done, set, planned));
         }
         if (planned) {
             for (View r : rows) card.addView(r);
@@ -723,53 +811,383 @@ final class TrainPage {
         }
         // what was added on top of the plan
         List<View> extra = new ArrayList<View>();
-        for (Training.Entry e : logged(log, today, show)) if (!xs.contains(Training.exercise(e.exercise))) extra.add(did(c, nav, e, ++number, set));
+        for (Training.Entry e : logged(log, today, show)) if (!xs.contains(Training.exercise(e.exercise))) extra.add(did(c, nav, today, e, ++number, set));
         if (!extra.isEmpty()) {
-            rows.add(area(c, "Added by you"));
+            if (items.length > 0) rows.add(area(c, "Added by you"));
             rows.addAll(extra);
         }
-        card.addView(new Ui.Bar(c, (double) ticked / items.length, COLOR), Ui.sized(c, -1, 6));
+        if (items.length > 0) card.addView(new Ui.Bar(c, full / items.length, COLOR), Ui.sized(c, -1, 6));
         card.addView(Ui.gap(c, 10));
-        card.addView(Ui.body(c, ticked == items.length ? "Workout complete. Well done."
+        card.addView(Ui.body(c, items.length > 0 && full >= items.length ? "Workout complete. Well done."
                 : note + (ticked > 0 ? " This workout: " + ticked + " of " + items.length + " exercises done." : "") + (easy ? " Easy week: half the sets, same quality." : "")));
-        card.addView(Ui.text(c, "The boxes hold what to aim for today. Change a number if you did more or less, empty a box for a set you skipped, then tap Done.",
-                12, Ui.TEXT_3, Ui.REGULAR));
+        if (items.length > 0) {
+            card.addView(Ui.text(c, "Tick each set when you finish it. Tap a number first if you did more or less. Everything you tick is saved at once.", 12, Ui.TEXT_3, Ui.REGULAR));
+        }
         for (View r : rows) card.addView(r);
+        card.addView(Ui.gap(c, 14));
+        card.addView(addButton(c, nav, today, show), Ui.matchWrap());
         return card;
     }
 
-    private static EditText box(Context c, final String key, String value, int type, String label) {
-        String draft = DRAFTS.get(key);
-        EditText e = field(c, "0", draft == null ? value : draft, type);
-        e.setGravity(Gravity.CENTER);
-        e.setSelectAllOnFocus(true);
-        e.setContentDescription(label);
-        int v = Ui.dp(c, 10), h = Ui.dp(c, 4);
-        e.setPadding(h, v, h, v);
-        e.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int a, int b, int n) {}
+    private static final Set<String> BODYWEIGHT = new HashSet<String>(java.util.Arrays.asList("dip", "pullup", "chinup", "splitsquat", "lunge"));
 
-            @Override
-            public void onTextChanged(CharSequence s, int a, int b, int n) {}
+    /** One exercise of a workout on one day, with its sets. Every change is stored at once. */
+    private static final class Row {
+        final Context c;
+        final Pages.Nav nav;
+        final LocalDate day;
+        final String session, key;
+        final Training.Exercise x;
+        private final int[] plan;
+        private final double planKg;
 
+        Row(Context c, Pages.Nav nav, LocalDate day, String session, Training.Exercise x, int[] plan, double kg) {
+            this.c = c;
+            this.nav = nav;
+            this.day = day;
+            this.session = session;
+            this.x = x;
+            this.plan = plan;
+            planKg = kg;
+            key = day + " " + session + " " + x.id;
+        }
+
+        /** What is logged, or null. */
+        Training.Entry entry() {
+            Training.Entry found = null;
+            for (Training.Entry e : logged(shown.workouts, day, session)) if (e.exercise.equals(x.id)) found = e;
+            return found;
+        }
+
+        int[] got() {
+            Training.Entry e = entry();
+            return e == null ? new int[0] : e.sets;
+        }
+
+        /** The sets still to do. */
+        List<Integer> left() {
+            int n = got().length;
+            List<Integer> l = LEFT.get(key);
+            if (l != null && LEFT_AT.get(key) == n) return new ArrayList<Integer>(l);
+            l = new ArrayList<Integer>();
+            for (int i = n; i < plan.length; i++) l.add(plan[i]);
+            return l;
+        }
+
+        double kg() {
+            Training.Entry e = entry();
+            Double k = KGS.get(key);
+            return e != null ? e.kg : k != null ? k : planKg;
+        }
+
+        private void keep(int done, List<Integer> left) {
+            LEFT.put(key, left);
+            LEFT_AT.put(key, done);
+        }
+
+        void store(List<Integer> sets, List<Integer> left, double kg) {
+            if (Cards.demo(c)) return;
+            if (sets.size() > 12) {
+                Snack.show(c, Snack.WARN, "An exercise can have 12 sets at most.");
+                return;
+            }
+            int[] n = new int[sets.size()];
+            for (int i = 0; i < n.length; i++) n[i] = sets.get(i);
+            Training.Entry e = entry();
+            if (e != null) Workouts.change(c, e, n.length == 0 ? null : n, kg);
+            else if (n.length > 0 && day.equals(LocalDate.now())) Workouts.add(c, session, x.id, n, kg);
+            else if (n.length > 0) Workouts.addOn(c, day.atTime(12, 0).atZone(ZoneId.systemDefault()).toEpochSecond(), session, x.id, n, kg);
+            keep(n.length, left);
+            KGS.put(key, kg);
+            Workouts.refresh(c, shown.workouts);
+            AutoExport.logsSoon(c);
+            if (view == WORKOUT) {
+                picked = session;
+                dirty = true; // the page itself is loaded again on the way back
+                nav.redraw();
+            } else {
+                nav.reload();
+            }
+        }
+
+        private List<Integer> list(int[] v) {
+            List<Integer> l = new ArrayList<Integer>();
+            for (int i : v) l.add(i);
+            return l;
+        }
+
+        /** Ticks one set off, or takes its tick back. */
+        void tick(int i) {
+            List<Integer> got = list(got()), left = left();
+            if (i < got.size()) left.add(0, got.remove(i));
+            else got.add(left.remove(i - got.size()));
+            store(got, left, kg());
+        }
+
+        void all() {
+            List<Integer> got = list(got());
+            got.addAll(left());
+            store(got, new ArrayList<Integer>(), kg());
+        }
+
+        /** One more finished set; it takes the place of the next one to do. */
+        void did(int value) {
+            List<Integer> got = list(got()), left = left();
+            got.add(value);
+            if (!left.isEmpty()) left.remove(0);
+            store(got, left, kg());
+        }
+
+        private int wheels() {
+            return x.hold ? Pickers.SECONDS : x.min ? Pickers.MINUTES : Pickers.REPS;
+        }
+
+        /** The number of one set on wheels. */
+        void change(final int i) {
+            final int[] got = got();
+            int now = i < got.length ? got[i] : left().get(i - got.length);
+            Pickers.amount(c, x.name, "Set " + (i + 1), wheels(), now, COLOR, new Pickers.Amount() {
+                @Override
+                public void picked(double v) {
+                    List<Integer> done = list(got()), left = left();
+                    if (i < done.size()) {
+                        done.set(i, (int) v);
+                        store(done, left, kg());
+                    } else if (i - done.size() < left.size()) {
+                        left.set(i - done.size(), (int) v);
+                        keep(done.size(), left);
+                        nav.redraw();
+                    }
+                }
+            }, null, null);
+        }
+
+        /** One more set, already done. */
+        void more() {
+            if (x.done) {
+                if (entry() == null) did(1);
+                return;
+            }
+            int[] got = got();
+            Training.Entry last = Training.last(shown.workouts, x.id, Long.MAX_VALUE);
+            int now = got.length > 0 ? got[got.length - 1] : last != null ? last.best() : x.reps() ? 10 : 30;
+            Pickers.amount(c, x.name, "Set " + (got.length + 1) + ", how " + (x.reps() ? "many reps" : "long") + "?", wheels(), now, COLOR, new Pickers.Amount() {
+                @Override
+                public void picked(double v) {
+                    List<Integer> done = list(got()), left = left();
+                    done.add((int) v);
+                    store(done, left, kg());
+                }
+            }, x.hold && day.equals(LocalDate.now()) ? "Use the timer instead" : null, x.hold && day.equals(LocalDate.now()) ? new Runnable() {
+                @Override
+                public void run() {
+                    timer();
+                }
+            } : null);
+        }
+
+        void weight() {
+            Pickers.amount(c, x.name, x.min ? "How far?" : "Added weight", x.min ? Pickers.KM : Pickers.KG, kg(), COLOR, new Pickers.Amount() {
+                @Override
+                public void picked(double v) {
+                    if (entry() != null) {
+                        store(list(got()), left(), v);
+                    } else {
+                        KGS.put(key, v);
+                        nav.redraw();
+                    }
+                }
+            }, null, null);
+        }
+
+        /** Times one set after the other. The clock only fills in the wheel: what was really held is yours to say. */
+        void timer() {
+            final LinearLayout box = Ui.vbox(c), ask = Ui.vbox(c);
+            box.addView(Ui.h1(c, x.name));
+            final TextView say = Ui.body(c, "");
+            box.addView(say);
+            box.addView(Ui.gap(c, 12));
+            final HoldTimer[] clock = new HoldTimer[1];
+            final Runnable ready = new Runnable() {
+                @Override
+                public void run() {
+                    int n = got().length;
+                    List<Integer> left = left();
+                    ask.removeAllViews();
+                    ask.setVisibility(View.GONE);
+                    clock[0].setVisibility(View.VISIBLE);
+                    String before = n == 0 ? "" : "Set " + n + " is saved: " + got()[n - 1] + " s. ";
+                    say.setText(before + (left.isEmpty() ? n == 0 ? "Set 1" : "All sets are done. You can still add one." : "Next is set " + (n + 1) + " of " + (n + left.size()) + ", aim for " + left.get(0) + " s."));
+                    clock[0].next("Start set " + (n + 1), left.isEmpty() ? 0 : left.get(0));
+                }
+            };
+            clock[0] = new HoldTimer(c, new HoldTimer.Done() {
+                @Override
+                public void held(int seconds) {
+                    int n = got().length;
+                    clock[0].setVisibility(View.GONE);
+                    ask.setVisibility(View.VISIBLE);
+                    say.setText("The timer ran " + seconds + " s. How long did you really hold set " + (n + 1) + "?");
+                    final Pickers.Wheels w = new Pickers.Wheels(c, Pickers.SECONDS, seconds);
+                    ask.addView(w, Ui.matchWrap());
+                    TextView save = Ui.button(c, "Save set " + (n + 1), COLOR, true), again = Ui.button(c, "Do not count it", Ui.TEXT_2, false);
+                    save.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            did((int) w.value());
+                            ready.run();
+                        }
+                    });
+                    again.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            ready.run();
+                        }
+                    });
+                    ask.addView(save, Ui.matchWrap());
+                    ask.addView(Ui.gap(c, 10));
+                    ask.addView(again, Ui.matchWrap());
+                }
+            });
+            box.addView(clock[0], Ui.matchWrap());
+            box.addView(ask, Ui.matchWrap());
+            ready.run();
+            Dialog dlg = sheet(c, box);
+            dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            dlg.show();
+        }
+    }
+
+    /** One field per set: its number opens a wheel, its circle ticks it off. Below: weight, timer, and all at once. */
+    private static View sets(final Row r) {
+        final Context c = r.c;
+        final int[] got = r.got();
+        List<Integer> left = r.left();
+        int n = got.length + left.size(), cells = n + (r.x.done || n >= 12 ? 0 : 1);
+        LinearLayout box = Ui.vbox(c), line = null;
+        for (int k = 0; k < cells; k++) {
+            if (k % 5 == 0) {
+                line = Ui.hbox(c);
+                line.setWeightSum(5);
+                line.setGravity(Gravity.TOP);
+                line.setPadding(0, 0, 0, Ui.dp(c, 8));
+                box.addView(line, Ui.matchWrap());
+            }
+            final int i = k;
+            final boolean plus = k == n, done = k < got.length;
+            LinearLayout cell = Ui.vbox(c);
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            TextView val = Ui.text(c, plus ? "+" : r.x.done ? "\u2022" : String.valueOf(done ? got[k] : left.get(k - got.length)), 19, plus ? Ui.OXY : Ui.TEXT, Ui.MEDIUM);
+            val.setGravity(Gravity.CENTER);
+            val.setBackground(Ui.input(c));
+            val.setContentDescription(plus ? "Add a set of " + r.x.name : "Set " + (k + 1) + " of " + r.x.name + ": " + val.getText() + " " + unit(r.x, 2) + ", change");
+            if (plus || !r.x.done) val.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (plus) r.more();
+                    else r.change(i);
+                }
+            });
+            cell.addView(val, Ui.sized(c, -1, 46));
+            if (!plus) {
+                TextView tick = Ui.text(c, "\u2713", 18, done ? Ui.BG : Ui.TEXT_3, Ui.MEDIUM);
+                tick.setGravity(Gravity.CENTER);
+                android.graphics.drawable.GradientDrawable round = Ui.rounded(done ? COLOR : 0, Ui.dp(c, 21));
+                if (!done) round.setStroke(Ui.dp(c, 2), Ui.TEXT_3);
+                tick.setBackground(round);
+                tick.setContentDescription("Set " + (k + 1) + " of " + r.x.name + (done ? " is done" : ": done"));
+                tick.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                        r.tick(i);
+                    }
+                });
+                LinearLayout.LayoutParams lp = Ui.sized(c, 42, 42);
+                lp.setMargins(0, Ui.dp(c, 6), 0, 0);
+                cell.addView(tick, lp);
+            }
+            LinearLayout.LayoutParams lp = Ui.weight(1);
+            lp.setMargins(0, 0, Ui.dp(c, 6), 0);
+            line.addView(cell, lp);
+        }
+        LinearLayout act = Ui.hbox(c);
+        if (r.x.load) {
+            double kg = r.kg();
+            act.addView(small(c, kg > 0 ? Training.kg(kg) + (r.x.min ? " km" : " kg") : r.x.min ? "+ km" : "+ kg", Ui.TEXT, (r.x.min ? "Distance of " : "Weight of ") + r.x.name, new Runnable() {
+                @Override
+                public void run() {
+                    r.weight();
+                }
+            }));
+        }
+        if (r.x.hold && r.day.equals(LocalDate.now())) {
+            act.addView(small(c, "Timer", Ui.TEXT, "Timer for " + r.x.name, new Runnable() {
+                @Override
+                public void run() {
+                    r.timer();
+                }
+            }));
+        }
+        act.addView(new View(c), Ui.weight(1));
+        final Training.Entry e = r.entry();
+        if (e != null && got.length >= r.plan.length) {
+            act.addView(small(c, "Delete", Ui.HEART, "Delete " + r.x.name, new Runnable() {
+                @Override
+                public void run() {
+                    delete(c, r.nav, e, null);
+                }
+            }));
+        }
+        if (!left.isEmpty()) {
+            TextView all = Ui.button(c, left.size() == 1 ? "Done" : "All done", COLOR, got.length == 0);
+            all.setContentDescription("All sets of " + r.x.name + " done");
+            all.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    r.all();
+                }
+            });
+            act.addView(all);
+        }
+        box.addView(act, Ui.matchWrap());
+        return box;
+    }
+
+    private static TextView small(Context c, String word, int color, String label, final Runnable run) {
+        TextView b = Ui.smallButton(c, word, color);
+        b.setContentDescription(label);
+        b.setOnClickListener(new View.OnClickListener() {
             @Override
-            public void afterTextChanged(Editable s) {
-                DRAFTS.put(key, s.toString());
+            public void onClick(View v) {
+                run.run();
             }
         });
-        return e;
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, Ui.dp(c, 8), 0);
+        b.setLayoutParams(lp);
+        return b;
     }
 
-    private static void forget(String prefix) {
-        for (String k : new ArrayList<String>(DRAFTS.keySet())) if (k.startsWith(prefix)) DRAFTS.remove(k);
-    }
-
-    /** One exercise of the workout: what to do, a box per set with today's numbers, and Done. */
-    private static View row(final Context c, final Pages.Nav nav, final Training.Exercise x, int number, String plan, final Training.Target t,
-            Training.Entry last, final Training.Entry done, final String session, List<Gallery.Shot> set, boolean planned) {
+    /** One exercise of the workout: what to do, how it went last time, and its sets. */
+    private static View row(final Row r, int number, String plan, String badge, Training.Entry last, Training.Entry done, List<Gallery.Shot> set, boolean planned) {
+        final Context c = r.c;
+        final Training.Exercise x = r.x;
         LinearLayout all = Ui.vbox(c);
         all.setPadding(0, Ui.dp(c, 14), 0, Ui.dp(c, 6));
+        if (badge != null) {
+            TextView b = Ui.text(c, badge, 13, COLOR, Ui.MEDIUM);
+            b.setPadding(0, 0, 0, Ui.dp(c, 8));
+            b.setContentDescription(badge + " Open my goal");
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    fromWorkout = true;
+                    open(r.nav, GOAL);
+                }
+            });
+            all.addView(b, Ui.matchWrap());
+        }
         LinearLayout head = Ui.hbox(c);
         head.setBackgroundResource(android.R.drawable.list_selector_background);
         head.addView(picture(c, x, x.photos, COLOR, false, set), Ui.sized(c, 96, 64));
@@ -777,100 +1195,24 @@ final class TrainPage {
         text.setPadding(Ui.dp(c, 12), 0, 0, 0);
         text.addView(Ui.text(c, number + ". " + x.name, 15, Ui.TEXT, Ui.MEDIUM));
         text.addView(Ui.text(c, plan, 13, Ui.TEXT_2, Ui.REGULAR));
+        if (done != null) text.addView(Ui.text(c, "\u2713 " + done.text() + (done.mac ? ", on your Mac" : ""), 14, COLOR, Ui.MEDIUM));
         text.addView(Ui.text(c, (last == null ? "Not logged yet" : "Last: " + last.text()) + ". Tap for how to", 12, Ui.TEXT_3, Ui.REGULAR));
         head.addView(text, Ui.weight(1));
         head.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                exercise(c, nav, x, false);
+                exercise(c, r.nav, x, false);
             }
         });
         all.addView(head);
         if (planned) return all;
         all.addView(Ui.gap(c, 10));
-        LinearLayout line = Ui.hbox(c);
-        if (done != null) {
-            line.addView(Ui.text(c, "\u2713 " + done.text() + (done.mac ? " (on your Mac)" : ""), 16, COLOR, Ui.MEDIUM), Ui.weight(1));
-            addChange(c, nav, line, done);
-            all.addView(line);
-            return all;
-        }
-        final String key = LocalDate.now() + " " + session + " " + x.id + " ";
-        final List<EditText> boxes = new ArrayList<EditText>();
-        for (int i = 0; i < t.sets.length; i++) {
-            EditText e = box(c, key + i, String.valueOf(t.sets[i]), InputType.TYPE_CLASS_NUMBER, x.name + ", set " + (i + 1) + (x.hold ? ", seconds" : ", reps"));
-            LinearLayout.LayoutParams lp = Ui.weight(1);
-            lp.setMargins(0, 0, Ui.dp(c, 6), 0);
-            line.addView(e, lp);
-            boxes.add(e);
-        }
-        line.addView(Ui.text(c, unit(x, 2), 13, Ui.TEXT_2, Ui.REGULAR));
-        all.addView(line, Ui.matchWrap());
-        all.addView(Ui.gap(c, 8));
-        LinearLayout act = Ui.hbox(c);
-        final EditText kg = x.load ? box(c, key + "kg", t.kg > 0 ? Training.kg(t.kg) : "",
-                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL, x.name + ", added weight in kg") : null;
-        if (kg != null) {
-            act.addView(Ui.text(c, "+ ", 15, Ui.TEXT_2, Ui.REGULAR));
-            act.addView(kg, new LinearLayout.LayoutParams(Ui.dp(c, 72), ViewGroup.LayoutParams.WRAP_CONTENT));
-            act.addView(Ui.text(c, " kg", 13, Ui.TEXT_2, Ui.REGULAR));
-        }
-        if (x.hold) {
-            TextView timer = Ui.smallButton(c, "Timer", Ui.TEXT);
-            timer.setContentDescription("Timer for " + x.name);
-            timer.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    timer(c, nav, x, key, t.sets.length);
-                }
-            });
-            act.addView(timer);
-        }
-        act.addView(new View(c), Ui.weight(1));
-        TextView save = Ui.button(c, "Done", COLOR, true);
-        save.setContentDescription("Done: " + x.name);
-        save.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                StringBuilder sb = new StringBuilder();
-                for (EditText e : boxes) sb.append(e.getText()).append(' ');
-                if (log(c, session, x, sb.toString(), kg == null ? "" : kg.getText().toString())) {
-                    forget(key);
-                    saved(c, nav, session, x.name + " saved.");
-                }
-            }
-        });
-        act.addView(save);
-        all.addView(act, Ui.matchWrap());
+        all.addView(sets(r), Ui.matchWrap());
         return all;
     }
 
-    /** The two buttons of a logged exercise. */
-    private static void addChange(final Context c, final Pages.Nav nav, LinearLayout line, final Training.Entry e) {
-        String name = Training.exercise(e.exercise).name;
-        TextView change = Ui.smallButton(c, "Change", Ui.TEXT), delete = Ui.smallButton(c, "Delete", Ui.HEART);
-        change.setContentDescription("Change " + name);
-        delete.setContentDescription("Delete " + name);
-        change.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                editor(c, nav, day(), e.session, Training.exercise(e.exercise), e);
-            }
-        });
-        delete.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                delete(c, nav, e, null);
-            }
-        });
-        line.addView(change);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(Ui.dp(c, 8), 0, 0, 0);
-        line.addView(delete, lp);
-    }
-
-    /** One logged exercise: its picture, what was done, and its buttons. */
-    private static View did(final Context c, final Pages.Nav nav, Training.Entry e, int number, List<Gallery.Shot> set) {
+    /** One logged exercise: every set can still be changed, and more can be added. */
+    private static View did(final Context c, final Pages.Nav nav, LocalDate day, Training.Entry e, int number, List<Gallery.Shot> set) {
         final Training.Exercise x = Training.exercise(e.exercise);
         LinearLayout all = Ui.vbox(c);
         all.setPadding(0, Ui.dp(c, 14), 0, Ui.dp(c, 6));
@@ -879,15 +1221,12 @@ final class TrainPage {
         LinearLayout text = Ui.vbox(c);
         text.setPadding(Ui.dp(c, 12), 0, 0, 0);
         text.addView(Ui.text(c, number + ". " + x.name, 15, Ui.TEXT, Ui.MEDIUM));
-        text.addView(Ui.text(c, e.text() + (x.hold ? "" : e.kg > 0 ? "" : " reps"), 16, COLOR, Ui.MEDIUM));
-        if (e.mac) text.addView(Ui.text(c, "Logged on your Mac", 12, Ui.TEXT_3, Ui.REGULAR));
+        text.addView(Ui.text(c, "\u2713 " + e.text(), 15, COLOR, Ui.MEDIUM));
+        text.addView(Ui.text(c, e.mac ? "Logged on your Mac" : "Logged on this phone", 12, Ui.TEXT_3, Ui.REGULAR));
         head.addView(text, Ui.weight(1));
         all.addView(head);
-        all.addView(Ui.gap(c, 8));
-        LinearLayout line = Ui.hbox(c);
-        line.addView(new View(c), Ui.weight(1));
-        addChange(c, nav, line, e);
-        all.addView(line, Ui.matchWrap());
+        all.addView(Ui.gap(c, 10));
+        all.addView(sets(new Row(c, nav, day, e.session, x, new int[0], e.kg)), Ui.matchWrap());
         return all;
     }
 
@@ -926,8 +1265,10 @@ final class TrainPage {
         for (Training.Entry e : mine) xs.add(Training.exercise(e.exercise));
         List<Gallery.Shot> set = shots(c, xs);
         int n = 0;
-        for (Training.Entry e : mine) card.addView(did(c, nav, e, ++n, set));
+        for (Training.Entry e : mine) card.addView(did(c, nav, day, e, ++n, set));
         if (mine.isEmpty()) card.addView(Ui.body(c, "Nothing logged yet. Tap Add exercise to log what you did. An empty day is not kept."));
+        card.addView(Ui.gap(c, 12));
+        card.addView(addButton(c, nav, day, show), Ui.matchWrap());
         root.addView(card);
     }
 
@@ -943,22 +1284,6 @@ final class TrainPage {
 
     /** Takes back what was stored last; null for a change to an entry of the Mac, which keeps its own log. */
     private static Runnable back;
-
-    /** Checks and stores one exercise; says what is wrong and returns false when it cannot. */
-    private static boolean log(Context c, String session, Training.Exercise x, String sets, String kg) {
-        int[] n = Training.parseSets(sets);
-        double w = Training.parseKg(kg);
-        if (!good(c, n, w) || Cards.demo(c)) return false;
-        back = Undo.of(c, Undo.WORKOUTS);
-        Workouts.add(c, session, x.id, n, w);
-        return true;
-    }
-
-    private static boolean good(Context c, int[] sets, double kg) {
-        if (sets == null) Snack.show(c, Snack.WARN, "Fill in at least one set, from 1 to 600.");
-        else if (Double.isNaN(kg)) Snack.show(c, Snack.WARN, "Weight must be between 0 and 500 kg.");
-        return sets != null && !Double.isNaN(kg);
-    }
 
     private static View steps(final Context c, final Pages.Nav nav, Training.Goal g, Map<String, Integer> best) {
         LinearLayout card = Ui.card(c);
@@ -1002,7 +1327,7 @@ final class TrainPage {
         return card;
     }
 
-    private static void progress(Context c, LinearLayout root, List<Training.Entry> log, Training.Goal g) {
+    private static View way(Context c, List<Training.Entry> log, Training.Goal g) {
         ZoneId z = ZoneId.systemDefault();
         LocalDate today = LocalDate.now();
         TS line = new TS();
@@ -1016,9 +1341,13 @@ final class TrainPage {
             long end = day.plusDays(1).atStartOfDay(z).toEpochSecond();
             line.add(day.atTime(12, 0).atZone(z).toEpochSecond(), Training.progress(g, Training.bests(log, end)));
         }
-        root.addView(Pages.chartCard(c, "Way to: " + g.name, new Charts.LineChart(c, line, Double.NaN, Double.NaN, COLOR)
-                .daily(today, 180).range(0, 100).unit("%").empty("Log your first hold for this goal to start this line"), null));
+        return Pages.chartCard(c, "Way to: " + g.name, new Charts.LineChart(c, line, Double.NaN, Double.NaN, COLOR)
+                .daily(today, 180).range(0, 100).unit("%").empty("Log your first hold for this goal to start this line"), null);
+    }
 
+    private static void progress(Context c, LinearLayout root, List<Training.Entry> log) {
+        ZoneId z = ZoneId.systemDefault();
+        LocalDate today = LocalDate.now();
         String[] labels = new String[8];
         for (int i = 0; i < 8; i++) labels[i] = Training.monday(today).minusWeeks(7 - i).format(DateTimeFormatter.ofPattern("d/M", Locale.getDefault()));
         root.addView(Pages.chartCard(c, "Training days a week", new Charts.BarChart(c, Training.daysPerWeek(log, today, z, 8), labels, COLOR),
@@ -1143,6 +1472,8 @@ final class TrainPage {
         card.addView(Ui.statRow(c, Ui.stat(c, "Sets", String.valueOf(s.sets), "", 0), Ui.stat(c, "Reps", String.valueOf(s.reps), "", 0),
                 Ui.stat(c, "In holds", s.hold / 60 + ":" + String.format(Locale.US, "%02d", s.hold % 60), "min", 0)));
 
+        if (s.cardio > 0) card.addView(Ui.statRow(c, Ui.stat(c, "Cardio and sport", String.valueOf(s.cardio), "min", COLOR)));
+
         boolean any = false;
         Set<String> listed = new HashSet<String>();
         for (int i = log.size() - 1; i >= 0; i--) {
@@ -1222,8 +1553,13 @@ final class TrainPage {
     private static View library(final Context c, final Pages.Nav nav) {
         LinearLayout card = Ui.card(c);
         card.addView(Ui.caption(c, "All exercises"));
-        List<Gallery.Shot> set = shots(c, new ArrayList<Training.Exercise>(Training.all()));
-        for (final Training.Exercise x : Training.all()) {
+        List<Training.Exercise> sorted = new ArrayList<Training.Exercise>();
+        for (String[] a : Training.areas()) for (Training.Exercise x : Training.all()) if (x.area.equals(a[0])) sorted.add(x);
+        List<Gallery.Shot> set = shots(c, sorted);
+        String at = "";
+        for (final Training.Exercise x : sorted) {
+            String here = Training.area("", x);
+            if (!here.equals(at)) card.addView(area(c, at = here));
             LinearLayout row = Ui.hbox(c);
             row.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 8));
             row.setBackgroundResource(android.R.drawable.list_selector_background);
@@ -1269,9 +1605,11 @@ final class TrainPage {
             t.setPadding(0, Ui.dp(c, 4), 0, 0);
             box.addView(t);
         }
-        box.addView(Ui.gap(c, 12));
-        box.addView(video(c, x.video, x.start, x.by), Ui.matchWrap());
-        if (Photos.get(c, x.id, 1, false) != null) {
+        if (!x.video.isEmpty()) {
+            box.addView(Ui.gap(c, 12));
+            box.addView(video(c, x.video, x.start, x.by), Ui.matchWrap());
+        }
+        if (!x.photoBy.isEmpty() && Photos.get(c, x.id, 1, false) != null) {
             box.addView(Ui.gap(c, 8));
             box.addView(Ui.text(c, "Photo: " + x.photoBy, 12, Ui.TEXT_3, Ui.REGULAR));
         }
@@ -1291,34 +1629,31 @@ final class TrainPage {
         }
         final Dialog dlg = sheet(c, box);
         if (log) {
-            final EditText sets = field(c, "0", "", InputType.TYPE_CLASS_NUMBER);
+            final Row row = new Row(c, nav, LocalDate.now(), "skill", x, new int[0], 0);
             if (x.hold) {
-                box.addView(new HoldTimer(c, new HoldTimer.Done() {
+                TextView time = Ui.button(c, "Use the timer", COLOR, true);
+                time.setOnClickListener(new View.OnClickListener() {
                     @Override
-                    public void held(int seconds) {
-                        sets.setText(String.valueOf(seconds));
+                    public void onClick(View v) {
+                        dlg.dismiss();
+                        row.timer();
                     }
-                }));
-                box.addView(Ui.gap(c, 12));
+                });
+                box.addView(time, Ui.matchWrap());
+                box.addView(Ui.gap(c, 10));
             }
-            box.addView(Ui.caption(c, x.hold ? "Your best hold in seconds" : "Your best reps in one set"));
-            box.addView(Ui.gap(c, 6));
-            box.addView(sets, Ui.matchWrap());
-            box.addView(Ui.gap(c, 12));
-            TextView save = Ui.button(c, "Save", COLOR, true);
-            save.setOnClickListener(new View.OnClickListener() {
+            TextView pick = Ui.button(c, x.hold ? "Choose seconds" : "Choose reps", COLOR, !x.hold);
+            pick.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (!log(c, "skill", x, sets.getText().toString(), "")) return;
                     dlg.dismiss();
-                    saved(c, nav, picked, x.name + " saved.");
+                    row.more();
                 }
             });
-            box.addView(save, Ui.matchWrap());
+            box.addView(pick, Ui.matchWrap());
             box.addView(Ui.gap(c, 16));
         }
         addHowTo(c, box, x);
-        dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         dlg.show();
     }
 
@@ -1375,7 +1710,8 @@ final class TrainPage {
             Sheet.Item it = new Sheet.Item(0, COLOR, x.name, e == null ? null : "Logged: " + e.text(), area, new Runnable() {
                 @Override
                 public void run() {
-                    editor(c, nav, day, session, x, e);
+                    Training.Entry last = Training.last(shown.workouts, x.id, Long.MAX_VALUE);
+                    new Row(c, nav, day, session, x, new int[0], last == null || x.min ? 0 : last.kg).more();
                 }
             });
             it.art = picture(c, x, x.photos, COLOR, false, set);
@@ -1389,152 +1725,15 @@ final class TrainPage {
         return out;
     }
 
-    private static void add(Context c, Pages.Nav nav, List<Training.Entry> log, LocalDate day, String session) {
+    private static void add(Context c, Pages.Nav nav, LocalDate day, String session) {
         List<Training.Exercise> xs = new ArrayList<Training.Exercise>(Training.all());
         List<Training.Entry> has = new ArrayList<Training.Entry>();
         for (Training.Exercise x : xs) {
             Training.Entry e = null;
-            for (Training.Entry l : logged(log, day, session)) if (l.exercise.equals(x.id)) e = l;
+            for (Training.Entry l : logged(shown.workouts, day, session)) if (l.exercise.equals(x.id)) e = l;
             has.add(e);
         }
         Sheet.pick(c, "Add an exercise", longDay(day) + ", " + Training.sessionName(session), items(c, nav, day, session, xs, has), true);
-    }
-
-    private static void edit(final Context c, final Pages.Nav nav, List<Training.Entry> log, final LocalDate day, final String session) {
-        final List<Training.Entry> has = logged(log, day, session);
-        if (has.isEmpty()) {
-            Snack.show(c, Snack.WARN, "Nothing to change yet. Log an exercise first.");
-            return;
-        }
-        List<Training.Exercise> xs = new ArrayList<Training.Exercise>();
-        for (Training.Entry e : has) xs.add(Training.exercise(e.exercise));
-        List<Sheet.Item> items = items(c, nav, day, session, xs, has);
-        items.add(new Sheet.Item(R.drawable.ic_delete, Ui.HEART, "Delete whole workout", null, "Everything on this day", new Runnable() {
-            @Override
-            public void run() {
-                deleteAll(c, nav, has, day, session);
-            }
-        }));
-        Sheet.pick(c, "Change an exercise", longDay(day) + ", " + Training.sessionName(session), items, true);
-    }
-
-    /** The numbers of one exercise on one day: new ones, or those of {@code old} to change or delete. */
-    private static void editor(final Context c, final Pages.Nav nav, final LocalDate day, final String session, final Training.Exercise x, final Training.Entry old) {
-        LinearLayout box = Ui.vbox(c);
-        box.addView(Ui.h1(c, x.name));
-        box.addView(Ui.body(c, longDay(day) + ", " + Training.sessionName(session)));
-        box.addView(Ui.gap(c, 14));
-        box.addView(Ui.caption(c, x.hold ? "Seconds in each set" : "Reps in each set"));
-        box.addView(Ui.gap(c, 6));
-        final List<EditText> boxes = new ArrayList<EditText>();
-        final LinearLayout grid = Ui.vbox(c);
-        box.addView(grid);
-        final Runnable more = new Runnable() {
-            @Override
-            public void run() {
-                int i = boxes.size();
-                if (i % 4 == 0) {
-                    LinearLayout row = Ui.hbox(c);
-                    row.setWeightSum(4);
-                    row.setPadding(0, 0, 0, Ui.dp(c, 6));
-                    grid.addView(row, Ui.matchWrap());
-                }
-                EditText e = field(c, "0", old != null && i < old.sets.length ? String.valueOf(old.sets[i]) : "", InputType.TYPE_CLASS_NUMBER);
-                e.setGravity(Gravity.CENTER);
-                e.setSelectAllOnFocus(true);
-                e.setContentDescription(x.name + ", set " + (i + 1));
-                LinearLayout.LayoutParams lp = Ui.weight(1);
-                lp.setMargins(0, 0, Ui.dp(c, 6), 0);
-                ((LinearLayout) grid.getChildAt(i / 4)).addView(e, lp);
-                boxes.add(e);
-            }
-        };
-        for (int i = 0; i < (old == null ? 3 : old.sets.length); i++) more.run();
-        final TextView plus = Ui.smallButton(c, "Add a set", Ui.OXY);
-        plus.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                more.run();
-                boxes.get(boxes.size() - 1).requestFocus();
-                if (boxes.size() >= 12) plus.setVisibility(View.GONE);
-            }
-        });
-        box.addView(plus, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        box.addView(Ui.gap(c, 4));
-        box.addView(Ui.text(c, "Empty a box to remove that set.", 12, Ui.TEXT_3, Ui.REGULAR));
-        final EditText kg = x.load || (old != null && old.kg > 0)
-                ? field(c, "0", old != null && old.kg > 0 ? Training.kg(old.kg) : "", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL) : null;
-        if (kg != null) {
-            box.addView(Ui.gap(c, 14));
-            box.addView(Ui.caption(c, "Added weight in kg"));
-            box.addView(Ui.gap(c, 6));
-            kg.setContentDescription(x.name + ", added weight in kg");
-            box.addView(kg, Ui.matchWrap());
-        }
-        box.addView(Ui.gap(c, 16));
-        final Dialog dlg = sheet(c, box);
-        TextView save = Ui.button(c, old == null ? "Add to " + (day.equals(LocalDate.now()) ? "today" : day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))) : "Save", COLOR, true);
-        save.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                StringBuilder sb = new StringBuilder();
-                for (EditText e : boxes) sb.append(e.getText()).append(' ');
-                String w = kg == null ? "" : kg.getText().toString();
-                if (old == null && day.equals(LocalDate.now())) {
-                    if (!log(c, session, x, sb.toString(), w)) return;
-                } else {
-                    int[] n = Training.parseSets(sb.toString());
-                    double k = Training.parseKg(w);
-                    if (!good(c, n, k) || Cards.demo(c)) return;
-                    back = old != null && old.mac ? null : Undo.of(c, Undo.WORKOUTS);
-                    if (old != null) Workouts.change(c, old, n, k);
-                    else Workouts.addOn(c, day.atTime(12, 0).atZone(ZoneId.systemDefault()).toEpochSecond(), session, x.id, n, k);
-                }
-                dlg.dismiss();
-                saved(c, nav, session, x.name + " saved.");
-            }
-        });
-        box.addView(save, Ui.matchWrap());
-        if (old != null) {
-            box.addView(Ui.gap(c, 10));
-            TextView del = Ui.button(c, "Delete this exercise", Ui.HEART, false);
-            del.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    delete(c, nav, old, dlg);
-                }
-            });
-            box.addView(del, Ui.matchWrap());
-        }
-        dlg.show();
-    }
-
-    /** Times one set after the other into the boxes of an exercise. */
-    private static void timer(Context c, final Pages.Nav nav, Training.Exercise x, final String key, final int sets) {
-        LinearLayout box = Ui.vbox(c);
-        box.addView(Ui.h1(c, x.name));
-        final TextView say = Ui.body(c, "Set 1 of " + sets);
-        box.addView(say);
-        box.addView(Ui.gap(c, 12));
-        final int[] at = {0};
-        box.addView(new HoldTimer(c, new HoldTimer.Done() {
-            @Override
-            public void held(int seconds) {
-                if (at[0] >= sets) return;
-                DRAFTS.put(key + at[0], String.valueOf(seconds));
-                at[0]++;
-                say.setText("Set " + at[0] + ": " + seconds + " s noted. " + (at[0] < sets ? "Next is set " + (at[0] + 1) + " of " + sets + "." : "Close this and tap Done."));
-            }
-        }));
-        Dialog dlg = sheet(c, box);
-        dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        dlg.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
-            @Override
-            public void onDismiss(android.content.DialogInterface d) {
-                if (at[0] > 0) nav.redraw();
-            }
-        });
-        dlg.show();
     }
 
     static EditText field(Context c, String hint, String value, int type) {
@@ -1549,6 +1748,18 @@ final class TrainPage {
         int p = Ui.dp(c, 14);
         e.setPadding(p, p, p, p);
         return e;
+    }
+
+    /** The clearly visible way to log something that is not in the plan. */
+    private static View addButton(final Context c, final Pages.Nav nav, final LocalDate day, final String session) {
+        TextView b = Ui.button(c, "+ Add another exercise", Ui.OXY, false);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                add(c, nav, day, session);
+            }
+        });
+        return b;
     }
 
     private static void saved(final Context c, final Pages.Nav nav, final String session, String said) {

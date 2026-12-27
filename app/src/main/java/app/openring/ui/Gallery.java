@@ -18,7 +18,7 @@ import android.widget.TextView;
 import app.openring.data.Photos;
 import java.util.List;
 
-/** Pictures full screen: swipe for the next one, pinch or double tap to zoom. */
+/** Pictures in a large bottom sheet: swipe for the next one, pull down to put it away, pinch or double tap to zoom. */
 final class Gallery {
     private Gallery() {}
 
@@ -43,13 +43,11 @@ final class Gallery {
         int first = 0;
         for (int i = shots.size() - 1; i >= 0; i--) if (shots.get(i).id.equals(id)) first = i;
         for (int i = 0; i < shots.size(); i++) if (shots.get(i).id.equals(id) && shots.get(i).n == n) first = i;
-        final Dialog dlg = new Dialog(c, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         LinearLayout root = Ui.vbox(c);
-        root.setFitsSystemWindows(true);
-        root.setBackgroundColor(0xFF000000);
+        final Dialog dlg = Sheet.frame(c, root, true);
         int p = Ui.dp(c, 16);
         LinearLayout top = Ui.hbox(c);
-        top.setPadding(p, p, p, p);
+        top.setPadding(p, 0, p, p);
         final TextView count = Ui.text(c, "", 14, Ui.TEXT_2, Ui.REGULAR);
         top.addView(count, Ui.weight(1));
         TextView close = Ui.smallButton(c, "Close  \u2715", Ui.TEXT);
@@ -75,7 +73,8 @@ final class Gallery {
                 count.setText(shots.size() > 1 ? (at[0] + 1) + " of " + shots.size() : "");
                 name.setText(s.name);
                 text.setText(s.text);
-                video.setOnClickListener(new View.OnClickListener() {
+                video.setVisibility(s.video == null ? View.GONE : View.VISIBLE);
+                if (s.video != null) video.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
                         s.video.run();
@@ -105,10 +104,9 @@ final class Gallery {
         words.addView(Ui.gap(c, 12));
         words.addView(video, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         words.addView(Ui.gap(c, 8));
-        words.addView(Ui.text(c, "Pinch or double tap to look closer" + (shots.size() > 1 ? ", swipe for the next one" : ""), 12, Ui.TEXT_3, Ui.REGULAR));
+        words.addView(Ui.text(c, "Pinch or double tap to look closer" + (shots.size() > 1 ? ", swipe for the next one" : "") + ". Pull down to close", 12, Ui.TEXT_3, Ui.REGULAR));
         root.addView(words, Ui.matchWrap());
         show.run();
-        dlg.setContentView(root);
         dlg.show();
     }
 
@@ -179,6 +177,12 @@ final class Gallery {
                     return true;
                 }
             });
+        }
+
+        /** An enlarged picture is moved by the finger, so the sheet must stay where it is. */
+        @Override
+        public boolean canScrollVertically(int direction) {
+            return zoom > 1;
         }
 
         void set(Bitmap b, String drawing) {

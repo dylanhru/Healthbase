@@ -27,28 +27,35 @@ public final class Training {
         public final int photos;
         /** Where the exercise is shown in the video, in seconds. */
         public final int start;
-        public final boolean hold, load;
+        /** hold: seconds; min: minutes, with kilometres where others have a weight; done: only ticked; none of them: repetitions. */
+        public final boolean hold, load, min, done;
         public final String[] cues;
 
         Exercise(String[] r) {
             id = r[0];
             name = r[1];
             hold = "hold".equals(r[2]);
+            min = "min".equals(r[2]);
+            done = "done".equals(r[2]);
             load = !r[3].isEmpty();
             video = r[4];
             by = r[5];
-            cues = new String[] {r[6], r[7], r[8]};
+            cues = r[6].isEmpty() ? new String[0] : new String[] {r[6], r[7], r[8]};
             figure = r[9];
             photos = Integer.parseInt(r[10]);
             photoBy = r[11];
             start = Integer.parseInt(r[12]);
             area = r[13];
         }
+
+        public boolean reps() {
+            return !hold && !min && !done;
+        }
     }
 
     /** One warm-up drill. */
     public static final class Drill {
-        public final String id, name, amount, video, by, cue, group;
+        public final String id, name, amount, video, by, cue, group, figure;
         public final int start;
 
         Drill(String[] r) {
@@ -60,6 +67,7 @@ public final class Training {
             by = r[5];
             cue = r[6];
             group = r[7];
+            figure = r[8];
         }
     }
 
@@ -112,7 +120,7 @@ public final class Training {
     }
 
     public static final class Goal {
-        public final String id, name, reached;
+        public final String id, name, reached, light;
         public final Exercise photo;
         public final Step[] steps;
         /** The main sessions, most useful for this goal first, with the exercises that help. */
@@ -124,6 +132,7 @@ public final class Training {
             name = r[1];
             photo = BY_ID.get(r[2]);
             reached = r[3];
+            light = r[4];
             steps = new Step[rows.length];
             for (int i = 0; i < rows.length; i++) steps[i] = new Step(rows[i]);
         }
@@ -150,7 +159,7 @@ public final class Training {
 
     /** Totals of some days. */
     public static final class Sum {
-        public int days, sets, hold, reps;
+        public int days, sets, hold, reps, cardio;
     }
 
     /** One logged exercise: its sets are repetitions, or seconds for a hold. */
@@ -176,11 +185,20 @@ public final class Training {
             return b;
         }
 
-        /** "8, 8, 7 with 5 kg" or "20, 18 s". */
         public String text() {
-            Exercise x = exercise(exercise);
-            return join(sets, ", ") + (x != null && x.hold ? " s" : "") + (kg > 0 ? " with " + kg(kg) + " kg" : "");
+            return amount(exercise(exercise), sets, kg);
         }
+    }
+
+    public static String unit(Exercise x, int n) {
+        return x.hold ? "s" : x.min ? "min" : x.done ? "" : n == 1 ? "rep" : "reps";
+    }
+
+    /** "8, 8, 7 with 5 kg", "20, 18 s", "30 min, 5 km" or "Done". */
+    public static String amount(Exercise x, int[] sets, double kg) {
+        if (x == null) return join(sets, ", ");
+        if (x.done) return "Done";
+        return join(sets, ", ") + (x.reps() ? "" : " " + unit(x, 2)) + (kg <= 0 ? "" : x.min ? ", " + kg(kg) + " km" : " with " + kg(kg) + " kg");
     }
 
     public static final String CSV_HEAD = "ts,session,exercise,sets,kg\n";
@@ -234,9 +252,9 @@ public final class Training {
         return new ArrayList<Block>(out.values());
     }
 
-    /** Opens the video at the moment the movement is shown. */
+    /** Opens the video at the moment the movement is shown; empty without a video. */
     public static String videoUrl(String video, int start) {
-        return "https://www.youtube.com/watch?v=" + video + (start > 0 ? "&t=" + start + "s" : "");
+        return video.isEmpty() ? "" : "https://www.youtube.com/watch?v=" + video + (start > 0 ? "&t=" + start + "s" : "");
     }
 
     /** Null for an unknown id. */
@@ -273,6 +291,37 @@ public final class Training {
     public static String area(String session, Exercise x) {
         for (String[] s : TrainingPlan.SESSIONS) if (s[0].equals(session) && !s[3].isEmpty()) return areaName(s[3]);
         return areaName(x.area);
+    }
+
+    /** Places in the gym: id, name. */
+    public static String[][] areas() {
+        return TrainingPlan.AREAS;
+    }
+
+    /** Where the goal's step is practised: the ring sessions start on the rings. */
+    public static String skillArea(String session) {
+        return area(session, exercise(session.startsWith("r") ? "fgrow" : "lean"));
+    }
+
+    /** Cardio and the free workout are done on top of the plan, so they never replace the suggested session. */
+    private static boolean any(String session) {
+        return "cardio".equals(session) || "free".equals(session);
+    }
+
+    private static boolean known(String session) {
+        for (String[] s : TrainingPlan.SESSIONS) if (s[0].equals(session)) return true;
+        return false;
+    }
+
+    /** How many rows of a session are done. What was added on top of the plan does not count. */
+    public static int doneItems(String session, Goal g, java.util.Set<String> logged) {
+        int n = 0;
+        for (String[] it : items(session)) {
+            boolean done = logged.contains(it[0]);
+            if ("skill".equals(it[0])) for (Step s : g.steps) done |= logged.contains(s.x.id);
+            if (done) n++;
+        }
+        return n;
     }
 
     /** Rows of a session: exercise id, sets, lowest, highest; "skill" stands for the current step of the goal. */
@@ -387,18 +436,19 @@ public final class Training {
         return v == null ? 0 : v;
     }
 
-    /** A step counts at its target, or when a harder step of the same line does (line b covers both). */
+    /** The lines that a step of this line also proves. */
+    private static String covers(char line) {
+        return line == 'b' ? "phb" : line == 'm' ? "lstm" : line == 'z' ? "lstfmiz" : String.valueOf(line);
+    }
+
+    /** A step counts at its target, or when a harder step of the same line does (some lines cover others). */
     public static boolean[] stepsDone(Goal g, Map<String, Integer> best) {
         boolean[] done = new boolean[g.steps.length];
-        boolean p = false, h = false, b = false;
+        String lines = "";
         for (int i = g.steps.length - 1; i >= 0; i--) {
             Step s = g.steps[i];
-            if (best(best, s.x.id) >= s.target) {
-                b |= s.line == 'b';
-                p |= b || s.line == 'p';
-                h |= b || s.line == 'h';
-            }
-            done[i] = s.line == 'p' ? p : s.line == 'h' ? h : b;
+            if (best(best, s.x.id) >= s.target) lines += covers(s.line);
+            done[i] = lines.indexOf(s.line) >= 0;
         }
         return done;
     }
@@ -433,12 +483,13 @@ public final class Training {
 
     /** The goal's step to practise today; what was ticked off today stays, also when it unlocked the next step. */
     public static Step today(Goal g, List<Entry> log, String session, LocalDate today, ZoneId z) {
-        Step ticked = null;
+        Step now = g.steps[Math.min(currentStep(g, bests(log, Long.MAX_VALUE)), g.steps.length - 1)], ticked = null;
         for (Entry e : log) {
             if (!e.session.equals(session) || !day(e, z).equals(today) || !g.has(e.exercise)) continue;
+            if (e.exercise.equals(now.x.id)) return now;
             for (int i = g.steps.length - 1; i >= 0; i--) if (g.steps[i].x.id.equals(e.exercise)) ticked = g.steps[i];
         }
-        return ticked != null ? ticked : g.steps[Math.min(currentStep(g, bests(log, Long.MAX_VALUE)), g.steps.length - 1)];
+        return ticked != null ? ticked : now;
     }
 
     private static int min(int[] v) {
@@ -452,12 +503,16 @@ public final class Training {
      * last time reached that, one more second or rep, up to the step's target.
      */
     public static int[] skillSets(Step s, int best, int[] last, boolean easy) {
+        return skillSets(s, best, last, easy, 1);
+    }
+
+    public static int[] skillSets(Step s, int best, int[] last, boolean easy, int step) {
         int value, floor = s.x.hold ? 3 : 1;
         if (best <= 0) {
             value = s.x.hold ? (s.target + 1) / 2 : 1;
         } else {
             value = Math.max(floor, (int) (best * 0.6 + 0.5));
-            if (last != null && min(last) >= value) value = min(last) + (easy ? 0 : 1);
+            if (last != null && min(last) >= value) value = min(last) + (easy ? 0 : Math.max(0, step));
         }
         value = Math.min(value, s.target);
         int n = s.x.hold ? Math.min(6, Math.max(3, (int) Math.ceil(60.0 / value))) : 4;
@@ -471,21 +526,162 @@ public final class Training {
      * the range, more weight from the bottom of the range again.
      */
     public static Target targets(Exercise x, int sets, int lo, int hi, Entry last, boolean easy) {
+        return targets(x, sets, lo, hi, last, easy, 1);
+    }
+
+    /** {@code step} comes from the weekly review: 2 more on every set, 1 as usual, 0 repeat, -1 about a tenth less. */
+    public static Target targets(Exercise x, int sets, int lo, int hi, Entry last, boolean easy, int step) {
         int n = easy ? (sets + 1) / 2 : sets;
         int[] out = new int[n];
         java.util.Arrays.fill(out, lo);
         if (last == null) return new Target(out, 0, false);
+        double kg = x.min ? 0 : last.kg; // kilometres are what came out, not what to aim for
         int low = min(last.sets);
         for (int i = 0; i < n; i++) out[i] = Math.max(lo, Math.min(hi, i < last.sets.length ? last.sets[i] : low));
-        if (easy || lo == hi) return new Target(out, last.kg, false);
-        if (low >= hi && last.sets.length >= n) {
-            if (!x.load) return new Target(out, last.kg, true);
-            java.util.Arrays.fill(out, lo);
-            return new Target(out, last.kg + 2.5, false);
+        if (easy || lo == hi || step == 0) return new Target(out, kg, false);
+        if (step < 0) {
+            if (kg >= 5) return new Target(out, Math.floor(kg * 0.9 / 2.5) * 2.5, false);
+            for (int i = 0; i < n; i++) out[i] = Math.max(lo, (int) (out[i] * 0.9));
+            return new Target(out, kg, false);
         }
-        int more = !x.hold ? 1 : hi <= 20 ? 2 : 5, weakest = min(out);
-        for (int i = 0; i < n; i++) if (out[i] == weakest) out[i] = Math.min(hi, out[i] + more);
-        return new Target(out, last.kg, false);
+        if (low >= hi && last.sets.length >= n) {
+            if (!x.load || x.min) return new Target(out, kg, true);
+            java.util.Arrays.fill(out, lo);
+            return new Target(out, kg + (step > 1 && kg >= 50 ? 5 : 2.5), false);
+        }
+        int more = x.reps() ? 1 : hi <= 20 || x.min ? 2 : 5, weakest = min(out);
+        for (int i = 0; i < n; i++) if (step > 1 || out[i] == weakest) out[i] = Math.min(hi, out[i] + more);
+        return new Target(out, kg, false);
+    }
+
+    // ---- the weekly review
+
+    /** One exercise of last week against the time before. */
+    public static final class Change {
+        public static final int NEW = 2;
+        public final Exercise x;
+        /** {@code before} is null for a new exercise. */
+        public final Entry before, after;
+        /** 1 stronger, 0 about the same, -1 weaker, or NEW. */
+        public final int gain;
+        /** What this week does with it, see {@link Training#stepText}. */
+        public int step;
+
+        Change(Exercise x, Entry before, Entry after) {
+            this.x = x;
+            this.before = before;
+            this.after = after;
+            gain = before == null ? NEW : gain(x, before, after);
+        }
+    }
+
+    public static final class Review {
+        /** first, more, same, lighter, easy or restart. */
+        public String mode, goal, why;
+        public int days;
+        public final List<Change> rows = new ArrayList<Change>();
+    }
+
+    private static double top(int[] sets, int n) {
+        int[] s = sets.clone();
+        java.util.Arrays.sort(s);
+        double sum = 0;
+        for (int i = s.length - n; i < s.length; i++) sum += s[i];
+        return sum / n;
+    }
+
+    /** Compares the best sets both days have. */
+    static int gain(Exercise x, Entry a, Entry b) {
+        double ratio;
+        if (x.min) {
+            ratio = top(b.sets, b.sets.length) * b.sets.length / (top(a.sets, a.sets.length) * a.sets.length);
+        } else {
+            int n = Math.min(a.sets.length, b.sets.length);
+            double ma = top(a.sets, n), mb = top(b.sets, n);
+            if (a.kg > 0 != b.kg > 0) return b.kg > a.kg ? 1 : 0;
+            ratio = a.kg > 0 ? b.kg * (1 + mb / 30) / (a.kg * (1 + ma / 30)) : mb / ma;
+        }
+        return ratio >= 1.02 ? 1 : ratio <= 0.95 ? -1 : 0;
+    }
+
+    /** Last week (Monday to Sunday) against the time before, and what this week does with it. */
+    public static Review review(List<Entry> log, LocalDate today, ZoneId z) {
+        Review r = new Review();
+        LocalDate monday = monday(today);
+        long start = monday.atStartOfDay(z).toEpochSecond(), from = monday.minusDays(7).atStartOfDay(z).toEpochSecond();
+        java.util.Set<String> seen = new java.util.LinkedHashSet<String>();
+        java.util.Set<LocalDate> days = new java.util.HashSet<LocalDate>();
+        boolean old = false;
+        for (Entry e : log) {
+            if (e.at >= start) continue;
+            old = true;
+            if (e.at < from) continue;
+            seen.add(e.exercise);
+            if (isMain(e.session)) days.add(day(e, z));
+        }
+        if (!old) {
+            r.mode = "first";
+            r.goal = "Your first review comes on Monday";
+            r.why = "It compares every exercise of a week with the time before, then sets the numbers for the next week.";
+            return r;
+        }
+        int up = 0, same = 0, down = 0, fresh = 0;
+        for (String id : seen) {
+            Exercise x = exercise(id);
+            if (x.done) continue;
+            Change c = new Change(x, last(log, id, from), last(log, id, start));
+            r.rows.add(c);
+            if (c.gain == 1) up++;
+            else if (c.gain == 0) same++;
+            else if (c.gain == -1) down++;
+            else fresh++;
+        }
+        r.days = days.size();
+        String then;
+        if (easyWeek(log, today, z)) {
+            r.mode = "easy";
+            r.goal = "Easy week: half the sets";
+            then = "Every sixth week is easy, so your body can catch up.";
+        } else if (seen.isEmpty()) {
+            r.mode = "restart";
+            r.goal = "Pick up where you left off";
+            then = "Repeat your last numbers first. Strength comes back quickly.";
+        } else if (down >= 2 && down > up) {
+            r.mode = "lighter";
+            r.goal = "Take this week a little lighter";
+            then = "What went down drops by about a tenth, the rest repeats.";
+        } else if (r.days >= 3 && up >= Math.max(1, down)) {
+            r.mode = "more";
+            r.goal = "Do a little more this week";
+            then = "What went up now goes up on every set.";
+        } else {
+            r.mode = "same";
+            r.goal = "Keep building at the same pace";
+            then = "Your numbers go up a little where you are ready.";
+        }
+        for (Change c : r.rows) {
+            c.step = "easy".equals(r.mode) || "restart".equals(r.mode) ? 0 : c.gain == -1 ? -1 : "lighter".equals(r.mode) ? 0 : c.gain == 1 && "more".equals(r.mode) ? 2 : 1;
+        }
+        String parts = "";
+        int[] counts = {up, same, down, fresh};
+        String[] words = {"went up", "stayed the same", "went down", "new"};
+        for (int i = 0; i < 4; i++) if (counts[i] > 0) parts += (parts.isEmpty() ? "" : ", ") + counts[i] + " " + words[i];
+        r.why = "You did " + (r.days == 0 ? "no full session" : r.days == 1 ? "one full session" : r.days == 2 ? "two full sessions" : r.days + " full sessions") + " last week. "
+                + (parts.isEmpty() ? "" : "Exercises: " + parts + ". ") + then;
+        return r;
+    }
+
+    /** How this week's first numbers of an exercise change. After it was done once this week it grows as usual. */
+    public static int stepOf(List<Entry> log, LocalDate today, Review r, String exercise, ZoneId z) {
+        if ("first".equals(r.mode)) return 1;
+        LocalDate monday = monday(today);
+        for (Entry e : log) if (e.exercise.equals(exercise) && !day(e, z).isBefore(monday) && day(e, z).isBefore(today)) return 1;
+        for (Change c : r.rows) if (c.x.id.equals(exercise)) return c.step;
+        return "easy".equals(r.mode) || "restart".equals(r.mode) || "lighter".equals(r.mode) ? 0 : 1;
+    }
+
+    public static String stepText(int step) {
+        return step > 1 ? "More on every set" : step == 1 ? "A little more" : step == 0 ? "Repeat these numbers" : "About a tenth less";
     }
 
     /** Totals from one day up to, not including, another. */
@@ -498,8 +694,10 @@ public final class Training {
             days.add(d);
             s.sets += e.sets.length;
             for (int v : e.sets) {
-                if (exercise(e.exercise).hold) s.hold += v;
-                else s.reps += v;
+                Exercise x = exercise(e.exercise);
+                if (x.hold) s.hold += v;
+                else if (x.min) s.cardio += v;
+                else if (x.reps()) s.reps += v;
             }
         }
         s.days = days.size();
@@ -516,9 +714,10 @@ public final class Training {
         return d.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
-    /** One of the three weekly sessions, not the short practice. */
+    /** A hard session: a day of rest belongs between two of them. */
     public static boolean isMain(String session) {
-        return "a".equals(session) || "b".equals(session) || "c".equals(session);
+        for (String[] s : TrainingPlan.SESSIONS) if (s[0].equals(session)) return !s[4].isEmpty();
+        return false;
     }
 
     /** Three weeks of training without a higher percentage. */
@@ -592,13 +791,13 @@ public final class Training {
         String started = null;
         boolean yesterday = false;
         for (Entry e : log) {
-            if (day(e, z).equals(today) && items(e.session).length > 0) started = e.session;
+            if (day(e, z).equals(today) && known(e.session) && !any(e.session)) started = e.session;
             yesterday |= isMain(e.session) && day(e, z).equals(today.minusDays(1));
         }
         if (started != null) {
             java.util.Set<String> ticked = new java.util.HashSet<String>();
             for (Entry e : log) if (day(e, z).equals(today) && e.session.equals(started)) ticked.add(e.exercise);
-            int left = items(started).length - ticked.size();
+            int left = items(started).length - doneItems(started, g, ticked);
             p.session = started;
             p.skipped = skipped && left > 0;
             if (left > 0 && !skipped) {
@@ -632,7 +831,7 @@ public final class Training {
             p.week = two == null ? "Then a day of rest." : "Then " + two + ", with a day of rest between.";
             return p;
         }
-        p.session = "short";
+        p.session = g.light;
         p.state = Plan.LIGHT;
         p.goal = "Rest today, then " + (then.isEmpty() ? "a full session next week" : then.remove(0));
         p.why = (skipped ? "You marked today as a day without training. One missed day does not cost strength."
@@ -641,9 +840,16 @@ public final class Training {
                 : today.getDayOfWeek().getValue() >= 6 ? "Weekends stay free. Your training days are Monday, Wednesday and Friday."
                 : !TRAIN_DAYS.contains(today.getDayOfWeek()) ? "Your training days are Monday, Wednesday and Friday."
                 : late ? "It is too late for a hard session today. It would cost you sleep."
-                : "You did three full sessions in the last seven days. That is enough.") + (skipped ? " " : " 15 Minute Skill Practice is fine if you feel fresh. ") + pct;
+                : "You did three full sessions in the last seven days. That is enough.") + (skipped ? " " : " " + sessionName(g.light) + " is fine if you feel fresh. ") + pct;
         p.week = then.isEmpty() ? "Keep a day of rest between two sessions." : "After that, " + then.get(0) + ".";
         return p;
+    }
+
+    /** What to say about a session in a list: what it does for the goal, else its size. */
+    public static String about(Goal g, String session) {
+        int n = items(session).length;
+        String help = helps(g, session);
+        return !help.isEmpty() ? help : n == 0 ? "Add what you do as you go" : n + " exercises";
     }
 
     /** The exercises of a main session that help this goal. */

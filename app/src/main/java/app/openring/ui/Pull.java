@@ -25,7 +25,7 @@ final class Pull extends FrameLayout {
     private final TextView word;
     private final int slop, far, hidden;
     private float downX, downY;
-    private boolean pulling, armed;
+    private boolean pulling, armed, on = true;
     private final Runnable back = new Runnable() {
         @Override
         public void run() {
@@ -61,8 +61,14 @@ final class Pull extends FrameLayout {
         addView(sign, new LayoutParams(LayoutParams.WRAP_CONTENT, Ui.dp(c, 42), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
     }
 
+    /** Only pages with data of the ring start a sync. */
+    void allow(boolean on) {
+        this.on = on;
+    }
+
     @Override
     public boolean onInterceptTouchEvent(MotionEvent e) {
+        if (!on) return false;
         float dx = e.getX() - downX, dy = e.getY() - downY;
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
             downX = e.getX();

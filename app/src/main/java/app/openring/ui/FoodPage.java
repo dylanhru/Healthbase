@@ -28,6 +28,7 @@ import java.util.Locale;
 import app.openring.R;
 import app.openring.core.analysis.FoodLog;
 import app.openring.core.analysis.NorthStar;
+import app.openring.core.analysis.Receipts;
 import app.openring.data.AutoExport;
 import app.openring.data.Food;
 import app.openring.data.Prefs;
@@ -380,13 +381,14 @@ final class FoodPage {
         List<FoodLog.Entry> all = Food.entries(a);
         for (List<FoodLog.Entry> g : Food.repeats(a, all)) root.addView(same(a, nav, g));
         root.addView(card(a, nav, all, false));
+        if (Prefs.of(a).demo() || Prefs.of(a).syncDir() != null) root.addView(received(a, nav, all));
         if (facts != null) {
             root.addView(fibre(a, all, facts));
             root.addView(menu(a, facts));
         }
         if (!Prefs.of(a).demo() && Prefs.of(a).syncDir() == null) {
             LinearLayout hint = Ui.card(a);
-            hint.addView(Ui.body(a, "Calories come from Healthbase on your computer. Choose a sync folder in Settings to connect it. Until then your notes are kept here."));
+            hint.addView(Ui.body(a, "Your notes are only on this phone. Choose a sync folder in Settings to copy them to Healthbase on your computer, which also works out the calories."));
             root.addView(hint);
         }
         double[] days = new double[14];
@@ -410,6 +412,7 @@ final class FoodPage {
                         : "About " + Math.round(total / logged / 10) * 10 + " kcal a day, over the " + logged + (logged == 1 ? " earlier day" : " earlier days") + " with food logged. Meals you did not log are missing from it."));
         LinearLayout list = Ui.card(a);
         list.addView(Ui.caption(a, "Entries"));
+        java.util.Set<String> waits = Food.received(a).waiting;
         long since = Food.dayStart(13);
         boolean any = false;
         LocalDate day = null;
@@ -434,7 +437,7 @@ final class FoodPage {
                 list.addView(drink(a, nav, cup), Ui.matchWrap());
                 next++;
             } else {
-                list.addView(line(a, nav, e), Ui.matchWrap());
+                list.addView(line(a, nav, e, waits.contains(e.id)), Ui.matchWrap());
                 i++;
             }
             any = true;
@@ -447,7 +450,85 @@ final class FoodPage {
         return root;
     }
 
-    private static View line(final Context c, final Pages.Nav nav, final FoodLog.Entry e) {
+    private static boolean how;
+
+    /** Did everything reach the computer? While something waits the answer is looked up again every few seconds. */
+    private static View received(final Activity a, final Pages.Nav nav, List<FoodLog.Entry> all) {
+        final Receipts.Food f = Food.received(a);
+        final LinearLayout card = Ui.card(a);
+        card.addView(Ui.caption(a, "Copy on your computer"));
+        card.addView(Ui.gap(a, 6));
+        card.addView(Ui.text(a, (f.safe() ? "\u2713 " : "") + f.title(all.size()), 17, f.safe() ? FIBRE : Ui.TEXT, Ui.MEDIUM));
+        if (f.at > 0) card.addView(Ui.text(a, "Confirmed " + AutoExport.when(f.at), 13, Ui.TEXT_2, Ui.REGULAR));
+        card.addView(Ui.gap(a, 4));
+        card.addView(Ui.body(a, f.text(System.currentTimeMillis() / 1000)));
+        if (how) {
+            card.addView(Ui.gap(a, 8));
+            String[] steps = {"What you log is saved on this phone first, also without internet.", "It is written to the sync folder at once, and Syncthing copies that to your computer within seconds when both are on.",
+                    "Healthbase looks there every 15 seconds, adds what is new and sends a receipt back.", "Only that receipt puts the tick here. Usually that takes less than a minute.", "Your entries stay on this phone too, so there are always two copies."};
+            for (int i = 0; i < steps.length; i++) {
+                TextView t = Ui.text(a, (i + 1) + ". " + steps[i], 13, Ui.TEXT_2, Ui.REGULAR);
+                t.setPadding(0, Ui.dp(a, 4), 0, Ui.dp(a, 4));
+                card.addView(t);
+            }
+        }
+        card.addView(Ui.gap(a, 10));
+        LinearLayout row = Ui.hbox(a);
+        TextView check = Ui.smallButton(a, "Check now", COLOR), more = Ui.smallButton(a, how ? "Hide how it works" : "How it works", Ui.TEXT_2);
+        check.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!Cards.demo(a)) look(a, nav, true);
+            }
+        });
+        more.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                how = !how;
+                nav.redraw();
+            }
+        });
+        row.addView(check);
+        row.addView(Ui.gap(a, 0), new LinearLayout.LayoutParams(Ui.dp(a, 8), 1));
+        row.addView(more);
+        card.addView(row);
+        if (!f.safe()) card.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!card.isAttachedToWindow() || !a.hasWindowFocus()) {
+                    if (card.isAttachedToWindow()) card.postDelayed(this, 8000);
+                    return;
+                }
+                look(a, nav, false);
+                card.postDelayed(this, 8000);
+            }
+        }, 8000);
+        return card;
+    }
+
+    /** Writes what is new to the folder and reads the computer's answer. */
+    private static void look(final Activity a, final Pages.Nav nav, final boolean asked) {
+        final int before = Food.received(a).waiting.size();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final String err = asked ? AutoExport.runLogs(a) : null;
+                Food.take(a);
+                final Receipts.Food f = Food.received(a);
+                a.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (a.isDestroyed()) return;
+                        if (err != null) Snack.show(a, Snack.ERROR, "The sync folder could not be written. Choose it again in Settings.");
+                        else if (asked) Snack.show(a, f.safe() ? Snack.OK : Snack.INFO, f.safe() ? "Everything is on your computer." : "Not confirmed yet. This page keeps looking.");
+                        if (asked || f.safe() || f.waiting.size() != before) nav.reload();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private static View line(final Context c, final Pages.Nav nav, final FoodLog.Entry e, boolean waits) {
         LinearLayout row = Ui.hbox(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 8));
@@ -469,6 +550,7 @@ final class FoodPage {
         words.addView(Ui.text(c, named ? e.foods : e.said, 15, Ui.TEXT, Ui.REGULAR));
         String time = Instant.ofEpochSecond(e.at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()));
         words.addView(Ui.text(c, time + ", " + (named ? "from your photo" : e.known() ? e.foods.isEmpty() ? "your number" : e.foods : e.problem.isEmpty() ? "waiting for your Mac" : e.problem), 12, Ui.TEXT_3, Ui.REGULAR));
+        if (waits) words.addView(Ui.text(c, "Saved here, not on your computer yet", 12, COLOR, Ui.REGULAR));
         row.addView(words, Ui.weight(1));
         TextView kcal = Ui.text(c, e.known() ? FoodLog.span(e.low, e.high) + " kcal" + (e.fibre >= 1 ? "\n" + Math.round(e.fibre) + " g fibre" : "") : "", 14, Ui.TEXT_2, Ui.REGULAR);
         kcal.setPadding(Ui.dp(c, 12), 0, 0, 0);

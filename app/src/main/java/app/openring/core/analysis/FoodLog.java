@@ -167,6 +167,18 @@ public final class FoodLog {
         return sb.toString();
     }
 
+    /** Notes written on this phone that the Mac's answer does not list yet, with the time they were logged. */
+    public static Map<String, Long> waiting(String own, String mac) {
+        Set<String> there = new HashSet<String>();
+        if (mac != null && mac.startsWith(HEAD)) for (String line : mac.split("\\r?\\n")) {
+            String[] p = line.split("\\|", 3);
+            if (p.length > 1 && (p[0].equals("e") || p[0].equals("g"))) there.add(p[1]);
+        }
+        Map<String, Long> out = new LinkedHashMap<String, Long>();
+        for (String[] p : rows(own)) if (p[0].charAt(0) == 'p' && !p[4].isEmpty() && !there.contains(p[0])) out.put(p[0], (long) number(p[1]));
+        return out;
+    }
+
     /** Phone and Mac together, newest first. A note the Mac has not seen gets its calories from the library when it can. */
     public static List<Entry> entries(String own, String mac) {
         Map<String, Entry> all = new LinkedHashMap<String, Entry>();

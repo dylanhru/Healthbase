@@ -104,6 +104,8 @@ launch --ei tab 10;                         shot food
 swipe_up;                                 shot food-same-meal 1
 launch --ei tab 8;                          shot live
 launch --ei tab 9;                          shot train
+swipe_up;                                 shot train-more 1
+launch --ei tab 9; sleep 2
 swipe_up;                                 shot train-calendar 1
 swipe_up; swipe_up; swipe_up;             shot train-progress 1
 launch --ei tab 9 --ei train_view 1;       shot train-workout
@@ -112,7 +114,9 @@ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 set -- $(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep 'content-desc="Open photo' | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
 if [ $# -eq 4 ]; then
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); shot train-photo 2
-  adb shell input keyevent KEYCODE_BACK
+  adb shell input swipe 540 900 540 2000 250; sleep 1
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  if adb shell cat /sdcard/ui.xml 2>/dev/null | grep -q "Pull down to close"; then echo "::error::pulling the picture down did not close it"; exit 1; fi
 else
   log "no exercise photo found to open"
 fi
@@ -125,10 +129,28 @@ tap_text() {
   set -- "$1" $(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep "text=\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
   if [ $# -eq 5 ]; then adb shell input tap $(( ($2 + $4) / 2 )) $(( ($3 + $5) / 2 )); else echo "::error::no '$1' on screen"; exit 1; fi
 }
-tap_text Edit;                            shot train-past-edit 2
-adb shell input keyevent KEYCODE_BACK; sleep 1
-tap_text Change;                          shot train-change 2
-adb shell input keyevent KEYCODE_BACK; adb shell input keyevent KEYCODE_BACK
+# scrolls down until something with this text or description is on screen, then taps it
+find_tap() {
+  for i in 1 2 3 4 5 6 7 8; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    set -- "$1" $(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+    if [ $# -eq 5 ]; then adb shell input tap $(( ($2 + $4) / 2 )) $(( ($3 + $5) / 2 )); return; fi
+    swipe_up
+  done
+  echo "::error::no '$1' found"; exit 1
+}
+find_tap "Set 1 of [^\"]*, change";        shot train-wheel 2
+adb shell input keyevent KEYCODE_BACK
+# the workout of today: single sets, the wheel and the timer
+launch --ei tab 9 --ei train_view 1; sleep 2
+swipe_up; swipe_up;                       shot train-sets 1
+launch --ei tab 9 --ei train_view 1; sleep 2
+find_tap "Timer for [^\"]*";              shot train-timer 2
+find_tap "Start set [0-9]*"; sleep 9; find_tap "Stop[^\"]*"; shot train-timer-ask 1
+adb shell input keyevent KEYCODE_BACK
+launch --ei tab 9 --ei train_view 3;       shot train-goal
+launch --ei tab 9; sleep 2
+find_tap "[0-9]+ exercises?, one by one[^\"]*"; shot train-review 1
 # the bar after logging, and its Undo
 launch --ei tab 7; sleep 2
 tap_text "Log a drink"; sleep 1

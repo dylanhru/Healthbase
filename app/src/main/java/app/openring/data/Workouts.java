@@ -70,6 +70,17 @@ public final class Workouts {
         store(c, log);
     }
 
+    /** Puts what is stored on this phone into a log that is on screen, without reading the sync folder again. */
+    public static synchronized void refresh(Context c, List<Training.Entry> log) {
+        List<Training.Entry> mac = new ArrayList<Training.Entry>();
+        for (Training.Entry e : log) if (e.mac) mac.add(e);
+        WorkoutEdits.apply(mac, edits(c).edits, 0, ZoneId.systemDefault());
+        log.clear();
+        log.addAll(own(c));
+        log.addAll(mac);
+        sort(log);
+    }
+
     private static WorkoutEdits edits(Context c) {
         return WorkoutEdits.parse(sp(c).getString("edits", ""));
     }
@@ -151,13 +162,17 @@ public final class Workouts {
         List<Training.Entry> mac = Training.fromCsv(AutoExport.read(c, MAC), ZoneId.systemDefault(), true);
         WorkoutEdits.apply(mac, edits(c).edits, 0, ZoneId.systemDefault());
         log.addAll(mac);
+        sort(log);
+        return log;
+    }
+
+    private static void sort(List<Training.Entry> log) {
         Collections.sort(log, new Comparator<Training.Entry>() {
             @Override
             public int compare(Training.Entry a, Training.Entry b) {
                 return a.at < b.at ? -1 : a.at > b.at ? 1 : 0;
             }
         });
-        return log;
     }
 
     public static void csv(Context c, OutputStream os) throws IOException {

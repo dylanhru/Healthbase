@@ -9,7 +9,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Counts five seconds down, beeps, then counts the hold up; Stop hands over the seconds. */
+/** Counts five seconds down, beeps, then counts the hold up and beeps again at the aim; Stop hands over the time on the clock, which is not yet what was held. */
 final class HoldTimer extends LinearLayout {
     interface Done {
         void held(int seconds);
@@ -20,7 +20,9 @@ final class HoldTimer extends LinearLayout {
     private final Done done;
     /** When the hold starts (elapsed real time), 0 while stopped. */
     private long start;
-    private boolean beeped;
+    private boolean beeped, reached;
+    private int aim;
+    private String label = "Start timer";
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
@@ -32,6 +34,11 @@ final class HoldTimer extends LinearLayout {
                 if (!beeped) beep();
                 beeped = true;
                 time.setText(ms / 1000 + " s");
+                if (aim > 0 && !reached && ms >= aim * 1000L) {
+                    reached = true;
+                    beep();
+                    time.setTextColor(TrainPage.COLOR);
+                }
             }
             postDelayed(this, 100);
         }
@@ -52,15 +59,25 @@ final class HoldTimer extends LinearLayout {
             }
         });
         addView(button, Ui.matchWrap());
-        TextView note = Ui.text(c, "Five seconds to get in position, then a beep. Take off the second or two it takes you to reach the phone.", 12, Ui.TEXT_3, Ui.REGULAR);
+        TextView note = Ui.text(c, "Five seconds to get in position, then a beep, and another one at your aim. After Stop you say how long you really held.", 12, Ui.TEXT_3, Ui.REGULAR);
         note.setPadding(0, Ui.dp(c, 6), 0, 0);
         addView(note);
+    }
+
+    /** Ready for the next set; {@code aim} in seconds, 0 for none. */
+    void next(String label, int aim) {
+        this.label = label;
+        this.aim = aim;
+        time.setText("0 s");
+        time.setTextColor(Ui.TEXT);
+        button.setText(label);
     }
 
     private void toggle() {
         if (start == 0) {
             start = SystemClock.elapsedRealtime() + LEAD * 1000;
-            beeped = false;
+            beeped = reached = false;
+            time.setTextColor(Ui.TEXT);
             button.setText("Stop");
             tick.run();
             return;
@@ -68,7 +85,7 @@ final class HoldTimer extends LinearLayout {
         long held = (SystemClock.elapsedRealtime() - start) / 1000;
         start = 0;
         removeCallbacks(tick);
-        button.setText("Start timer");
+        button.setText(label);
         if (held < 1) {
             time.setText("0 s");
             return;

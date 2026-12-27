@@ -374,6 +374,23 @@ public final class SettingsActivity extends Activity implements RingManager.List
         sync.addView(Ui.body(this, "After every ring sync the daily CSV and the database are written into this folder. Share it with your computer (for example with Syncthing) and put the dashboard.html it builds back in the same folder: the All page shows it. Profile, goals and the screen time switches are kept the same in Healthbase on your Mac, and the newest change wins."));
         final String dir = Prefs.of(this).syncDir();
         sync.addView(Ui.text(this, dir == null ? "No folder chosen" : "Folder: " + android.net.Uri.parse(dir).getLastPathSegment(), 12, Ui.TEXT_3, Ui.REGULAR));
+        if (dir != null && !Prefs.of(this).demo()) {
+            final android.widget.TextView got = Ui.text(this, "Asking which logs your computer has\u2026", 14, Ui.TEXT, Ui.REGULAR);
+            got.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
+            sync.addView(got);
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    final String s = app.openring.data.AutoExport.received(SettingsActivity.this);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            got.setText(s);
+                        }
+                    });
+                }
+            }).start();
+        }
         sync.addView(Ui.gap(this, 6));
         pair(sync, "Choose folder", Ui.TEXT_2, new Runnable() {
             @Override

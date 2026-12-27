@@ -24,7 +24,7 @@ public final class SharedSettings {
         KEYS.put("screen_goal", new int[] {0, 1440});
         KEYS.put("sleep_sounds", new int[] {0, 1});
         KEYS.put("screen_awake", new int[] {0, 1});
-        KEYS.put("goal", new int[] {0, 2});
+        KEYS.put("goal", new int[] {0, 4});
         KEYS.put("low_bp", new int[] {0, 1});
         KEYS.put("bed_lead", new int[] {0, 120}); // minutes from the bedtime reminder to the bedtime goal
         // the day marked as without training or more caffeine, as days since 1970

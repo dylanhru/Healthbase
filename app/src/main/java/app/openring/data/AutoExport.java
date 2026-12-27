@@ -175,6 +175,37 @@ public final class AutoExport {
         else os.write(Shared.json(c).getBytes(StandardCharsets.UTF_8));
     }
 
+    /** The logs kept by hand, as the person calls them, with their files and kinds. */
+    private static final Object[][] LOGS = {{"food", Food.CSV, 10}, {"caffeine", Caffeine.CSV, 2}, {"workouts", Workouts.CSV, 3}, {"weight", Weights.CSV, 4},
+            {"blood pressure", Pressures.CSV, 11}, {"stress", StressLog.CSV, 6}, {"games", Screens.GAMES, 5}, {"warm-ups", Workouts.WARM, 8}, {"changed workouts", Workouts.EDITS, 9}};
+
+    /** Which logs the computer has confirmed and which still wait for it. Reads the sync folder, so call it from a worker thread. */
+    public static String received(Context c) {
+        String receipts = read(c, app.openring.core.analysis.Receipts.FILE);
+        if (receipts == null) return "Your computer has not confirmed anything yet. It does so once Healthbase on it is up to date and both are connected.";
+        StringBuilder wait = new StringBuilder();
+        long newest = 0;
+        try {
+            for (Object[] l : LOGS) {
+                ByteArrayOutputStream now = new ByteArrayOutputStream();
+                content(c, now, (Integer) l[2]);
+                long at = app.openring.core.analysis.Receipts.confirmed(receipts, (String) l[1], app.openring.core.analysis.Receipts.fingerprint(now.toByteArray()));
+                if (at == 0) wait.append(wait.length() == 0 ? "" : ", ").append(l[0]);
+                newest = Math.max(newest, at);
+            }
+        } catch (Exception e) {
+            return "The logs could not be compared just now.";
+        }
+        return wait.length() == 0 ? "\u2713 Every log you keep by hand is on your computer. Last change confirmed " + when(newest) + "."
+                : "Waiting for your computer: " + wait + ". It is safe on this phone and goes over by itself.";
+    }
+
+    /** "14:31" today, "26 Dec, 14:31" before. */
+    public static String when(long at) {
+        java.time.ZonedDateTime t = java.time.Instant.ofEpochSecond(at).atZone(java.time.ZoneId.systemDefault());
+        return t.format(java.time.format.DateTimeFormatter.ofPattern(t.toLocalDate().equals(java.time.LocalDate.now()) ? "HH:mm" : "d MMM, HH:mm", java.util.Locale.getDefault()));
+    }
+
     /** The document with this display name inside the tree, or null. */
     public static Uri find(ContentResolver cr, Uri tree, String name) {
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
