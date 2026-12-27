@@ -2364,29 +2364,31 @@ public class CoreTest {
         n.add(new NorthStar.Night(0, -120, 360, 420, 0));
         n.add(new NorthStar.Night(1, -120, 360, 420, 0));
         NorthStar.Star tonight = NorthStar.sleep(n), s = NorthStar.lastNight(n, tonight);
-        eq("the morning is about last night", s.goal, "You slept 7h 00m of 7h 30m");
-        check("how much is missing", s.why.contains("30 min less than you need") && s.times == null && s.week.equals(tonight.week));
+        eq("the morning is about last night", s.goal, "Get ten minutes of daylight this morning");
+        check("how much is missing", s.why.startsWith("You slept 7h 00m. ") && s.why.contains("30 min less than you need") && s.times == null && s.week.equals(tonight.week));
         java.util.List<NorthStar.Night> one = new java.util.ArrayList<NorthStar.Night>();
         check("no night, no change", NorthStar.lastNight(one, tonight) == tonight);
         one.add(new NorthStar.Night(0, -120, 420, 450, 20));
-        eq("naps count in the morning", NorthStar.lastNight(one, tonight).goal, "You slept 7h 50m, your goal is reached");
+        check("naps count in the morning", NorthStar.lastNight(one, tonight).why.startsWith("You slept 7h 50m. "));
+        one.set(0, new NorthStar.Night(0, -120, 420, 380, 0));
+        eq("a short night asks for a nap", NorthStar.lastNight(one, tonight).goal, "Take a 20 minute nap before 3:30 pm");
         one.set(0, new NorthStar.Night(1, -120, 420, 450, 0));
         eq("last night is missing", NorthStar.lastNight(one, tonight).goal, "Sync your ring to see last night");
         check("morning", !NorthStar.isMorning(239) && NorthStar.isMorning(240) && NorthStar.isMorning(719) && !NorthStar.isMorning(720));
         check("the day is done", !NorthStar.isDone(1199) && NorthStar.isDone(1200) && NorthStar.isDone(100));
         java.util.List<String> none = new java.util.ArrayList<String>();
         NorthStar.Star r = NorthStar.ready(0, none);
-        check("nothing more after 8 pm", NorthStar.evening(r, true, 1199, 0) == r && NorthStar.evening(r, true, 1200, 0).goal.equals("Nothing more today, rest now")
-                && NorthStar.evening(NorthStar.ready(3, none), true, 1200, 3).goal.startsWith("Wear your ring") && NorthStar.evening(r, false, 1200, 0).goal.equals("Nothing more for your body today"));
+        check("nothing more after 8 pm", NorthStar.evening(r, true, 1199, 0) == r && NorthStar.evening(r, true, 1200, 0).goal.equals("Dim the lights and wind down now")
+                && NorthStar.evening(NorthStar.ready(3, none), true, 1200, 3).goal.startsWith("Wear your ring") && NorthStar.evening(r, false, 1200, 0).goal.equals("Stretch for five minutes before bed"));
         java.util.List<Integer> steps = java.util.Collections.singletonList(7000);
-        check("steps after 8 pm", NorthStar.activity(9000, steps, 1210).goal.equals("You have enough steps for today") && NorthStar.activity(9000, steps, 1100).goal.startsWith("Add a 10"));
+        check("steps after 8 pm", NorthStar.activity(9000, steps, 1210).goal.equals("Reach 8,000 steps tomorrow") && NorthStar.activity(9000, steps, 1210).done.equals("done today") && NorthStar.activity(900, steps, 1210).done.isEmpty() && NorthStar.activity(9000, steps, 1100).goal.startsWith("Add a 10"));
         NorthStar.Bed bed = NorthStar.bedtime(n);
         eq("screens in the morning", NorthStar.screen(300, 20, 5, 7, 5, bed, 0, 0, 500).goal, "Keep all screens under 4h 00m today");
         check("screens from noon", NorthStar.screen(300, 20, 5, 7, 5, bed, 0, 0, 800).goal.startsWith("Put every screen away by"));
         eq("scrolling in the morning", NorthStar.screen(300, 100, 5, 7, 5, bed, 0, 0, 500).goal, "Keep Instagram and Facebook under 1h 15m today");
         NorthStar.Star late = NorthStar.screen(300, 100, 5, 7, 5, bed, 0, 0, 800);
         check("scrolling from noon", late.goal.startsWith("Put every screen away by") && late.why.contains("stand at 5 min today, and your limit is 1h 15m"));
-        check("fibre after dinner", NorthStar.fibre(20, 10, 30, true).goal.equals("Reach 25 g of fibre tomorrow") && NorthStar.fibre(20, 40, 30, true).goal.equals("You have your fibre for today"));
+        check("fibre after dinner", NorthStar.fibre(20, 10, 30, true).goal.equals("Reach 25 g of fibre tomorrow") && NorthStar.fibre(20, 40, 30, true).goal.equals("Choose a breakfast with fibre for tomorrow"));
         eq("weight after dinner", NorthStar.weight(2, true).goal, "Fill half your plate with vegetables tomorrow");
         check("dinner time", !NorthStar.afterDinner(1100, null) && NorthStar.afterDinner(1201, null) && NorthStar.afterDinner(60, null));
     }
@@ -2665,6 +2667,81 @@ public class CoreTest {
         overview(ten);
     }
 
+    /** A week in which everything is fine; the same as FINE in test_northstar.py. */
+    static NorthStar.Signs fine() {
+        NorthStar.Signs s = new NorthStar.Signs();
+        for (int i = 0; i < 7; i++) {
+            s.slept.add(460);
+            s.wakes.add(390);
+        }
+        s.last = 460;
+        s.full = 5;
+        s.kcal = 2400;
+        s.fibre = 32;
+        s.kg = 80;
+        s.trend = 0;
+        s.sessions = 3;
+        s.steps = 9000;
+        s.screens = true;
+        s.beforeBed = s.scroll = 0;
+        s.strained = 0;
+        return s;
+    }
+
+    /** A goal is the next thing to do, never a message that something is done. The same examples as on the Mac. */
+    static void reached(NorthStar.Bed ten) {
+        NorthStar.Star[] stars = new NorthStar.Star[NorthStar.COUNT];
+        for (int i = 0; i < stars.length; i++) stars[i] = new NorthStar.Star("goal " + i, "", "", 0);
+        List<NorthStar.Top> top = NorthStar.overview(fine(), stars);
+        check("all fine: tonight is next", top.size() == 1 && top.get(0).about.length == 1 && top.get(0).about[0] == NorthStar.SLEEP);
+        check("all fine: a full score", NorthStar.overall(NorthStar.scores(fine())) == 100);
+        NorthStar.Signs s = fine();
+        s.steps = 4000;
+        s.fibre = 12;
+        for (int i = 0; i < 7; i++) s.slept.set(i, 410);
+        top = NorthStar.overview(s, stars);
+        check("three things to do", top.size() == 3 && top.get(0).about[0] == NorthStar.FIBRE && top.get(1).about[0] == NorthStar.ACTIVITY && top.get(2).about[0] == NorthStar.SLEEP);
+        stars[NorthStar.ACTIVITY] = NorthStar.activity(9000, java.util.Collections.nCopies(7, 4000), 1210);
+        stars[NorthStar.FIBRE] = NorthStar.fibre(12, 31, 30);
+        top = NorthStar.overview(s, stars);
+        check("what is reached is no North Star", top.size() == 1 && top.get(0).about[0] == NorthStar.SLEEP);
+        String[] calm = NorthStar.settled(s, stars);
+        check("it is on the quiet line", "done today".equals(calm[NorthStar.ACTIVITY]) && "done today".equals(calm[NorthStar.FIBRE]) && "on track".equals(calm[NorthStar.FOOD]) && calm[NorthStar.SLEEP] == null);
+        List<double[]> ate = new ArrayList<double[]>();
+        for (double[] m : new double[][] {{0, 425, 600}, {0, 770, 600}, {0, 950, 300}, {0, 1100, 700}}) ate.add(m);
+        NorthStar.Diet d = new NorthStar.Diet();
+        d.wake = 360;
+        d.kg = 80;
+        NorthStar.Star meal = NorthStar.food(ate, ten, 1140, d);
+        check("all meals logged", meal.goal.equals("Choose tomorrow's breakfast now") && meal.done.equals("done today") && meal.ways.length == 3);
+
+        s = fine();
+        for (int i = 0; i < 7; i++) s.slept.set(i, 340);
+        s.wakes.set(3, 480);
+        s.bad = 2;
+        s.sessions = 1;
+        s.fibre = 20;
+        s.steps = 4000;
+        s.strained = 1;
+        s.trend = -3;
+        s.late = 2;
+        s.beforeBed = 30;
+        s.lateNights = 2;
+        s.scroll = 90;
+        StringBuilder all = new StringBuilder();
+        for (int k : NorthStar.ROUND) all.append(Math.round(NorthStar.scores(s)[k])).append(' ');
+        eq("each factor's score", all.toString(), "53 70 33 50 70 67 55 50 41 ");
+        check("the overall score", NorthStar.overall(NorthStar.scores(s)) == 55);
+        s.full = 1;
+        s.trend = s.steps = Double.NaN;
+        s.screens = false;
+        check("without the unknown ones", NorthStar.overall(NorthStar.scores(s)) == 52);
+        check("too little for a score", NorthStar.overall(NorthStar.scores(new NorthStar.Signs())) == -1);
+        int sum = 0;
+        for (int p : NorthStar.POINTS) sum += p;
+        check("100 points", sum == 100 && NorthStar.ROUND.length == NorthStar.COUNT);
+    }
+
     /** The same examples as Healthbase's test_northstar.py and test_caffeine.py. */
     static void overview(NorthStar.Bed ten) {
         NorthStar.Star s = new NorthStar.Star("Rest today", "", "week", 0);
@@ -2685,6 +2762,7 @@ public class CoreTest {
         bad.fibre = 10;
         bad.steps = 8000;
         top = NorthStar.overview(bad, stars);
+        reached(ten);
         check("the worst sleep leads, with its cause", top.get(0).about[0] == NorthStar.SLEEP && top.get(0).about[1] == NorthStar.CAFFEINE && top.get(0).why.contains("5h 40m"));
         boolean trains = false, fibre = false;
         for (NorthStar.Top t : top) for (int k : t.about) {
@@ -2697,7 +2775,7 @@ public class CoreTest {
         for (NorthStar.Top t : NorthStar.overview(bad, stars)) trains |= t.about[0] == NorthStar.TRAIN && t.level > 0;
         check("a day marked as rest is not nagged about", !trains);
         eq("fibre goes up in steps", NorthStar.fibre(12, 4, 30).goal, "Reach 15 g of fibre today");
-        eq("fibre reached", NorthStar.fibre(29, 31, 30).goal, "You have your fibre for today");
+        eq("fibre reached", NorthStar.fibre(29, 31, 30).goal, "Choose a breakfast with fibre for tomorrow");
         List<double[]> nothing = new ArrayList<double[]>();
         NorthStar.Diet d = new NorthStar.Diet();
         d.fibreNow = 5;
@@ -2713,7 +2791,7 @@ public class CoreTest {
         cups.add(new int[] {1, 1200, 126});
         NorthStar.Star done = NorthStar.caffeine(272, cups, null, 600, true);
         check("late cups first", done.goal.startsWith("Have tomorrow's last coffee by") && done.why.contains("done with caffeine for today, at 272 mg") && done.ways.length == 2);
-        for (String goal : new String[] {late.goal, done.goal, "Keep tomorrow under 400 mg of caffeine", "Log every coffee for seven days", "Reach 3,500 steps today", "Be in bed by 10:15 pm", "Do Bent Arm Strength today", "Reach 15 g of fibre today"})
+        for (String goal : new String[] {late.goal, done.goal, "Dim the lights and wind down now", "Move easily for 30 minutes today", "Open Healthbase once today", "Choose tomorrow's breakfast now", "Keep tomorrow under 400 mg of caffeine", "Log every coffee for seven days", "Reach 3,500 steps today", "Be in bed by 10:15 pm", "Do Bent Arm Strength today", "Reach 15 g of fibre today"})
             check("a picture for " + goal, !app.openring.core.analysis.Goals.badge(goal).equals("star"));
         eq("drinks in a note", cups("Chicken burger and a flat white at 1pm"), "Flat white 126, ");
         eq("two and double", cups("two coffees and a double shot espresso"), "Coffee 160, Double espresso 126, ");

@@ -44,11 +44,38 @@ public final class FoodPhotos {
         camera(c).delete();
     }
 
-    /** Logs the photo just taken. False when the camera left none. Quick: the work follows in {@link #send}. */
-    public static boolean log(Context c) {
+    /** The photo just taken and not logged yet, small and the right way up; null when there is none. */
+    public static Bitmap taken(Context c) {
+        File shot = camera(c);
+        if (shot.length() == 0) return null;
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(shot.getPath(), o);
+            int side = Math.max(o.outWidth, o.outHeight);
+            o = new BitmapFactory.Options();
+            o.inSampleSize = 1;
+            while (side / (o.inSampleSize * 2) >= 300) o.inSampleSize *= 2;
+            Bitmap b = BitmapFactory.decodeFile(shot.getPath(), o);
+            if (b == null) return null;
+            Matrix m = new Matrix();
+            m.postRotate(turn(shot));
+            return Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static int turn(File f) throws IOException {
+        int t = new ExifInterface(f.getPath()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+        return t == ExifInterface.ORIENTATION_ROTATE_90 ? 90 : t == ExifInterface.ORIENTATION_ROTATE_180 ? 180 : t == ExifInterface.ORIENTATION_ROTATE_270 ? 270 : 0;
+    }
+
+    /** Logs the photo just taken with the words beside it. False when the camera left none. Quick: the work follows in {@link #send}. */
+    public static boolean log(Context c, String said) {
         File shot = camera(c);
         if (shot.length() == 0) return false;
-        String id = Food.addPhoto(c);
+        String id = Food.addPhoto(c, said);
         if (shot.renameTo(new File(dir(c), id + ".raw"))) return true;
         Food.forget(c, id);
         return false;
@@ -94,8 +121,7 @@ public final class FoodPhotos {
         Matrix m = new Matrix();
         float scale = Math.min(1f, SIDE / (float) Math.max(b.getWidth(), b.getHeight()));
         m.postScale(scale, scale);
-        int turn = new ExifInterface(from.getPath()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
-        m.postRotate(turn == ExifInterface.ORIENTATION_ROTATE_90 ? 90 : turn == ExifInterface.ORIENTATION_ROTATE_180 ? 180 : turn == ExifInterface.ORIENTATION_ROTATE_270 ? 270 : 0);
+        m.postRotate(turn(from));
         Bitmap small = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
         File part = new File(to.getPath() + "part");
         OutputStream os = new FileOutputStream(part);

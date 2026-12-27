@@ -35,6 +35,52 @@ public final class Charts {
 
     // ------------------------------------------------------------------- score ring
 
+    /** The overall score: one arc in stretches, each in its own colour, faint where points are still open. */
+    static final class WholeRing extends View {
+        private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG), num = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF oval = new RectF();
+        private final double[] of, share;
+        private final int[] colors;
+        private final int total;
+
+        /** {@code of}: points of each stretch, 100 together. {@code share}: how much of it is reached, NaN without data. {@code total}: -1 without a score. */
+        WholeRing(Context c, double[] of, double[] share, int[] colors, int total) {
+            super(c);
+            this.of = of;
+            this.share = share;
+            this.colors = colors;
+            this.total = total;
+            arc.setStyle(Paint.Style.STROKE);
+            num.setTextAlign(Paint.Align.CENTER);
+        }
+
+        @Override
+        protected void onDraw(Canvas cv) {
+            float w = getWidth(), size = Math.min(w, getHeight() / 0.9f), stroke = size * 0.09f, pad = stroke / 2 + 2, at = 135;
+            arc.setStrokeWidth(stroke);
+            oval.set((w - size) / 2 + pad, pad, (w + size) / 2 - pad, size - pad);
+            for (int i = 0; i < of.length; i++) {
+                float sweep = (float) (of[i] * 2.7), room = sweep - 2.4f;
+                boolean known = !Double.isNaN(share[i]);
+                arc.setColor(Ui.alpha(colors[i], known ? 0.2f : 0.08f));
+                cv.drawArc(oval, at, room, false, arc);
+                if (known && share[i] > 0) {
+                    arc.setColor(colors[i]);
+                    cv.drawArc(oval, at, (float) (room * share[i]), false, arc);
+                }
+                at += sweep;
+            }
+            num.setColor(Ui.TEXT);
+            num.setTypeface(Ui.LIGHT);
+            num.setTextSize(size * 0.28f);
+            cv.drawText(total < 0 ? "--" : String.valueOf(total), w / 2, size * 0.58f, num);
+            num.setColor(Ui.TEXT_2);
+            num.setTypeface(Ui.MEDIUM);
+            num.setTextSize(size * 0.06f);
+            cv.drawText("out of 100", w / 2, size * 0.69f, num);
+        }
+    }
+
     public static final class ScoreRing extends View {
         private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG), arc = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint num = new Paint(Paint.ANTI_ALIAS_FLAG), lab = new Paint(Paint.ANTI_ALIAS_FLAG);

@@ -29,6 +29,8 @@ public final class NorthStar {
         public final String[] ways;
         /** {in bed, asleep, wake up} of the sleep goal, else null. */
         public int[] times;
+        /** Today's part is behind you, in two words. The goal is then the next step, and the overview leaves it out. */
+        public String done = "";
 
         public Star(String goal, String why, String week, int urgent) {
             this(goal, why, week, urgent, null);
@@ -40,6 +42,11 @@ public final class NorthStar {
             this.why = why;
             this.week = week;
             this.urgent = urgent;
+        }
+
+        public Star done(String how) {
+            done = how;
+            return this;
         }
     }
 
@@ -253,7 +260,7 @@ public final class NorthStar {
         return minute >= DONE || minute < MORNING;
     }
 
-    /** The sleep goal of the morning looks back; from noon it is about tonight again. */
+    /** The sleep goal of the morning is what last night asks for; from noon it is about tonight again. */
     public static Star lastNight(List<Night> nights, Star tonight) {
         if (nights.isEmpty()) return tonight;
         Night n = nights.get(0);
@@ -263,16 +270,17 @@ public final class NorthStar {
         String why = "You were in bed from " + clock(n.bed) + " to " + clock(n.wake) + (n.extra > 0 ? " and slept " + hm(n.extra) + " more in naps" : "") + ". "
                 + (enough ? "That covers the 7h 30m you need. " : "That is " + hm(SLEEP_NEED - n.slept()) + " less than you need. ") + "From noon this shows tonight's bedtime.";
         int nap = tonight.times == null ? 960 : tonight.times[0] + 1440 - NAP_BEFORE;
-        return new Star(enough ? "You slept " + hm(n.slept()) + ", your goal is reached" : "You slept " + hm(n.slept()) + " of 7h 30m", why, tonight.week, tonight.urgent,
-                enough ? new String[] {light, "Get up at the same time tomorrow."}
-                        : new String[] {light, "A nap of 20 to 30 minutes helps. Finish it by " + clock(nap) + ".", "Have your caffeine in the morning only."});
+        boolean rest = n.slept() < 420 && nap > NOON;
+        return new Star(rest ? "Take a 20 minute nap before " + clock(nap) : "Get ten minutes of daylight this morning", "You slept " + hm(n.slept()) + ". " + why, tonight.week, tonight.urgent,
+                rest ? new String[] {"Set an alarm for 25 minutes, so you do not sink into deep sleep.", light, "Have your caffeine in the morning only."}
+                        : new String[] {"Walk outside for ten minutes, without sunglasses.", "Get up at the same time tomorrow."});
     }
 
-    /** After 8 pm readiness and body ask for nothing more. A missing night still asks for the ring. */
+    /** After 8 pm readiness and body are about the wind down. A missing night still asks for the ring. */
     public static Star evening(Star s, boolean ready, int minute, int age) {
         if (!isDone(minute) || age < 0 || age >= 2) return s;
-        return new Star(ready ? "Nothing more today, rest now" : "Nothing more for your body today", s.why + " Tomorrow's numbers come from tonight's sleep.", s.week, s.urgent,
-                new String[] {"Dim the lights and wind down.", "Be in bed by your bedtime goal."});
+        return new Star(ready ? "Dim the lights and wind down now" : "Stretch for five minutes before bed", s.why + " Tomorrow's numbers come from tonight's sleep.", s.week, s.urgent,
+                new String[] {"Put your phone away and leave one lamp on.", "Be in bed by your bedtime goal."});
     }
 
     /** Past the last meal of the day: goals about eating move to tomorrow. */
@@ -323,7 +331,7 @@ public final class NorthStar {
             return new Star("Have dinner three hours before bed, without alcohol", "Your HRV averages " + whole(hrv7) + " ms this week against " + whole(hrv30)
                     + " over the month. Late meals and alcohol are common causes.", "Keep the same bedtime for seven nights. A steady rhythm helps HRV more than any single night.", 1);
         }
-        return new Star("Keep today like yesterday", "Your resting heart rate and HRV this week are at or better than your month.",
+        return new Star("Move easily for 30 minutes today", "Your resting heart rate and HRV this week are at or better than your month.",
                 "Add one easy cardio session of 30 minutes, slow enough to talk. Over months it lowers your resting heart rate.", 0);
     }
 
@@ -339,11 +347,9 @@ public final class NorthStar {
         for (int v : recent) avg += (double) v / recent.size();
         int goal = stepTarget(avg), left = goal - have;
         String said = "Your last " + recent.size() + " full days average " + whole(avg) + " steps.", text, why;
-        String[] ways = null;
         if (left <= 0 && isDone(minute)) {
-            text = "You have enough steps for today";
-            why = "You reached " + whole(have) + " steps, past your target of " + whole(goal) + ". " + said;
-            ways = new String[] {"Put your feet up. Tomorrow starts at zero again."};
+            text = "Reach " + whole(goal) + " steps tomorrow";
+            why = "Today is done with " + whole(have) + " steps, past your target of " + whole(goal) + ". " + said;
         } else if (left <= 0) {
             text = "Add a 10 minute walk after dinner";
             why = "You already have " + whole(have) + " steps today, past your next target of " + whole(goal) + ". " + said;
@@ -356,7 +362,7 @@ public final class NorthStar {
         }
         String week = avg < STEP_GOAL - 500 ? "Bring your average to " + whole(stepTarget(avg + 500)) + " a day. A 10 minute walk is about 1,000 steps."
                 : "Keep your average above 8,000 and make one of the walks brisk.";
-        return new Star(text, why, week, avg < 4000 ? 2 : avg < 7000 ? 1 : 0, ways);
+        return new Star(text, why, week, avg < 4000 ? 2 : avg < 7000 ? 1 : 0).done(left <= 0 ? "done today" : "");
     }
 
     /** {@code drinks}: {days ago, minute of the day, mg} of the last seven days. */
@@ -411,7 +417,7 @@ public final class NorthStar {
                 : strong ? "Keep pre-workout for morning sessions. A serve that strong needs about 13 hours before bed."
                 : drinks.size() < 4 ? "Log every drink for seven days. Only then can late caffeine be compared with your sleep."
                 : "Stay under 400 mg a day, and try one day without.";
-        return new Star(goal, why, week, urgent);
+        return new Star(goal, why, week, urgent).done(done ? "done today" : "");
     }
 
     private static String tens(double kcal) {
@@ -557,6 +563,8 @@ public final class NorthStar {
         return out;
     }
 
+    private static final String[] TOMORROW = {"Oats, milk and berries, ready in five minutes.", "Two eggs on wholegrain toast with a piece of fruit.", "Put what you need in front of the fridge tonight."};
+
     public static Star food(List<double[]> meals, Bed bed, int minute, Diet d) {
         int target = bed == null ? -60 : bed.goal, cut = 1440 + target - DINNER_BEFORE, now = evening(minute), logged = 0, late = 0, full = 0;
         boolean[] any = new boolean[7], lateDay = new boolean[7], known = new boolean[7];
@@ -592,7 +600,8 @@ public final class NorthStar {
             goal = "No more big meals tonight";
             why = "It is past " + clock(cut) + ", three hours before " + base + ". Eating late can make sleep lighter, so keep it small if you are hungry." + today;
         } else if (next == null) {
-            goal = "Nothing more to plan today";
+            goal = "Choose tomorrow's breakfast now";
+            ways = TOMORROW;
             why = "Your meals for today are logged. If you get hungry, eat before " + clock(cut) + ", three hours before " + base + "." + today;
         } else if (next.name.equals("Dinner")) {
             goal = "Finish dinner by " + clock(cut);
@@ -612,7 +621,7 @@ public final class NorthStar {
                 : d.trend >= TREND ? "Your weight is rising. If you do not want that, keep the protein, fill half your plate with vegetables and have sweets and alcohol less often."
                 : logged < 5 || full < 3 ? "Log food on five of the next seven days, so your average means something."
                 : "Your logged days average about " + tens(avg / full) + " kcal. Weigh yourself twice this week to see which way that takes you.";
-        return new Star(goal, why, week, late >= 4 ? 2 : late > 0 || logged < 3 || Math.abs(d.trend) >= TREND ? 1 : 0, ways);
+        return new Star(goal, why, week, late >= 4 ? 2 : late > 0 || logged < 3 || Math.abs(d.trend) >= TREND ? 1 : 0, ways).done(next != null || now > cut && !dinner.done ? "" : "done today");
     }
 
     /** About a fifth less, in quarter hours. */
@@ -631,7 +640,7 @@ public final class NorthStar {
     /** {@code minute}: the time now, or -1. The morning is about the limit for the whole day, the rest of the day about the evening. */
     public static Star screen(double total, double scroll, double scrollToday, int days, double beforeBed, Bed bed, double gameWeek, int lateNights, int minute) {
         if (Double.isNaN(total)) {
-            return new Star("Use your phone as usual today", "There is no full day of screen time yet.", "After seven days you see your habits here.", 0);
+            return new Star("Open Healthbase once today", "There is no full day of screen time yet.", "Open it once a day for seven days to see your habits.", 0);
         }
         String said = "Your last " + days(days) + " average " + hm(total) + " on screens", off = clock((bed == null ? -60 : bed.goal) - 30), goal, why, week;
         boolean late = beforeBed >= 15;
@@ -690,7 +699,7 @@ public final class NorthStar {
             return new Star("Wear your ring tonight", "You recorded " + nights + " of the last 7 nights. Your normal, and with it readiness, needs nights without gaps.", "Record six of the next seven nights.", 1);
         }
         if (stepDays < 6) return new Star("Wear your watch all day", stepDays + " of the last 7 days have steps.", "Fill six of the next seven days.", 1);
-        return new Star("Nothing to fix, keep wearing both", nights + " of 7 nights and " + stepDays + " of 7 days are recorded.", "Keep it up. After 28 days your normal is complete.", 0);
+        return new Star("Charge your ring and watch today", nights + " of 7 nights and " + stepDays + " of 7 days are recorded.", "Keep it up. After 28 days your normal is complete.", 0);
     }
 
     // ------------------------------------------------- the overview: three goals out of everything
@@ -786,7 +795,7 @@ public final class NorthStar {
             new Star("Log your next workout", "There is no training on record yet.", "Log three sessions in the next seven days.", 0),
             new Star("Wear your ring tonight for a fresh reading", "There is no reading from last night, so your recovery is unknown.", "Record five of the next seven nights.", 0),
             null, // no caffeine logged is no caffeine
-            new Star("Use your phone as usual today", "There is no full day of screen time yet.", "After seven days your habits show here.", 0),
+            new Star("Open Healthbase once today", "There is no full day of screen time yet.", "Open it once a day for seven days.", 0),
             new Star("Wear your watch or ring today", "There is no full day of steps this week.", "Wear one of them on all seven days.", 0),
             new Star("Weigh yourself tomorrow morning", "Your last weight is more than two weeks old, so its direction is unknown.", "Weigh yourself twice this week, before breakfast.", 0)};
 
@@ -867,18 +876,25 @@ public final class NorthStar {
         return out;
     }
 
-    /** The three groups of factors that matter most, each with its leading factor first. */
     public static List<int[]> rank(int[] levels) {
+        return rank(levels, new boolean[COUNT]);
+    }
+
+    /**
+     * Up to three groups of factors that matter most, each with its leading factor first. What is on track or behind
+     * you for today ({@code done}) is no goal any more. With nothing left, tonight's sleep is the next thing.
+     */
+    public static List<int[]> rank(int[] levels, boolean[] done) {
         int[] v = new int[COUNT];
-        for (int i = 0; i < COUNT; i++) v[i] = Math.max(0, levels[i]);
+        for (int i = 0; i < COUNT; i++) v[i] = done[i] ? 0 : Math.max(0, levels[i]);
         if (v[READY] >= 2) v[TRAIN] = 0; // rest comes before a missed session
         final double[] score = new double[COUNT];
         List<Integer> order = new ArrayList<Integer>();
         for (int i = 0; i < COUNT; i++) {
             double more = 0;
             for (Link l : LINKS) if (l.from == i && v[l.to] >= 2) more += l.sure;
-            score[i] = levels[i] == UNKNOWN ? 5 : v[i] == 0 ? 0 : SHARE[i] * v[i] + Math.min(3, more);
-            order.add(i);
+            score[i] = levels[i] == UNKNOWN && !done[i] ? 5 : v[i] == 0 ? 0 : SHARE[i] * v[i] + Math.min(3, more);
+            if (score[i] > 0) order.add(i);
         }
         java.util.Collections.sort(order, new java.util.Comparator<Integer>() {
             @Override
@@ -910,8 +926,11 @@ public final class NorthStar {
             }
             groups.add(g);
         }
-        List<int[]> top = new ArrayList<int[]>(groups.subList(0, 3));
-        if (v[FIBRE] >= 2 && !has(top.get(0), FIBRE) && !has(top.get(1), FIBRE) && !has(top.get(2), FIBRE)) for (int[] g : groups) if (has(g, FIBRE)) top.set(2, g);
+        List<int[]> top = new ArrayList<int[]>(groups.subList(0, Math.min(3, groups.size())));
+        boolean fibre = false;
+        for (int[] g : top) fibre |= has(g, FIBRE);
+        if (v[FIBRE] >= 2 && !fibre) for (int[] g : groups) if (has(g, FIBRE)) top.set(2, g);
+        if (top.isEmpty()) top.add(new int[] {SLEEP});
         return top;
     }
 
@@ -920,15 +939,76 @@ public final class NorthStar {
         return false;
     }
 
-    /** Three goals for everything. {@code stars}: the goal of each factor's own page. */
+    /** Why each factor is no goal now: "done today", "rest day" or "on track"; null when it still asks for something. */
+    public static String[] settled(Signs signs, Star[] stars) {
+        Found[] found = judge(signs);
+        String[] out = new String[COUNT];
+        for (int i = 0; i < COUNT; i++) {
+            String done = stars[i] == null ? "" : stars[i].done;
+            if (found[i].level == 0 || found[i].level > 0 && !done.isEmpty()) out[i] = done.isEmpty() ? "on track" : done;
+        }
+        return out;
+    }
+
+    /** Points out of 100 for the overall score, by factor. Sleep, recovery and training carry half of it. */
+    public static final int[] POINTS = {20, 10, 10, 15, 15, 5, 5, 10, 10};
+    /** The order around the ring. */
+    public static final int[] ROUND = {SLEEP, READY, TRAIN, ACTIVITY, FOOD, FIBRE, WEIGHT, CAFFEINE, SCREEN};
+
+    private static double clip(double v) {
+        return Math.max(0, Math.min(100, v));
+    }
+
+    /** How the last seven days score, 0 to 100 by factor, NaN without enough data. */
+    public static double[] scores(Signs s) {
+        Found[] found = judge(s);
+        double[] out = new double[COUNT];
+        Arrays.fill(out, Double.NaN);
+        if (found[SLEEP].level != UNKNOWN) { // four fifths for time asleep, one fifth for getting up at the same time
+            double avg = 0;
+            for (int v : s.slept) avg += v / (double) s.slept.size();
+            int spread = java.util.Collections.max(s.wakes) - java.util.Collections.min(s.wakes);
+            out[SLEEP] = 0.8 * clip((avg - 240) / (SLEEP_NEED - 240) * 100) + 0.2 * clip((180 - spread) / 120.0 * 100);
+        }
+        if (s.strained >= 0) out[READY] = clip(100 - 30 * s.strained);
+        if (s.sessions >= 0) out[TRAIN] = clip(s.sessions / 3.0 * 100);
+        if (!Double.isNaN(s.steps)) out[ACTIVITY] = clip(s.steps / STEP_GOAL * 100);
+        if (s.full >= 3) {
+            out[FOOD] = Math.min(clip(100 - 15 * s.late), found[FOOD].level == 3 ? 30 : 100);
+            if (!Double.isNaN(s.fibre)) out[FIBRE] = clip(s.fibre / s.fibreGoal * 100);
+        }
+        if (!Double.isNaN(s.trend)) out[WEIGHT] = clip(100 - 20 * Math.max(0, Math.abs(s.trend) - TREND / 2));
+        out[CAFFEINE] = clip(100 - 10 * s.mild - 25 * s.bad - 20 * s.over);
+        if (s.screens) {
+            double bed = Double.isNaN(s.beforeBed) ? 0 : s.beforeBed, scroll = Double.isNaN(s.scroll) ? 0 : s.scroll;
+            out[SCREEN] = clip(100 - Math.min(40, bed * 0.8) - Math.min(30, 7.5 * s.lateNights) - Math.min(30, Math.max(0, scroll - 30) / 3));
+        }
+        return out;
+    }
+
+    /** 0 to 100 over the factors that are known, -1 while those carry less than half of the points. */
+    public static int overall(double[] scores) {
+        double sum = 0;
+        int of = 0;
+        for (int i = 0; i < COUNT; i++) {
+            if (Double.isNaN(scores[i])) continue;
+            sum += POINTS[i] * scores[i];
+            of += POINTS[i];
+        }
+        return of < 50 ? -1 : (int) (sum / of + 0.5);
+    }
+
+    /** Up to three goals for everything, always the next thing to do. {@code stars}: the goal of each factor's own page. */
     public static List<Top> overview(Signs signs, Star[] stars) {
         Found[] found = judge(signs);
         int[] level = new int[COUNT];
         for (int i = 0; i < COUNT; i++) level[i] = found[i].level;
         if (signs.rest && level[TRAIN] > 0) level[TRAIN] = 0; // a day marked as not training is not nagged about
+        boolean[] done = new boolean[COUNT];
+        for (int i = 0; i < COUNT; i++) done[i] = level[i] != UNKNOWN && stars[i] != null && !stars[i].done.isEmpty();
         List<Top> out = new ArrayList<Top>();
         List<String> said = new ArrayList<String>();
-        for (int[] g : rank(level)) {
+        for (int[] g : rank(level, done)) {
             Top t = new Top();
             int lead = g[0];
             t.about = g;
@@ -1019,7 +1099,8 @@ public final class NorthStar {
         String said = none ? "" : "You average about " + Math.round(avg) + " g a day and the target is " + goal + " g. ", have = "Today stands at about " + Math.round(now) + " g.";
         String week = none ? "Log every meal on five of the next seven days, so your fibre average is right." : avg >= goal ? "Stay near this. More than 40 g a day brings no extra benefit."
                 : "Go up by about 5 g a day each week and drink plenty of water with it. A sudden jump can cause bloating.";
-        return now >= aim ? new Star("You have your fibre for today", said + have + " Keep drinking water with it.", week, 0)
+        return now >= aim ? new Star("Choose a breakfast with fibre for tomorrow", said + have + " That is today's step reached. Keep drinking water with it.", week, 0,
+                        new String[] {"Porridge with berries has about 8 g.", "Two slices of wholegrain toast with peanut butter have about 7 g.", "A pear or an apple beside it adds about 5 g."}).done("done today")
                 : tomorrow ? new Star("Reach " + aim + " g of fibre tomorrow", said + have + " Dinner time is over, so start with breakfast: porridge with berries has about 8 g.", week, 0)
                 : new Star("Reach " + aim + " g of fibre today", said + have + " The rest is about " + fibreIdea(aim - now) + ".", week, 0);
     }
@@ -1032,6 +1113,6 @@ public final class NorthStar {
         String day = tomorrow ? "tomorrow" : "today";
         if (trend <= -TREND) return new Star("Add one more serve of rice, bread or potatoes " + day, "Your weight is dropping.", "Weigh yourself twice this week. If you are not trying to lose weight and it keeps dropping, see your doctor.", 0);
         if (trend >= TREND) return new Star("Fill half your plate with vegetables " + day, "Your weight is rising.", "Keep the protein up and weigh yourself twice this week. Muscle weighs too, so look at your strength as well.", 0);
-        return new Star("Keep eating the way you do", "Your weight is steady.", "Weigh yourself twice this week, before breakfast.", 0);
+        return new Star("Weigh yourself tomorrow morning", "Your weight is steady. Two readings a week show early when that changes.", "Weigh yourself twice this week, before breakfast.", 0);
     }
 }

@@ -1,7 +1,5 @@
 <resources>
     <string name="app_name">Healthbase</string>
     <string name="shortcut_food">Log food</string>
-    <string name="shortcut_food_long">Write or say what you ate</string>
-    <string name="shortcut_photo">Food photo</string>
-    <string name="shortcut_photo_long">Take a food photo</string>
+    <string name="shortcut_food_long">Write, say or photograph what you ate</string>
 </resources>

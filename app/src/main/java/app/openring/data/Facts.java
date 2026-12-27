@@ -89,9 +89,17 @@ public final class Facts {
 
     /** The three goals of the overview. */
     public List<NorthStar.Top> overview(Context c, NorthStar.Star train) {
+        return NorthStar.overview(signs(c), stars(c, train));
+    }
+
+    /** What needs no thought now, by factor: "done today", "on track" or null. */
+    public String[] settled(Context c, NorthStar.Star train) {
+        return NorthStar.settled(signs(c), stars(c, train));
+    }
+
+    private NorthStar.Star[] stars(Context c, NorthStar.Star train) {
         NorthStar.Signs s = signs(c);
-        NorthStar.Star[] stars = {sleepNow, food(c), NorthStar.fibre(s.fibre, Double.isNaN(diet.fibreNow) ? 0 : diet.fibreNow, diet.fibre, dinnerOver), train, ready, caffeine, screen, activity, NorthStar.weight(diet.trend, dinnerOver)};
-        return NorthStar.overview(s, stars);
+        return new NorthStar.Star[] {sleepNow, food(c), NorthStar.fibre(s.fibre, Double.isNaN(diet.fibreNow) ? 0 : diet.fibreNow, diet.fibre, dinnerOver), train, ready, caffeine, screen, activity, NorthStar.weight(diet.trend, dinnerOver)};
     }
 
     /** How each factor stands, by its number in {@link NorthStar}. */
@@ -108,7 +116,8 @@ public final class Facts {
     public static NorthStar.Star train(Training.Plan p, List<Training.Entry> log, LocalDate today, ZoneId z) {
         long gap = 14;
         for (Training.Entry e : log) gap = Math.min(gap, ChronoUnit.DAYS.between(Training.day(e, z), today));
-        return new NorthStar.Star(p.goal, p.why, p.week, p.state != Training.Plan.GO ? 0 : gap >= 4 ? 2 : 1);
+        return new NorthStar.Star(p.goal, p.why, p.week, p.state != Training.Plan.GO ? 0 : gap >= 4 ? 2 : 1)
+                .done(p.state == Training.Plan.GO ? "" : p.state == Training.Plan.REST && !p.skipped ? "done today" : "rest day");
     }
 
     /** Deficit or excess, and the habits to watch. Worked out when it is shown, like {@link #food}. */

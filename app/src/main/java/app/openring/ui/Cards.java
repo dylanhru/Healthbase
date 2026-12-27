@@ -84,6 +84,75 @@ final class Cards {
         return north(c, eyebrow, goal, null, why, ways, week, color, extra);
     }
 
+    /** Every factor of the overall score in its own colour, on both apps, by its number in {@link NorthStar}. */
+    private static final int[] SHADE = {Ui.SLEEP, FoodPage.COLOR, FoodPage.FIBRE, TrainPage.COLOR, Ui.READY, Pages.CAFFEINE_COLOR, 0xFF64D2FF, Ui.ACTIVE, 0xFFFF7AC6};
+
+    /** The overall score. Each factor has a stretch of the ring as wide as its share, filled as far as you got. */
+    static View whole(Context c, double[] scores, final Pages.Nav nav) {
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.caption(c, "Overall score"));
+        int total = NorthStar.overall(scores), n = NorthStar.COUNT;
+        double[] of = new double[n], share = new double[n];
+        int[] colors = new int[n];
+        java.util.List<String> missing = new java.util.ArrayList<String>();
+        for (int i = 0; i < n; i++) {
+            int k = NorthStar.ROUND[i];
+            of[i] = NorthStar.POINTS[k];
+            share[i] = scores[k] / 100;
+            colors[i] = SHADE[k];
+            if (Double.isNaN(scores[k])) missing.add(MainActivity.FACTORS[k]);
+        }
+        Charts.WholeRing ring = new Charts.WholeRing(c, of, share, colors, total);
+        ring.setContentDescription(total < 0 ? "Not enough data for an overall score yet" : "Overall score " + total + " out of 100");
+        LinearLayout.LayoutParams mid = Ui.sized(c, 220, 200);
+        mid.gravity = Gravity.CENTER_HORIZONTAL;
+        card.addView(ring, mid);
+        StringBuilder note = new StringBuilder("Your last 7 days. A wider stretch counts more, and the faint part is what is still open.");
+        for (int i = 0; total >= 0 && i < missing.size(); i++) note.append(i == 0 ? " Counted without " : i == missing.size() - 1 ? " and " : ", ").append(missing.get(i));
+        if (total >= 0 && !missing.isEmpty()) note.append('.');
+        card.addView(Ui.text(c, note.toString(), 12, Ui.TEXT_2, Ui.REGULAR));
+        LinearLayout row = null;
+        for (int i = 0; i < n; i++) {
+            final int k = NorthStar.ROUND[i];
+            if (i % 3 == 0) {
+                card.addView(Ui.gap(c, 8));
+                row = Ui.hbox(c);
+                row.setGravity(Gravity.TOP);
+                card.addView(row, Ui.matchWrap());
+            }
+            LinearLayout cell = Ui.vbox(c);
+            cell.setPadding(Ui.dp(c, 4), Ui.dp(c, 6), Ui.dp(c, 4), Ui.dp(c, 6));
+            cell.setBackground(Ui.touch(c, 12));
+            android.text.SpannableString name = new android.text.SpannableString("\u25cf " + MainActivity.FACTORS[k]);
+            name.setSpan(new android.text.style.ForegroundColorSpan(SHADE[k]), 0, 1, 0);
+            TextView t = Ui.text(c, "", 13, Ui.TEXT, Ui.MEDIUM);
+            t.setText(name);
+            cell.addView(t);
+            cell.addView(Ui.text(c, Double.isNaN(scores[k]) ? "no data yet" : Math.round(NorthStar.POINTS[k] * scores[k] / 100) + " of " + NorthStar.POINTS[k] + " points", 11, Ui.TEXT_3, Ui.REGULAR));
+            cell.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    nav.go(MainActivity.STARS[k]);
+                }
+            });
+            row.addView(cell, Ui.weight(1));
+        }
+        return card;
+    }
+
+    /** What needs no thought now: one quiet line, never a North Star. */
+    static View settled(Context c, String[] settled) {
+        StringBuilder all = new StringBuilder();
+        for (int k = 0; k < settled.length; k++) {
+            if (settled[k] != null) all.append(all.length() == 0 ? "" : "    ").append(("\u2713 " + MainActivity.FACTORS[k] + ", " + settled[k]).replace(' ', '\u00a0'));
+        }
+        if (all.length() == 0) return null;
+        TextView t = Ui.text(c, all.toString(), 13, Ui.TEXT_2, Ui.REGULAR);
+        t.setLineSpacing(0, 1.35f);
+        t.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 8), Ui.dp(c, 14));
+        return t;
+    }
+
     /** North Stars opened with "Why and how"; they stay open when the page is drawn again. */
     private static final java.util.Set<String> OPEN = new java.util.HashSet<String>();
 

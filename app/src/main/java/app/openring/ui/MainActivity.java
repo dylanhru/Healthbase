@@ -337,7 +337,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
      * and for a new intent, not when a turned screen is recreated:
      * demo (boolean) starts demo mode, tab (int) opens a tab, train_view (int) a view of the Train page, analysis (boolean) unfolds
      * Further analysis on the Sleep page, period (int) picks its range, day (yyyy-mm-dd) a date,
-     * food (boolean) opens the Food page and listens, food_photo (boolean) opens the camera for it, finder (boolean) opens Find my ring, finder_turn (boolean) with it shows the demo's turn on the
+     * food (boolean) opens the Food page and its form, finder (boolean) opens Find my ring, finder_turn (boolean) with it shows the demo's turn on the
      * spot instead of its walk.
      */
     void handleExtras(Intent i) {
@@ -361,11 +361,6 @@ public final class MainActivity extends Activity implements RingManager.Listener
             tab = Pages.FOOD;
             FoodPage.write(this, this);
         }
-        if (i.getBooleanExtra("food_photo", false)) {
-            i.removeExtra("food_photo");
-            tab = Pages.FOOD;
-            FoodPage.shoot(this);
-        }
         // screen test: open Settings at a card ("stages")
         String section = i.getStringExtra("settings");
         if (section != null) startActivity(new Intent(this, SettingsActivity.class).putExtra("section", section));
@@ -378,7 +373,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     @Override
     protected void onActivityResult(int request, int result, Intent d) {
         super.onActivityResult(request, result, d);
-        if (request == FoodPage.SHOOT) FoodPage.shot(this, this, result);
+        if (request == FoodPage.SHOOT) FoodPage.shot(this, this);
     }
 
     @Override
@@ -875,10 +870,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
                     }
                 });
             case Pages.FOOD:
-                return new TrainPage.Act(R.drawable.ic_camera, "Food photo", FoodPage.COLOR, null, new Runnable() {
+                return new TrainPage.Act(R.drawable.ic_add, "Log food", FoodPage.COLOR, null, new Runnable() {
                     @Override
                     public void run() {
-                        FoodPage.shoot(MainActivity.this);
+                        FoodPage.write(MainActivity.this, me);
                     }
                 });
             case Pages.LIVE:
@@ -899,13 +894,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private void logSheet() {
         final Pages.Nav me = this;
         java.util.List<Sheet.Item> items = new java.util.ArrayList<Sheet.Item>();
-        items.add(new Sheet.Item(R.drawable.ic_camera, FoodPage.COLOR, "Food photo", "Take a picture, the calories follow later", null, new Runnable() {
-            @Override
-            public void run() {
-                FoodPage.shoot(MainActivity.this);
-            }
-        }));
-        items.add(new Sheet.Item(R.drawable.ic_food, FoodPage.COLOR, "Food or drink", "Write or say what you had", null, new Runnable() {
+        items.add(new Sheet.Item(R.drawable.ic_food, FoodPage.COLOR, "Food or drink", "Write, say or photograph it", null, new Runnable() {
             @Override
             public void run() {
                 FoodPage.write(MainActivity.this, me);
@@ -978,7 +967,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         return b;
     }
 
-    /** Every page starts with one goal for today; Train builds its own because it has a button. The overview has three, the most important first. */
+    /** Every page starts with one goal for today; Train builds its own because it has a button. The overview has the overall score and up to three, the most important first. */
     private java.util.List<View> northStars() {
         java.util.List<View> out = new java.util.ArrayList<View>();
         app.openring.data.Facts f = data.facts;
@@ -990,8 +979,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
             return out;
         }
         app.openring.core.training.Training.Plan plan = TrainPage.plan(this, data);
+        NorthStar.Star train = app.openring.data.Facts.train(plan, data.workouts, LocalDate.now(), java.time.ZoneId.systemDefault());
+        out.add(Cards.whole(this, NorthStar.scores(f.week(this)), this));
         int n = 0;
-        for (NorthStar.Top t : f.overview(this, app.openring.data.Facts.train(plan, data.workouts, LocalDate.now(), java.time.ZoneId.systemDefault()))) {
+        for (NorthStar.Top t : f.overview(this, train)) {
             StringBuilder title = new StringBuilder("North Star " + ++n + " \u00b7 ");
             LinearLayout extra = Ui.vbox(this), links = Ui.hbox(this);
             if (t.about[0] == NorthStar.CAFFEINE || t.about[0] == NorthStar.TRAIN && (plan.state == app.openring.core.training.Training.Plan.GO || plan.skipped)) {
@@ -1018,12 +1009,14 @@ public final class MainActivity extends Activity implements RingManager.Listener
             extra.addView(links);
             out.add(Cards.north(this, title.toString(), t.goal, t.why, t.ways, t.week, COLORS[STARS[t.about[0]]], extra));
         }
+        View calm = Cards.settled(this, f.settled(this, train));
+        if (calm != null) out.add(calm);
         return out;
     }
 
     /** The page and the name of each factor in {@link NorthStar}. */
-    private static final int[] STARS = {Pages.SLEEP, Pages.FOOD, Pages.FOOD, Pages.TRAIN, Pages.READINESS, Pages.CAFFEINE, Pages.SCREEN, Pages.ACTIVITY, Pages.BODY};
-    private static final String[] FACTORS = {"Sleep", "Food", "Fibre", "Training", "Recovery", "Caffeine", "Screen Time", "Activity", "Weight"};
+    static final int[] STARS = {Pages.SLEEP, Pages.FOOD, Pages.FOOD, Pages.TRAIN, Pages.READINESS, Pages.CAFFEINE, Pages.SCREEN, Pages.ACTIVITY, Pages.BODY};
+    static final String[] FACTORS = {"Sleep", "Food", "Fibre", "Training", "Recovery", "Caffeine", "Screen Time", "Activity", "Weight"};
 
     @Override
     public void onBackPressed() {
