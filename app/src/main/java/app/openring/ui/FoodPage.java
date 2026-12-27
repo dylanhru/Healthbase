@@ -317,41 +317,38 @@ final class FoodPage {
         return box;
     }
 
-    /** Fibre today against the target, a hint for the rest, and the last two weeks. */
-    private static View fibre(Context c, List<FoodLog.Entry> all, app.openring.data.Facts facts) {
-        double[] about = facts.fibreAverage(c), days = new double[14];
-        int goal = (int) about[1];
-        String[] labels = new String[14];
-        LocalDate today = Instant.ofEpochSecond(Food.dayStart(0)).atZone(ZoneId.systemDefault()).toLocalDate();
-        boolean any = false;
-        for (int i = 0; i < 14; i++) {
-            int back = 13 - i;
-            double g = FoodLog.fibre(all, Food.dayStart(back), back == 0 ? Long.MAX_VALUE : Food.dayStart(back - 1));
-            days[i] = Double.isNaN(g) ? 0 : g;
-            any |= days[i] > 0;
-            labels[i] = String.valueOf(today.minusDays(back).getDayOfMonth());
-        }
-        double now = days[13], left = goal - now;
+    /** Fibre of one day against the target, and today a hint for the rest. */
+    private static View fibre(Context c, double grams, boolean today, int goal) {
+        double now = Double.isNaN(grams) ? 0 : grams, left = goal - now;
         LinearLayout card = Ui.card(c);
-        card.addView(Ui.stat(c, "Fibre today", String.valueOf(Math.round(now)), "of " + goal + " g, roughly", 0));
+        card.addView(Ui.stat(c, today ? "Fibre today" : "Fibre", String.valueOf(Math.round(now)), "of " + goal + " g, roughly", 0));
         card.addView(Ui.gap(c, 10));
         android.widget.ProgressBar bar = new android.widget.ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(goal);
         bar.setProgress((int) Math.min(goal, Math.round(now)));
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(FIBRE));
         bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.TEXT_3));
-        bar.setContentDescription("Fibre today");
+        bar.setContentDescription("Fibre");
         card.addView(bar, Ui.sized(c, -1, 8));
-        card.addView(Ui.gap(c, 10));
-        card.addView(Ui.body(c, left >= 1 ? "About " + Math.round(left) + " g to go. That is roughly " + NorthStar.fibreIdea(left) + "." : "Target reached. Keep drinking water with it."));
-        if (any) {
+        if (today) {
             card.addView(Ui.gap(c, 10));
-            card.addView(new Charts.BarChart(c, days, labels, FIBRE).target(goal), Ui.sized(c, -1, 120));
+            card.addView(Ui.body(c, left >= 1 ? "About " + Math.round(left) + " g to go. That is roughly " + NorthStar.fibreIdea(left) + "." : "Target reached. Keep drinking water with it."));
         }
-        card.addView(Ui.gap(c, 8));
-        card.addView(Ui.text(c, "Last 14 days." + (Double.isNaN(about[0]) ? "" : " Your complete days average " + Math.round(about[0]) + " g.")
-                + " Raise it by about 5 g a day each week, with plenty of water. Grams are estimates, like the calories.", 12, Ui.TEXT_3, Ui.REGULAR));
         return card;
+    }
+
+    private static void fibreWeeks(Context c, LinearLayout root, List<FoodLog.Entry> all, app.openring.data.Facts facts) {
+        double[] about = facts.fibreAverage(c), days = new double[14];
+        String[] labels = new String[14];
+        LocalDate today = Instant.ofEpochSecond(Food.dayStart(0)).atZone(ZoneId.systemDefault()).toLocalDate();
+        for (int i = 0; i < 14; i++) {
+            int back = 13 - i;
+            double g = FoodLog.fibre(all, Food.dayStart(back), back == 0 ? Long.MAX_VALUE : Food.dayStart(back - 1));
+            days[i] = Double.isNaN(g) ? 0 : g;
+            labels[i] = String.valueOf(today.minusDays(back).getDayOfMonth());
+        }
+        root.addView(Pages.chartCard(c, "Last 14 days, g of fibre", new Charts.BarChart(c, days, labels, FIBRE).target((int) about[1]),
+                (Double.isNaN(about[0]) ? "" : "Your complete days average " + Math.round(about[0]) + " g. ") + "Raise it by about 5 g a day each week, with plenty of water. Grams are estimates, like the calories."));
     }
 
     /** A drink of the caffeine log between the meals. */
@@ -376,21 +373,65 @@ final class FoodPage {
         return row;
     }
 
-    static View build(Activity a, Pages.Nav nav, app.openring.data.Facts facts) {
+    /** The day of food that a date on the page stands for: days start at 4 am. */
+    private static int back(LocalDate date) {
+        return (int) Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(date, Instant.ofEpochSecond(Food.dayStart(0)).atZone(ZoneId.systemDefault()).toLocalDate()));
+    }
+
+    static boolean isToday(LocalDate date) {
+        return back(date) == 0;
+    }
+
+    /** One day at a time. The last two weeks are behind a button. */
+    static View build(final Activity a, Pages.Nav nav, final app.openring.data.Facts facts, LocalDate date) {
         LinearLayout root = Ui.vbox(a);
-        List<FoodLog.Entry> all = Food.entries(a);
-        for (List<FoodLog.Entry> g : Food.repeats(a, all)) root.addView(same(a, nav, g));
-        root.addView(card(a, nav, all, false));
-        if (Prefs.of(a).demo() || Prefs.of(a).syncDir() != null) root.addView(received(a, nav, all));
-        if (facts != null) {
-            root.addView(fibre(a, all, facts));
-            root.addView(menu(a, facts));
+        final List<FoodLog.Entry> all = Food.entries(a);
+        int back = back(date);
+        boolean today = back == 0;
+        long from = Food.dayStart(back), to = today ? Long.MAX_VALUE : Food.dayStart(back - 1);
+        List<FoodLog.Entry> mine = new ArrayList<FoodLog.Entry>();
+        for (FoodLog.Entry e : all) if (e.at >= from && e.at < to) mine.add(e);
+        for (List<FoodLog.Entry> g : Food.repeats(a, all)) if (g.get(0).at >= from && g.get(0).at < to) root.addView(same(a, nav, g));
+        if (today) root.addView(card(a, nav, all, false));
+        root.addView(entries(a, nav, mine, from, to, today));
+        if (!today && !mine.isEmpty() && facts != null) root.addView(went(a, mine, facts));
+        if (facts != null && (today || !mine.isEmpty())) root.addView(fibre(a, FoodLog.fibre(all, from, to), today, (int) facts.fibreAverage(a)[1]));
+        if (today) {
+            if (facts != null) root.addView(menu(a, facts));
+            if (Prefs.of(a).demo() || Prefs.of(a).syncDir() != null) root.addView(received(a, nav, all));
+            else {
+                LinearLayout hint = Ui.card(a);
+                hint.addView(Ui.body(a, "Your notes are only on this phone. Choose a sync folder in Settings to copy them to Healthbase on your computer, which also works out the calories."));
+                root.addView(hint);
+            }
         }
-        if (!Prefs.of(a).demo() && Prefs.of(a).syncDir() == null) {
-            LinearLayout hint = Ui.card(a);
-            hint.addView(Ui.body(a, "Your notes are only on this phone. Choose a sync folder in Settings to copy them to Healthbase on your computer, which also works out the calories."));
-            root.addView(hint);
-        }
+        TextView weeks = Ui.button(a, "Last 14 days", COLOR, false);
+        weeks.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                LinearLayout box = Ui.vbox(a);
+                calories(a, box, all);
+                if (facts != null) fibreWeeks(a, box, all, facts);
+                Sheet.form(a, box);
+            }
+        });
+        root.addView(weeks, Ui.matchWrap());
+        root.addView(Ui.gap(a, 16));
+        return root;
+    }
+
+    /** How an earlier day went, from its own meals. */
+    private static View went(Context c, List<FoodLog.Entry> mine, app.openring.data.Facts facts) {
+        List<double[]> meals = new ArrayList<double[]>();
+        for (FoodLog.Entry e : mine) meals.add(new double[] {Instant.ofEpochSecond(e.at).atZone(ZoneId.systemDefault()).toLocalTime().toSecondOfDay() / 60, e.known() ? (e.low + e.high) / 2 : Double.NaN});
+        LinearLayout card = Ui.card(c);
+        card.addView(Ui.caption(c, "How this day went"));
+        card.addView(Ui.gap(c, 4));
+        for (String x : facts.foodDay(meals, FoodLog.fibre(mine, 0, Long.MAX_VALUE))) card.addView(Cards.bullet(c, x, COLOR), Ui.matchWrap());
+        return card;
+    }
+
+    private static void calories(Context a, LinearLayout root, List<FoodLog.Entry> all) {
         double[] days = new double[14];
         String[] labels = new String[14];
         LocalDate today = Instant.ofEpochSecond(Food.dayStart(0)).atZone(ZoneId.systemDefault()).toLocalDate();
@@ -410,44 +451,38 @@ final class FoodPage {
         root.addView(Pages.chartCard(a, "Last 14 days, kcal", new Charts.BarChart(a, days, labels, COLOR),
                 logged == 0 ? "The middle of each estimate. The average appears after your first full day."
                         : "About " + Math.round(total / logged / 10) * 10 + " kcal a day, over the " + logged + (logged == 1 ? " earlier day" : " earlier days") + " with food logged. Meals you did not log are missing from it."));
+    }
+
+    /** What was eaten and drunk that day, newest first. */
+    private static View entries(Activity a, Pages.Nav nav, List<FoodLog.Entry> mine, long from, long to, boolean today) {
         LinearLayout list = Ui.card(a);
         list.addView(Ui.caption(a, "Entries"));
-        java.util.Set<String> waits = Food.received(a).waiting;
-        long since = Food.dayStart(13);
-        boolean any = false;
-        LocalDate day = null;
-        List<String[]> drinks = new ArrayList<String[]>(); // newest first, like the notes; those named in a note are there already
-        for (String[] d : app.openring.data.Caffeine.recent(a, 200)) if (!d[2].endsWith(app.openring.core.analysis.CaffeineLog.FROM_FOOD) && Long.parseLong(d[0]) >= since) drinks.add(d);
-        int next = 0;
-        for (int i = 0; i < all.size() || next < drinks.size(); ) {
-            FoodLog.Entry e = i < all.size() && all.get(i).at >= since ? all.get(i) : null;
-            String[] cup = next < drinks.size() ? drinks.get(next) : null;
-            if (e == null && cup == null) break;
-            if (e != null && cup != null) {
-                if (Long.parseLong(cup[0]) > e.at) e = null;
-                else cup = null;
-            }
-            LocalDate on = Instant.ofEpochSecond(e == null ? Long.parseLong(cup[0]) : e.at).atZone(ZoneId.systemDefault()).minusHours(app.openring.data.Caffeine.DAY_STARTS).toLocalDate();
-            if (!on.equals(day)) {
-                list.addView(Ui.gap(a, 14));
-                list.addView(Ui.text(a, MainActivity.dateTitle(on), 13, Ui.TEXT_2, Ui.MEDIUM));
-                day = on;
-            }
-            if (e == null) {
-                list.addView(drink(a, nav, cup), Ui.matchWrap());
-                next++;
-            } else {
-                list.addView(line(a, nav, e, waits.contains(e.id)), Ui.matchWrap());
-                i++;
-            }
-            any = true;
+        if (!today) {
+            double[] sum = FoodLog.sum(mine, from, to);
+            list.addView(Ui.gap(a, 6));
+            list.addView(Ui.text(a, sum == null ? mine.isEmpty() ? "Nothing logged on this day" : "No estimate yet" : "About " + FoodLog.span(sum[0], sum[1]) + " kcal", 20, Ui.TEXT, Ui.MEDIUM));
         }
-        if (!any) list.addView(Ui.body(a, "Nothing logged yet. Take a photo of your food, or say or type it in your own words."));
-        list.addView(Ui.gap(a, 10));
-        list.addView(Ui.text(a, "Calories are rough: portions are a guess. Tap an entry to change its time, type in the calories yourself or delete it. Foods you logged before get their calories at once, new ones "
-                + "are estimated by Healthbase on your Mac.", 12, Ui.TEXT_3, Ui.REGULAR));
-        root.addView(list);
-        return root;
+        java.util.Set<String> waits = Food.received(a).waiting;
+        List<String[]> drinks = new ArrayList<String[]>(); // newest first, like the notes; those named in a note are there already
+        for (String[] d : app.openring.data.Caffeine.recent(a, 200)) {
+            long at = Long.parseLong(d[0]);
+            if (!d[2].endsWith(app.openring.core.analysis.CaffeineLog.FROM_FOOD) && at >= from && at < to) drinks.add(d);
+        }
+        int next = 0;
+        for (int i = 0; i < mine.size() || next < drinks.size(); ) {
+            boolean cup = i >= mine.size() || next < drinks.size() && Long.parseLong(drinks.get(next)[0]) > mine.get(i).at;
+            if (cup) list.addView(drink(a, nav, drinks.get(next++)), Ui.matchWrap());
+            else {
+                FoodLog.Entry e = mine.get(i++);
+                list.addView(line(a, nav, e, waits.contains(e.id)), Ui.matchWrap());
+            }
+        }
+        if (mine.isEmpty() && drinks.isEmpty() && today) list.addView(Ui.body(a, "Nothing logged yet. Take a photo of your food, or say or type it in your own words."));
+        if (!mine.isEmpty()) {
+            list.addView(Ui.gap(a, 10));
+            list.addView(Ui.text(a, "Calories are rough: portions are a guess. Tap an entry to change its time, type in the calories yourself or delete it.", 12, Ui.TEXT_3, Ui.REGULAR));
+        }
+        return list;
     }
 
     private static boolean how;

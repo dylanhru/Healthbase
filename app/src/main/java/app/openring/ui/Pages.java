@@ -893,25 +893,77 @@ public final class Pages {
         }
     }
 
+    /** Naps and going back to sleep: when, how deep, the heart rate through it, and what it did for the sleep score. */
     static void addNaps(Context c, LinearLayout root, DayData d) {
-        if (d.naps.isEmpty()) return;
+        boolean today = d.date.equals(java.time.LocalDate.now());
+        if (d.lately.isEmpty() && !today) return;
         LinearLayout nc = Ui.card(c);
-        nc.addView(Ui.caption(c, "Naps and going back to sleep"));
-        double[] night = d.night == null ? null : app.openring.data.Facts.piece(d.night, d.date, d.zoneOf(d.night));
-        double more = 0;
-        for (JSONObject o : d.naps) {
-            nc.addView(Ui.gap(c, 6));
-            java.time.ZoneId oz = d.zoneOf(o);
-            double[] p = app.openring.data.Facts.piece(o, d.date, oz);
-            nc.addView(Ui.text(c, (p == null ? "Sleep" : app.openring.core.analysis.Sleeps.kind(night, p)) + ", " + Charts.clock(Json.d(o, "start"), oz) + " to " + Charts.clock(Json.d(o, "end"), oz)
-                    + "   " + Ui.hm(Json.d(o, "asleep_min")), 15, Ui.TEXT, Ui.REGULAR));
-            more += Math.max(0, o.optDouble("asleep_min", 0));
+        double all = 0;
+        for (JSONObject o : d.lately) all += Math.max(0, o.optDouble("asleep_min", 0));
+        nc.addView(Ui.caption(c, (today ? "Naps, last 24 hours" : "Naps this day") + (all > 0 ? ", " + Ui.hm(all) : "")));
+        if (d.lately.isEmpty()) {
+            nc.addView(Ui.gap(c, 4));
+            nc.addView(Ui.h2(c, "No nap recorded"));
+            nc.addView(Ui.gap(c, 4));
+            nc.addView(Ui.text(c, "After a nap, sync the ring and it appears here. Naps shorter than about 45 minutes can be missed.", 12, Ui.TEXT_3, Ui.REGULAR));
+            root.addView(nc);
+            return;
         }
-        nc.addView(Ui.gap(c, 8));
-        if (night != null) nc.addView(Ui.body(c, Ui.hm(night[2]) + " at night and " + Ui.hm(more) + " more, " + Ui.hm(night[2] + more) + " together."));
-        nc.addView(Ui.text(c, "Your total sleep, sleep score, sleep balance and the bedtime and training goals count all of it. HRV, resting heart rate and sleep stages come from the night alone. "
-                + "Naps shorter than about 45 minutes can be missed.", 12, Ui.TEXT_3, Ui.REGULAR));
+        double[] night = d.night == null ? null : app.openring.data.Facts.piece(d.night, d.date, d.zoneOf(d.night));
+        for (JSONObject o : d.lately) {
+            java.time.ZoneId oz = d.zoneOf(o);
+            double from = Json.d(o, "start"), to = Json.d(o, "end"), asleep = o.optDouble("asleep_min", 0);
+            boolean before = !java.time.Instant.ofEpochSecond((long) to).atZone(oz).toLocalDate().equals(d.date);
+            double[] p = before ? null : app.openring.data.Facts.piece(o, d.date, oz);
+            String kind = p == null ? "Nap" : app.openring.core.analysis.Sleeps.kind(night, p);
+            nc.addView(Ui.gap(c, 12));
+            nc.addView(Ui.h2(c, kind + ", " + Charts.clock(from, oz) + " to " + Charts.clock(to, oz) + (before ? " yesterday" : "")));
+            nc.addView(Ui.gap(c, 8));
+            int[] st = Json.stages(o);
+            boolean staged = "ring".equals(o.optString("source")) || "signals".equals(o.optString("source"));
+            if (st.length > 0) {
+                Charts.Hypnogram h = new Charts.Hypnogram(c, st, from, to).zone(oz);
+                nc.addView(staged ? h : h.plain(), Ui.sized(c, -1, staged ? 130 : 76));
+            }
+            app.openring.core.analysis.TS hr = new app.openring.core.analysis.TS(), whole = Json.series(o.optJSONArray("hr_series"));
+            for (int i = 0; i < whole.size(); i++) if (whole.t(i) >= from && whole.t(i) <= to) hr.add(whole.t(i), whole.v(i));
+            if (hr.size() > 1) {
+                nc.addView(Ui.gap(c, 8));
+                nc.addView(Ui.text(c, "Heart rate", 11, Ui.TEXT_3, Ui.MEDIUM));
+                nc.addView(new Charts.LineChart(c, hr, from, to, Ui.HEART).unit("bpm").zone(oz), Ui.sized(c, -1, 110));
+            }
+            nc.addView(Ui.gap(c, 6));
+            java.util.List<View> facts = new ArrayList<View>();
+            facts.add(Ui.stat(c, "Asleep", Ui.hm(asleep), "", Ui.SLEEP));
+            if (Json.d(o, "lowest_hr") > 0) facts.add(Ui.stat(c, "Lowest heart rate", Ui.fmt(Json.d(o, "lowest_hr"), 0), "bpm", Ui.HEART));
+            if (Json.d(o, "avg_hrv") > 0) facts.add(Ui.stat(c, "Average HRV", Ui.fmt(Json.d(o, "avg_hrv"), 0), "ms", Ui.READY));
+            nc.addView(Ui.statRow(c, facts.toArray(new View[0])));
+            java.time.ZonedDateTime end = java.time.Instant.ofEpochSecond((long) to).atZone(oz);
+            nc.addView(Ui.text(c, ("Nap".equals(kind) ? app.openring.core.analysis.Sleeps.verdict(asleep, end.getHour() * 60 + end.getMinute()) : "It counts as part of the same night.")
+                    + (st.length > 0 && !staged ? " The ring could tell sleep from being awake, but not the stages." : ""), 12, Ui.TEXT_3, Ui.REGULAR));
+        }
+        nc.addView(Ui.gap(c, 12));
+        nc.addView(Ui.body(c, napEffect(c, d)));
         root.addView(nc);
+    }
+
+    /** The sleep score with the naps, as it is, and without them. */
+    private static String napEffect(Context c, DayData d) {
+        double extra = Json.d(d.night, "extra_min"), own = Json.d(d.night, "asleep_min");
+        JSONObject sc = d.scoreObj("sleep");
+        JSONArray parts = sc == null ? null : sc.optJSONArray("contributors");
+        if (parts == null || !(extra > 0)) return "It counts in your total sleep, your readiness and your bedtime goal.";
+        java.util.List<double[]> rest = new ArrayList<double[]>();
+        double total = 0;
+        for (int i = 0; i < parts.length(); i++) {
+            JSONObject p = parts.optJSONObject(i);
+            if (p == null) continue;
+            if ("total".equals(p.optString("key"))) total = Json.d(p, "weight");
+            else rest.add(new double[] {Json.d(p, "score"), Json.d(p, "weight")});
+        }
+        int now = sc.optInt("value"), alone = app.openring.core.analysis.Scores.withoutNaps(rest.toArray(new double[0][]), total, own, Prefs.of(c).age());
+        return (alone == now ? "Your sleep score stays " + now + ". " : "Your sleep score is " + now + " with it and would be " + alone + " without it. ")
+                + "You slept " + Ui.hm(own) + " at night and " + Ui.hm(extra) + " more, " + Ui.hm(Math.round(own) + Math.round(extra)) + " together. Your readiness and your bedtime goal count that too.";
     }
 
     static View stageRow(Context c, String name, double min, double total, int color) {

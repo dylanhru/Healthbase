@@ -219,6 +219,14 @@ public final class Charts {
             return this;
         }
 
+        private boolean plain;
+
+        /** Only asleep and awake are known: two rows instead of four. */
+        public Hypnogram plain() {
+            plain = true;
+            return this;
+        }
+
         private String clock(double t) {
             return Charts.clock(t, zone);
         }
@@ -272,9 +280,9 @@ public final class Charts {
             float w = getWidth(), h = getHeight();
             float labelW = Ui.dp(getContext(), 44);
             float bottom = h - Ui.dp(getContext(), 18);
-            float rowH = bottom / 4f;
-            String[] names = {"Awake", "REM", "Light", "Deep"};
-            for (int i = 0; i < 4; i++) {
+            String[] names = plain ? new String[] {"Awake", "Asleep"} : new String[] {"Awake", "REM", "Light", "Deep"};
+            float rowH = bottom / names.length;
+            for (int i = 0; i < names.length; i++) {
                 cv.drawText(names[i], 0, rowH * i + rowH * 0.62f, txt);
                 cv.drawLine(labelW, rowH * (i + 1), w, rowH * (i + 1), grid);
             }
@@ -288,7 +296,7 @@ public final class Charts {
             link.setColor(Ui.alpha(Ui.TEXT_2, 0.45f));
             int prevLevel = -1;
             for (int k = 0; k < n; k++) {
-                int lv = level(stages[k]);
+                int lv = plain ? Math.min(1, level(stages[k])) : level(stages[k]);
                 if (lv >= 0 && prevLevel >= 0 && lv != prevLevel) {
                     float x = labelW + k * cw;
                     cv.drawLine(x, rowH * prevLevel + rowH * 0.5f, x, rowH * lv + rowH * 0.5f, link);
@@ -300,9 +308,9 @@ public final class Charts {
                 int s = stages[i];
                 int j = i;
                 while (j < n && stages[j] == s) j++;
-                int lv = level(s);
+                int lv = plain ? Math.min(1, level(s)) : level(s);
                 if (lv >= 0) {
-                    p.setColor(color(s));
+                    p.setColor(plain && lv == 1 ? Ui.STAGE_LIGHT : color(s));
                     r.set(labelW + i * cw, rowH * lv + rowH * 0.18f, labelW + j * cw, rowH * lv + rowH * 0.82f);
                     cv.drawRoundRect(r, rad, rad, p);
                 }
@@ -320,7 +328,7 @@ public final class Charts {
                 double ep = (end - start) / n;
                 double ta = start + a * ep, tb = start + b * ep;
                 // in the hour that happens twice when the clocks go back, "(first time)" or "(second time)" (issue #97)
-                String label = app.openring.core.analysis.ClockChange.stageTip(zone, start + (k + 0.5) * ep, name(stages[k]), ta, tb);
+                String label = app.openring.core.analysis.ClockChange.stageTip(zone, start + (k + 0.5) * ep, plain && level(stages[k]) > 0 ? "Asleep" : name(stages[k]), ta, tb);
                 drawTip(cv, labelW + (k + 0.5f) * cw, Ui.dp(getContext(), 20), bottom, label);
             }
             // time axis

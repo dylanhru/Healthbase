@@ -151,6 +151,10 @@ adb shell input keyevent KEYCODE_BACK
 launch --ei tab 9 --ei train_view 3;       shot train-goal
 launch --ei tab 9; sleep 2
 find_tap "[0-9]+ exercises?, one by one[^\"]*"; shot train-review 1
+launch --ei tab 10; sleep 3; find_tap "Day before"; shot food-day-before 3
+swipe_up;                                 shot food-day-review 1
+launch --ei tab 10; sleep 3; find_tap "Why and how"; shot food-why 1
+launch --ei tab 1; sleep 3; swipe_up;       shot sleep-nap 1
 # the bar after logging, and its Undo
 launch --ei tab 7; sleep 2
 tap_text "Log a drink"; sleep 1

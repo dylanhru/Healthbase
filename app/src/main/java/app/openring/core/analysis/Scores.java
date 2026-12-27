@@ -47,12 +47,25 @@ public final class Scores {
 
     // ------------------------------------------------------------------------------- sleep
 
+    private static double hours(double minutes, double age) {
+        double shift = age >= 65 ? -0.5 : (age < 18 ? 1.0 : 0.0);
+        return Stats.curve(minutes / 60.0 - shift, new double[][] {
+            {3, 10}, {5, 40}, {6, 62}, {7, 85}, {7.5, 95}, {8, 100}, {9, 100}, {10, 92}, {11, 80}});
+    }
+
+    /** The sleep score if only the night counted. {@code parts}: {points, weight} of everything but the total sleep. The same in Healthbase's naps.py. */
+    public static int withoutNaps(double[][] parts, double totalWeight, double nightMin, double age) {
+        double w = totalWeight, s = totalWeight * Math.round(hours(nightMin, age));
+        for (double[] p : parts) {
+            w += p[1];
+            s += p[0] * p[1];
+        }
+        return w > 0 ? (int) Math.round(s / w) : 0;
+    }
+
     public static Night.Score sleep(Night n, int tzOffsetS, double age) {
         Night.Score sc = new Night.Score();
-        double h = (n.asleepMin + n.extraMin) / 60.0;
-        double shift = age >= 65 ? -0.5 : (age < 18 ? 1.0 : 0.0);
-        add(sc, "total", "Total sleep", Stats.curve(h - shift, new double[][] {
-            {3, 10}, {5, 40}, {6, 62}, {7, 85}, {7.5, 95}, {8, 100}, {9, 100}, {10, 92}, {11, 80}}),
+        add(sc, "total", "Total sleep", hours(n.asleepMin + n.extraMin, age),
             35, hm(n.asleepMin + n.extraMin) + (n.extraMin > 0 ? ", " + hm(n.extraMin) + " of it outside the night" : ""));
         add(sc, "efficiency", "Efficiency", Stats.curve(n.efficiency, new double[][] {
             {60, 20}, {70, 45}, {80, 70}, {85, 85}, {90, 95}, {95, 100}}),

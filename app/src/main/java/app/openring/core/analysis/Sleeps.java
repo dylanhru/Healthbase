@@ -43,6 +43,14 @@ public final class Sleeps {
         return again(night[1], piece[0]) ? "Back to sleep" : piece[0] < night[0] ? "Earlier sleep" : "Nap";
     }
 
+    /** What a nap of this length does; {@code end} is the minute of the day it ended. */
+    public static String verdict(double asleep, double end) {
+        return (asleep <= 35 ? "Short naps like this make you more alert without leaving you groggy."
+                : asleep < 75 ? "Naps of this length can leave you groggy for half an hour. Then you are more alert than before."
+                : "Long enough for a whole sleep cycle, so it makes up for lost sleep too.")
+                + (end >= 960 ? " It ended after 4 pm, so falling asleep tonight can take longer." : "");
+    }
+
     /** The night as the goals see it: a second sleep moves the wake up time and adds to the night, naps count apart. Null when it was no night. */
     public static NorthStar.Night night(int age, double[] first, List<double[]> others) {
         if (first[0] >= DAYTIME) return null;

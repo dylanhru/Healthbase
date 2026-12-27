@@ -12,7 +12,7 @@ public final class Goals {
 
     /** Words in the goal and the badge they mean; the first that fits wins. */
     static final String[][] RULES = {
-            {"sync", "sync"}, {"in bed by", "bed"}, {"weigh yourself", "scale"}, {"easy walk", "walk"},
+            {"sync", "sync"}, {"in bed by", "bed"}, {"you slept", "bed"}, {"nothing more today", "rest"}, {"nothing more for", "rest"}, {"screens under", "phone"}, {"weigh yourself", "scale"}, {"easy walk", "walk"},
             {"minute walk", "walk"}, {" steps ", "steps"}, {"without alcohol", "nowine"}, {"breakfast", "breakfast"},
             {"have lunch", "lunch"}, {"a snack", "snack"}, {"dinner", "dinner"}, {"no more big meals", "closed"},
             {"nothing more to plan", "closed"}, {"log every meal", "photo"}, {"fibre", "fibre"}, {"rice, bread", "rice"},

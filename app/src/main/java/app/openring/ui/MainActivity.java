@@ -600,7 +600,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 if (token != loadToken || isFinishing()) return;
                 // until the person picks a date, follow the newest day with data: today if it has
                 // any, else the last one. A morning sync then moves the screen to last night.
-                if (autoDate && latest != null && !latest.equals(d.toString())) {
+                if (autoDate && tab != Pages.FOOD && latest != null && !latest.equals(d.toString())) {
                     LocalDate l = LocalDate.parse(latest);
                     boolean newer = l.isAfter(d) && !l.isAfter(LocalDate.now());
                     if (newer || (result.empty() && l.isBefore(d))) {
@@ -672,7 +672,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 content = Pages.caffeine(this, this);
                 break;
             case Pages.FOOD:
-                content = FoodPage.build(this, this, data.facts);
+                content = FoodPage.build(this, this, data.facts, date);
                 break;
             case Pages.LIVE:
                 content = LivePage.build(this, data, this, syncLine());
@@ -984,7 +984,8 @@ public final class MainActivity extends Activity implements RingManager.Listener
         app.openring.data.Facts f = data.facts;
         if (f == null || tab == Pages.TRAIN) return out;
         if (tab != Pages.TODAY) {
-            NorthStar.Star[] of = {null, f.sleep, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live, null, tab == Pages.FOOD ? f.food(this) : null};
+            NorthStar.Star[] of = {null, f.sleepNow, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live, null, tab == Pages.FOOD ? f.food(this) : null};
+            if (tab == Pages.FOOD && !FoodPage.isToday(date)) return out; // the goal belongs to today
             if (of[tab] != null) out.add(Cards.north(this, of[tab], of[tab].week, COLORS[tab], tab == Pages.CAFFEINE ? Cards.markButton(this, this, false) : tab == Pages.FOOD ? FoodPage.eating(this, f.eating(this)) : tab == Pages.SLEEP ? calendarButton() : null));
             return out;
         }
@@ -1283,12 +1284,16 @@ public final class MainActivity extends Activity implements RingManager.Listener
         boolean inside = tab == Pages.TRAIN && t == Pages.TRAIN;
         if (inside && !insideTab) trainY = scroll.getScrollY();
         TrainPage.entered();
+        // food is logged today, also while the ring has nothing from today yet
+        boolean today = autoDate && t == Pages.FOOD && !date.equals(LocalDate.now()), follow = autoDate && tab == Pages.FOOD && t != Pages.FOOD;
         tab = t;
         boolean returned = inside && insideTab && subPage() == null;
         insideTab = subPage() != null;
         wantedY = returned ? trainY : -1;
         if (!returned) scroll.scrollTo(0, 0);
         render();
+        if (today) setDate(LocalDate.now());
+        else if (follow) load();
     }
 
     @Override

@@ -2210,6 +2210,8 @@ public class CoreTest {
         training();
         weeklyReview();
         receipts();
+        starsByDay();
+        foodDay();
         northStar();
         naps();
         caffeineFromMac();
@@ -2339,7 +2341,62 @@ public class CoreTest {
     }
 
     /** The same examples as Healthbase's test_weekly_review_adjusts_the_next_week and test_ring_goals. */
+    static void foodDay() {
+        java.util.List<double[]> m = new java.util.ArrayList<double[]>();
+        eq("an empty day", NorthStar.foodDay(m, Double.NaN, 30, null).toString(), "[Nothing is logged for this day.]");
+        m.add(new double[] {480, Double.NaN});
+        eq("an open day", NorthStar.foodDay(m, Double.NaN, 30, null).toString(), "[Some entries have no calories yet, so this day is not complete.]");
+        m.clear();
+        m.add(new double[] {480, 400});
+        m.add(new double[] {780, 500});
+        m.add(new double[] {1290, 700});
+        eq("a late dinner", NorthStar.foodDay(m, 18, 30, null).toString(), "[You were 12 g short on fibre. A cup of cooked lentils or beans covers about that much., "
+                + "Your last meal was at 9:30 pm. Finish by 8:00 pm, three hours before your bedtime, for lighter digestion at night.]");
+        m.clear();
+        m.add(new double[] {480, 300});
+        m.add(new double[] {1100, 400});
+        eq("a thin log", NorthStar.foodDay(m, 31, 30, null).toString(), "[Only about 700 kcal is logged, so meals are probably missing., You reached your fibre goal with about 31 g., "
+                + "Your last meal was at 6:20 pm. That was early enough for good sleep.]");
+    }
+
+    static void starsByDay() {
+        java.util.List<NorthStar.Night> n = new java.util.ArrayList<NorthStar.Night>();
+        n.add(new NorthStar.Night(0, -120, 360, 420, 0));
+        n.add(new NorthStar.Night(1, -120, 360, 420, 0));
+        NorthStar.Star tonight = NorthStar.sleep(n), s = NorthStar.lastNight(n, tonight);
+        eq("the morning is about last night", s.goal, "You slept 7h 00m of 7h 30m");
+        check("how much is missing", s.why.contains("30 min less than you need") && s.times == null && s.week.equals(tonight.week));
+        java.util.List<NorthStar.Night> one = new java.util.ArrayList<NorthStar.Night>();
+        check("no night, no change", NorthStar.lastNight(one, tonight) == tonight);
+        one.add(new NorthStar.Night(0, -120, 420, 450, 20));
+        eq("naps count in the morning", NorthStar.lastNight(one, tonight).goal, "You slept 7h 50m, your goal is reached");
+        one.set(0, new NorthStar.Night(1, -120, 420, 450, 0));
+        eq("last night is missing", NorthStar.lastNight(one, tonight).goal, "Sync your ring to see last night");
+        check("morning", !NorthStar.isMorning(239) && NorthStar.isMorning(240) && NorthStar.isMorning(719) && !NorthStar.isMorning(720));
+        check("the day is done", !NorthStar.isDone(1199) && NorthStar.isDone(1200) && NorthStar.isDone(100));
+        java.util.List<String> none = new java.util.ArrayList<String>();
+        NorthStar.Star r = NorthStar.ready(0, none);
+        check("nothing more after 8 pm", NorthStar.evening(r, true, 1199, 0) == r && NorthStar.evening(r, true, 1200, 0).goal.equals("Nothing more today, rest now")
+                && NorthStar.evening(NorthStar.ready(3, none), true, 1200, 3).goal.startsWith("Wear your ring") && NorthStar.evening(r, false, 1200, 0).goal.equals("Nothing more for your body today"));
+        java.util.List<Integer> steps = java.util.Collections.singletonList(7000);
+        check("steps after 8 pm", NorthStar.activity(9000, steps, 1210).goal.equals("You have enough steps for today") && NorthStar.activity(9000, steps, 1100).goal.startsWith("Add a 10"));
+        NorthStar.Bed bed = NorthStar.bedtime(n);
+        eq("screens in the morning", NorthStar.screen(300, 20, 5, 7, 5, bed, 0, 0, 500).goal, "Keep all screens under 4h 00m today");
+        check("screens from noon", NorthStar.screen(300, 20, 5, 7, 5, bed, 0, 0, 800).goal.startsWith("Put every screen away by"));
+        eq("scrolling in the morning", NorthStar.screen(300, 100, 5, 7, 5, bed, 0, 0, 500).goal, "Keep Instagram and Facebook under 1h 15m today");
+        NorthStar.Star late = NorthStar.screen(300, 100, 5, 7, 5, bed, 0, 0, 800);
+        check("scrolling from noon", late.goal.startsWith("Put every screen away by") && late.why.contains("stand at 5 min today, and your limit is 1h 15m"));
+        check("fibre after dinner", NorthStar.fibre(20, 10, 30, true).goal.equals("Reach 25 g of fibre tomorrow") && NorthStar.fibre(20, 40, 30, true).goal.equals("You have your fibre for today"));
+        eq("weight after dinner", NorthStar.weight(2, true).goal, "Fill half your plate with vegetables tomorrow");
+        check("dinner time", !NorthStar.afterDinner(1100, null) && NorthStar.afterDinner(1201, null) && NorthStar.afterDinner(60, null));
+    }
+
     static void receipts() {
+        double[][] rest = {{77, 10}, {41, 15}, {94, 10}, {28, 10}, {70, 10}, {100, 10}};
+        eq("the sleep score without its nap", app.openring.core.analysis.Scores.withoutNaps(rest, 35, 372.5, 35), 67);
+        check("a nap of 40 minutes", app.openring.core.analysis.Sleeps.verdict(40, 734).contains("groggy for half an hour") && !app.openring.core.analysis.Sleeps.verdict(40, 734).contains("4 pm"));
+        check("short, long and late naps", app.openring.core.analysis.Sleeps.verdict(20, 734).contains("without leaving") && app.openring.core.analysis.Sleeps.verdict(90, 734).contains("whole sleep cycle")
+                && app.openring.core.analysis.Sleeps.verdict(20, 1000).endsWith("falling asleep tonight can take longer."));
         String own = FoodLog.add("", 1000000000L, "One banana"), file = "open-ring-food.csv", sha = "652c8c2d590e94d42ada5bf36b5be5ed95d5dbca0c6ce0c8b5b4af01bf4e87b6";
         eq("the same fingerprint as on the Mac", Receipts.fingerprint(FoodLog.toCsv(own)), sha);
         String got = "file,sha256,at\n" + file + "," + sha + ",1000100\n";
