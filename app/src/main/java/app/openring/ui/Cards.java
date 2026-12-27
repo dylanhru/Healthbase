@@ -23,6 +23,7 @@ import java.util.Locale;
 import app.openring.core.analysis.AllScreens;
 import app.openring.core.analysis.BloodPressure;
 import app.openring.core.analysis.BodyWeight;
+import app.openring.core.analysis.Goals;
 import app.openring.core.analysis.NorthStar;
 import app.openring.core.analysis.Stress;
 import app.openring.core.analysis.TS;
@@ -83,6 +84,9 @@ final class Cards {
         return north(c, eyebrow, goal, null, why, ways, week, color, extra);
     }
 
+    /** North Stars opened with "Why and how"; they stay open when the page is drawn again. */
+    private static final java.util.Set<String> OPEN = new java.util.HashSet<String>();
+
     private static LinearLayout north(Context c, String eyebrow, String goal, int[] times, String why, String[] ways, String week, int color, View extra) {
         LinearLayout card = Ui.card(c);
         android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.blend(Ui.CARD, color, 0.13f), Ui.dp(c, 26));
@@ -91,7 +95,7 @@ final class Cards {
         LinearLayout lead = Ui.hbox(c);
         lead.setGravity(Gravity.CENTER_VERTICAL);
         android.widget.ImageView badge = new android.widget.ImageView(c);
-        badge.setImageResource(Badges.of(app.openring.core.analysis.Goals.badge(goal)));
+        badge.setImageResource(Badges.of(Goals.badge(goal)));
         lead.addView(badge, Ui.sized(c, 60, 60));
         LinearLayout words = Ui.vbox(c);
         words.setPadding(Ui.dp(c, 14), 0, 0, 0);
@@ -104,26 +108,50 @@ final class Cards {
         words.addView(big);
         lead.addView(words, Ui.weight(1));
         card.addView(lead, Ui.matchWrap());
-        if (times != null) {
-            card.addView(Ui.gap(c, 14));
-            card.addView(times(c, times), Ui.matchWrap());
-            card.addView(Ui.gap(c, 4));
-        }
-        card.addView(Ui.gap(c, 10));
-        card.addView(Ui.body(c, why));
-        if (ways != null && ways.length > 0) {
-            card.addView(Ui.gap(c, 12));
-            card.addView(Ui.text(c, app.openring.core.analysis.Goals.heading(goal), 13, Ui.TEXT, Ui.MEDIUM));
-            for (String w : ways) card.addView(bullet(c, w, color), Ui.matchWrap());
-        }
-        if (extra != null) {
-            card.addView(Ui.gap(c, 14));
-            card.addView(extra, Ui.matchWrap());
-        }
-        card.addView(Ui.divider(c));
+        card.addView(Ui.gap(c, 12));
         card.addView(Ui.text(c, "Next 7 days", 13, Ui.TEXT, Ui.MEDIUM));
         card.addView(Ui.gap(c, 2));
         card.addView(Ui.body(c, week));
+        card.addView(Ui.divider(c));
+        // only the two goals show; the reasons, steps and buttons are one tap away
+        final String key = eyebrow + Goals.badge(goal);
+        final LinearLayout more = Ui.vbox(c);
+        final TextView how = Ui.text(c, "", 14, color == Ui.TEXT ? Ui.TEXT_2 : color, Ui.MEDIUM);
+        how.setMinHeight(Ui.dp(c, 44));
+        how.setGravity(Gravity.CENTER_VERTICAL);
+        final Runnable show = new Runnable() {
+            @Override
+            public void run() {
+                boolean open = OPEN.contains(key);
+                how.setText("Why and how  " + (open ? "\u25b4" : "\u25be"));
+                how.setContentDescription(open ? "Hide why and how" : "Why and how");
+                more.setVisibility(open ? View.VISIBLE : View.GONE);
+            }
+        };
+        how.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (!OPEN.remove(key)) OPEN.add(key);
+                show.run();
+            }
+        });
+        show.run();
+        card.addView(how, Ui.matchWrap());
+        card.addView(more, Ui.matchWrap());
+        if (times != null) {
+            more.addView(times(c, times), Ui.matchWrap());
+            more.addView(Ui.gap(c, 12));
+        }
+        more.addView(Ui.body(c, why));
+        if (ways != null && ways.length > 0) {
+            more.addView(Ui.gap(c, 12));
+            more.addView(Ui.text(c, Goals.heading(goal), 13, Ui.TEXT, Ui.MEDIUM));
+            for (String w : ways) more.addView(bullet(c, w, color), Ui.matchWrap());
+        }
+        if (extra != null) {
+            more.addView(Ui.gap(c, 14));
+            more.addView(extra, Ui.matchWrap());
+        }
         return card;
     }
 

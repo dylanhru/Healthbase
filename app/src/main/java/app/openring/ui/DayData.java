@@ -38,6 +38,8 @@ public final class DayData {
     public JSONObject day;
     public JSONObject night;
     public final List<JSONObject> naps = new ArrayList<JSONObject>();
+    /** Sleeps outside the night to show: for today those that ended in the last 24 hours, for another day its own. Newest first. */
+    public final List<JSONObject> lately = new ArrayList<JSONObject>();
     /** Day summaries for the 30 days ending at {@link #date}, keyed by ISO date. */
     public final Map<String, JSONObject> history = new HashMap<String, JSONObject>();
     /** Newest readings from the last sync (for the Body page). */
@@ -113,10 +115,45 @@ public final class DayData {
         } catch (RuntimeException ignored) {
         }
         try {
+            lately(d, db);
+            if (d.lately.isEmpty() && d.date.equals(LocalDate.now()) && app.openring.data.Prefs.of(c).demo()) d.lately.add(demoNap(System.currentTimeMillis() / 1000 - 7200));
+        } catch (RuntimeException ignored) {
+        }
+        try {
             d.facts = app.openring.data.Facts.load(c, d.watchDays, d.watchLive, d.now, d.screens, d.workouts, d.weights);
         } catch (RuntimeException ignored) {
         }
         return d;
+    }
+
+    /** A made up nap of 45 minutes for the demo. */
+    private static JSONObject demoNap(long end) {
+        StringBuilder hr = new StringBuilder(), st = new StringBuilder();
+        for (int i = 0; i < 9; i++) hr.append(i == 0 ? "" : ",").append('[').append(end - 2700 + i * 300 + 150).append(',').append(new int[] {66, 63, 60, 58, 56, 55, 57, 61, 65}[i]).append(']');
+        for (int i = 0; i < 90; i++) st.append(i < 6 || i > 86 ? '4' : i > 34 && i < 58 ? '1' : '2');
+        return Json.parse("{\"start\":" + (end - 2700) + ",\"end\":" + end + ",\"asleep_min\":40.5,\"source\":\"signals\",\"lowest_hr\":55,\"avg_hrv\":62,\"stages\":\"" + st + "\",\"hr_series\":[" + hr + "]}");
+    }
+
+    private static void lately(DayData d, Db db) {
+        d.lately.addAll(d.naps);
+        if (d.date.equals(LocalDate.now())) {
+            String before = d.date.minusDays(1).toString();
+            for (String s : db.nightsJson(before, before, false)) {
+                JSONObject o = Json.parse(s);
+                if (o != null && !o.optBoolean("main") && Json.d(o, "end") >= System.currentTimeMillis() / 1000 - 86400) d.lately.add(o);
+            }
+        }
+        if (d.lately.isEmpty()) { // only the watch saw it
+            JSONObject w = d.watchDays == null ? null : d.watchDays.optJSONObject(d.date.toString());
+            org.json.JSONArray more = w == null ? null : w.optJSONArray("naps");
+            for (int i = 0; more != null && i < more.length(); i++) if (more.optJSONObject(i) != null) d.lately.add(more.optJSONObject(i));
+        }
+        java.util.Collections.sort(d.lately, new java.util.Comparator<JSONObject>() {
+            @Override
+            public int compare(JSONObject a, JSONObject b) {
+                return Double.compare(Json.d(b, "end"), Json.d(a, "end"));
+            }
+        });
     }
 
     public double ring(String field) {

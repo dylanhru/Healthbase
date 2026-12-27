@@ -26,6 +26,9 @@ import app.openring.core.training.Training;
 public final class Facts {
     /** Goals per page, null where there is none. Training is separate because it depends on the picked goal. */
     public NorthStar.Star sleep, screen, ready, activity, caffeine, body, live, coverage;
+    /** The sleep goal to show: last night in the morning, tonight from noon. {@link #sleep} is always tonight. */
+    public NorthStar.Star sleepNow;
+    private boolean dinnerOver;
     /** Days since the last night with the ring, -1 without one in two weeks. */
     public int ringAge = -1;
     /** Last night showed strain: no hard session today. */
@@ -75,6 +78,11 @@ public final class Facts {
     }
 
     /** {average of the complete days or NaN, the target}. */
+    /** How an earlier day of eating went, from that day's meals only. */
+    public List<String> foodDay(List<double[]> meals, double grams) {
+        return NorthStar.foodDay(meals, grams, diet.fibre, bed);
+    }
+
     public double[] fibreAverage(Context c) {
         return new double[] {signs(c).fibre, diet.fibre};
     }
@@ -82,7 +90,7 @@ public final class Facts {
     /** The three goals of the overview. */
     public List<NorthStar.Top> overview(Context c, NorthStar.Star train) {
         NorthStar.Signs s = signs(c);
-        NorthStar.Star[] stars = {sleep, food(c), NorthStar.fibre(s.fibre, Double.isNaN(diet.fibreNow) ? 0 : diet.fibreNow, diet.fibre), train, ready, caffeine, screen, activity, NorthStar.weight(diet.trend)};
+        NorthStar.Star[] stars = {sleepNow, food(c), NorthStar.fibre(s.fibre, Double.isNaN(diet.fibreNow) ? 0 : diet.fibreNow, diet.fibre, dinnerOver), train, ready, caffeine, screen, activity, NorthStar.weight(diet.trend, dinnerOver)};
         return NorthStar.overview(s, stars);
     }
 
@@ -282,8 +290,10 @@ public final class Facts {
         diet.wake = age == 0 ? nights.get(0).wake : bed == null ? 420 : bed.wake;
         diet.slept = age == 0 ? nights.get(0).slept() : -1;
         f.sleep = NorthStar.sleep(nights, train ? f.gym.start : NorthStar.NEVER, minute, early);
-        f.ready = NorthStar.ready(age, signs);
-        f.body = NorthStar.body(age, mean(days, watch, today, 7, "rhr"), mean(days, watch, today, 30, "rhr"), mean(days, watch, today, 7, "hrv"), mean(days, watch, today, 30, "hrv"));
+        f.sleepNow = NorthStar.isMorning(minute) ? NorthStar.lastNight(nights, f.sleep) : f.sleep;
+        f.dinnerOver = NorthStar.afterDinner(minute, bed);
+        f.ready = NorthStar.evening(NorthStar.ready(age, signs), true, minute, age);
+        f.body = NorthStar.evening(NorthStar.body(age, mean(days, watch, today, 7, "rhr"), mean(days, watch, today, 30, "rhr"), mean(days, watch, today, 7, "hrv"), mean(days, watch, today, 30, "hrv")), false, minute, age);
 
         List<Integer> steps = new ArrayList<Integer>();
         int haveNights = 0, haveSteps = 0;
@@ -336,7 +346,7 @@ public final class Facts {
             s.lateNights = screens.lateNights;
             s.screens = full > 0;
             s.screen = AllScreens.mean(total);
-            f.screen = NorthStar.screen(AllScreens.mean(total), AllScreens.mean(scroll), Double.isNaN(now2) ? 0 : now2, full, AllScreens.mean(before), bed, game, screens.lateNights);
+            f.screen = NorthStar.screen(AllScreens.mean(total), AllScreens.mean(scroll), Double.isNaN(now2) ? 0 : now2, full, AllScreens.mean(before), bed, game, screens.lateNights, minute);
         }
 
         double unix = System.currentTimeMillis() / 1000.0, ring = now == null ? Double.NaN : now.hrAt;

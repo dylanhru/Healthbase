@@ -130,11 +130,20 @@ tap_text() {
   if [ $# -eq 5 ]; then adb shell input tap $(( ($2 + $4) / 2 )) $(( ($3 + $5) / 2 )); else echo "::error::no '$1' on screen"; exit 1; fi
 }
 # scrolls down until something with this text or description is on screen, then taps it
+TALL=$(adb shell wm size | tr -d '\r' | grep -o '[0-9]*$' | tail -1)
 find_tap() {
+  low=
   for i in 1 2 3 4 5 6 7 8; do
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
     set -- "$1" $(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
-    if [ $# -eq 5 ]; then adb shell input tap $(( ($2 + $4) / 2 )) $(( ($3 + $5) / 2 )); return; fi
+    if [ $# -eq 5 ]; then
+      y=$(( ($3 + $5) / 2 ))
+      # low on the screen the floating footer can lie over it: scroll a little first, and tap once it no longer moves
+      if [ $y -lt $(( TALL * 78 / 100 )) ] || [ "$y" = "$low" ]; then spot="$(( ($2 + $4) / 2 )) $y"; adb shell input tap $spot; return; fi
+      low=$y
+      adb shell input swipe 30 1400 30 900 600; sleep 1
+      continue
+    fi
     swipe_up
   done
   echo "::error::no '$1' found"; exit 1
@@ -146,11 +155,15 @@ launch --ei tab 9 --ei train_view 1; sleep 2
 swipe_up; swipe_up;                       shot train-sets 1
 launch --ei tab 9 --ei train_view 1; sleep 2
 find_tap "Timer for [^\"]*";              shot train-timer 2
-find_tap "Start set [0-9]*"; sleep 9; find_tap "Stop[^\"]*"; shot train-timer-ask 1
+find_tap "Start set [0-9]*"; sleep 9; adb shell input tap $spot; shot train-timer-ask 1   # Stop is where Start was; a running clock cannot be searched
 adb shell input keyevent KEYCODE_BACK
 launch --ei tab 9 --ei train_view 3;       shot train-goal
 launch --ei tab 9; sleep 2
 find_tap "[0-9]+ exercises?, one by one[^\"]*"; shot train-review 1
+launch --ei tab 10; sleep 3; find_tap "Day before"; shot food-day-before 3
+swipe_up;                                 shot food-day-review 1
+launch --ei tab 10; sleep 3; find_tap "Why and how"; shot food-why 1
+launch --ei tab 1; sleep 3; swipe_up;       shot sleep-nap 1
 # the bar after logging, and its Undo
 launch --ei tab 7; sleep 2
 tap_text "Log a drink"; sleep 1
