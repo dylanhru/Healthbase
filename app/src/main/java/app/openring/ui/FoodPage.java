@@ -41,30 +41,34 @@ final class FoodPage {
 
     // ------------------------------------------------- logging
 
-    /** The phone's own camera app takes the picture; this app needs no camera permission for it. */
-    static void shoot(Activity a) {
-        if (Cards.demo(a)) return;
+    /** The form that is open, and how it takes in a photo. */
+    private static Dialog open;
+    private static Runnable refresh;
+
+    /** The phone's own camera app takes the picture; this app needs no camera permission for it. The words wait meanwhile. */
+    private static boolean shoot(Activity a, String words) {
         try {
+            draft(a).edit().putString("words", words).commit(); // Android may close this app while the camera is open
             a.startActivityForResult(app.openring.data.CameraFile.intent(a), SHOOT);
+            return true;
         } catch (ActivityNotFoundException | SecurityException e) {
-            Snack.show(a, Snack.WARN, "No camera app could be opened. Say or type it instead.");
+            return false;
         }
     }
 
-    /** The photo is logged at once; making it smaller and sending it on happens on a worker thread. */
-    static void shot(Activity a, Pages.Nav nav, int result) {
-        if (result != Activity.RESULT_OK) return;
-        if (!app.openring.data.FoodPhotos.log(a)) {
-            Snack.show(a, Snack.WARN, "The camera app gave no photo. Please try again.");
-            return;
-        }
-        logged(a, nav);
+    private static android.content.SharedPreferences draft(Context c) {
+        return c.getSharedPreferences("food_draft", Context.MODE_PRIVATE);
     }
 
-    private static void save(Context c, Pages.Nav nav, String said) {
-        String words = FoodLog.clean(said);
-        if (words.isEmpty()) return;
-        Food.add(c, words);
+    /** Back from the camera: the form shows the photo beside the words, and nothing is logged until you press Log. */
+    static void shot(Activity a, Pages.Nav nav) {
+        if (open != null && open.isShowing() && open.getOwnerActivity() == a) refresh.run();
+        else write(a, nav, draft(a).getString("words", ""));
+    }
+
+    private static void save(Context c, Pages.Nav nav, String words) {
+        if (!app.openring.data.FoodPhotos.log(c, words)) Food.add(c, words);
+        draft(c).edit().clear().apply();
         logged(c, nav);
     }
 
@@ -118,16 +122,71 @@ final class FoodPage {
         nav.redraw();
     }
 
+    /** Write or dictate it, and add a photo when you like: one note. */
+    static void write(Activity a, Pages.Nav nav) {
+        app.openring.data.FoodPhotos.clear(a); // a photo that was taken but never logged
+        write(a, nav, "");
+    }
+
     /** One text field for both: the keyboard types, and its own microphone key takes speech for as long as it needs. */
-    static void write(final Context c, final Pages.Nav nav) {
-        form(c, "Log food or drink", "Counted from now, unless you say a time like \u201cat 1pm\u201d.", "Chicken burger and a flat white", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, new Typed() {
+    private static void write(final Activity a, final Pages.Nav nav, String words) {
+        final LinearLayout row = Ui.hbox(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        final EditText in = TrainPage.field(a, "Chicken burger and a flat white", words, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        in.setSelection(in.length());
+        final Runnable[] draw = new Runnable[1];
+        draw[0] = new Runnable() {
+            @Override
+            public void run() {
+                row.removeAllViews();
+                android.graphics.Bitmap pic = app.openring.data.FoodPhotos.taken(a);
+                final boolean have = pic != null;
+                if (have) {
+                    android.widget.ImageView v = picture(a, pic, 72);
+                    row.addView(v);
+                }
+                TextView b = Ui.smallButton(a, have ? "Remove photo" : "Add a photo", COLOR);
+                b.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (have) {
+                            app.openring.data.FoodPhotos.clear(a);
+                            draw[0].run();
+                        } else if (Prefs.of(a).demo()) {
+                            row.addView(Ui.text(a, "  Not in the demo", 12, Ui.TEXT_3, Ui.REGULAR));
+                        } else if (!shoot(a, in.getText().toString())) {
+                            row.addView(Ui.text(a, "  No camera app could be opened", 12, Ui.TEXT_3, Ui.REGULAR));
+                        }
+                    }
+                });
+                row.addView(b);
+            }
+        };
+        draw[0].run();
+        refresh = draw[0];
+        open = form(a, "Log food or drink", "Counted from now, unless you say a time like \u201cat 1pm\u201d.", in, true, "Log", row, new Typed() {
             @Override
             public boolean done(String text) {
-                if (FoodLog.clean(text).isEmpty() || Cards.demo(c)) return false;
-                save(c, nav, text);
+                String said = FoodLog.clean(text);
+                if (said.isEmpty() && app.openring.data.FoodPhotos.taken(a) == null || Cards.demo(a)) return false;
+                save(a, nav, said);
                 return true;
             }
         });
+        open.setOwnerActivity(a);
+    }
+
+    private static android.widget.ImageView picture(Context c, android.graphics.Bitmap pic, int dp) {
+        android.widget.ImageView v = new android.widget.ImageView(c);
+        v.setImageBitmap(pic);
+        v.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        v.setBackground(Ui.rounded(Ui.TEXT_3, Ui.dp(c, 10)));
+        v.setClipToOutline(true);
+        v.setContentDescription("Photo of this food");
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(c, dp), Ui.dp(c, dp));
+        lp.rightMargin = Ui.dp(c, 12);
+        v.setLayoutParams(lp);
+        return v;
     }
 
     private interface Typed {
@@ -135,17 +194,19 @@ final class FoodPage {
         boolean done(String text);
     }
 
-    private static void form(Context c, String title, String sub, String hint, int type, final Typed then) {
+    private static void form(Context c, String title, String sub, String hint, int type, Typed then) {
+        form(c, title, sub, TrainPage.field(c, hint, "", type), (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT, "Save", null, then);
+    }
+
+    private static Dialog form(Context c, String title, String sub, final EditText in, boolean words, String button, View extra, final Typed then) {
         LinearLayout box = Ui.vbox(c);
         box.addView(Ui.h2(c, title));
         box.addView(Ui.text(c, sub, 13, Ui.TEXT_2, Ui.REGULAR));
         box.addView(Ui.gap(c, 14));
-        final EditText in = TrainPage.field(c, hint, "", type);
         in.setContentDescription(title);
         in.setImeOptions(EditorInfo.IME_ACTION_DONE);
         in.setHorizontallyScrolling(false); // a long note wraps, the keyboard keeps its Done key
         in.setMaxLines(6);
-        boolean words = (type & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT;
         if (words) {
             in.setMinLines(3);
             in.setGravity(Gravity.TOP | Gravity.START);
@@ -155,8 +216,12 @@ final class FoodPage {
             box.addView(Ui.gap(c, 6));
             box.addView(Ui.text(c, Cards.MIC, 12, Ui.TEXT_3, Ui.REGULAR));
         }
+        if (extra != null) {
+            box.addView(Ui.gap(c, 12));
+            box.addView(extra, Ui.matchWrap());
+        }
         box.addView(Ui.gap(c, 12));
-        TextView save = Ui.button(c, "Save", COLOR, true);
+        TextView save = Ui.button(c, button, COLOR, true);
         box.addView(save, Ui.matchWrap());
         final Dialog d = Sheet.form(c, box);
         final Runnable go = new Runnable() {
@@ -180,6 +245,7 @@ final class FoodPage {
             }
         });
         keyboard(d, in);
+        return d;
     }
 
     /** Shows a sheet with the keyboard open and the cursor in this field. */
@@ -191,8 +257,8 @@ final class FoodPage {
 
     // ------------------------------------------------- page
 
-    /** Today's total and the buttons to log. {@code photos}: with one for the camera, where the floating button is not that already. */
-    static View card(final Activity a, final Pages.Nav nav, List<FoodLog.Entry> all, boolean photos) {
+    /** Today's total. {@code log}: with a button to log, where the floating button is not that already. */
+    static View card(final Activity a, final Pages.Nav nav, List<FoodLog.Entry> all, boolean log) {
         LinearLayout card = Ui.card(a);
         card.addView(Ui.caption(a, "Food today"));
         card.addView(Ui.gap(a, 6));
@@ -203,30 +269,17 @@ final class FoodPage {
         card.addView(Ui.text(a, sum == null ? (waiting > 0 ? "No estimate yet" : "Nothing logged yet") : "About " + FoodLog.span(sum[0], sum[1]) + " kcal", 20, Ui.TEXT, Ui.MEDIUM));
         if (waiting > 0) card.addView(Ui.text(a, waiting + (waiting == 1 ? " entry waits" : " entries wait") + " for an estimate from your Mac.", 12, Ui.TEXT_2, Ui.REGULAR));
         card.addView(Ui.gap(a, 12));
-        LinearLayout row = Ui.hbox(a);
-        TextView photo = Ui.button(a, "Photo", COLOR, true);
-        photo.setContentDescription("Log food with a photo");
-        photo.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                shoot(a);
-            }
-        });
-        TextView write = Ui.button(a, "Write or say it", COLOR, false);
-        write.setContentDescription("Log food in words, typed or spoken");
-        write.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                write(a, nav);
-            }
-        });
-        for (TextView b : new TextView[] {photo, write}) b.setPadding(Ui.dp(a, 6), b.getPaddingTop(), Ui.dp(a, 6), b.getPaddingBottom());
-        if (photos) {
-            row.addView(photo, Ui.weight(1));
-            row.addView(Ui.gap(a, 0), new LinearLayout.LayoutParams(Ui.dp(a, 8), 1));
+        if (log) {
+            TextView write = Ui.button(a, "Log food or drink", COLOR, true);
+            write.setContentDescription("Log food or drink, written, spoken or with a photo");
+            write.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    write(a, nav);
+                }
+            });
+            card.addView(write, Ui.matchWrap());
         }
-        row.addView(write, Ui.weight(1));
-        card.addView(row);
         return card;
     }
 
@@ -570,15 +623,7 @@ final class FoodPage {
         row.setBackground(Ui.touch(c, 10));
         android.graphics.Bitmap pic = app.openring.data.FoodPhotos.small(c, e.id);
         if (pic != null) {
-            android.widget.ImageView v = new android.widget.ImageView(c);
-            v.setImageBitmap(pic);
-            v.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-            v.setBackground(Ui.rounded(Ui.TEXT_3, Ui.dp(c, 10)));
-            v.setClipToOutline(true);
-            v.setContentDescription("Photo of this food");
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(c, 52), Ui.dp(c, 52));
-            lp.rightMargin = Ui.dp(c, 12);
-            row.addView(v, lp);
+            row.addView(picture(c, pic, 52));
         }
         boolean named = e.said.equals(FoodLog.PHOTO) && !e.foods.isEmpty(); // a photo is called what is on it
         LinearLayout words = Ui.vbox(c);

@@ -67,9 +67,10 @@ public final class Food {
         sp(c).edit().putString(KEY, FoodLog.add(sp(c).getString(KEY, ""), System.currentTimeMillis(), said)).apply();
     }
 
-    /** Adds a note that is only a photo and returns its id. */
-    static synchronized String addPhoto(Context c) {
-        String own = FoodLog.add(sp(c).getString(KEY, ""), System.currentTimeMillis(), FoodLog.PHOTO);
+    /** Adds a note with a photo and returns its id. {@code said} may be empty: the photo then speaks for itself. */
+    static synchronized String addPhoto(Context c, String said) {
+        if (!app.openring.core.analysis.CaffeineLog.inWords(said).isEmpty()) Prefs.of(c).setNoCoffee(0);
+        String own = FoodLog.add(sp(c).getString(KEY, ""), System.currentTimeMillis(), said.isEmpty() ? FoodLog.PHOTO : said);
         sp(c).edit().putString(KEY, own).commit(); // on disk before the photo gets this name
         return FoodLog.newest(own);
     }
