@@ -11,7 +11,7 @@ issues are open when you read this, use the templates (bug or idea).
   It holds counts and dates only. **Never post raw events, databases or screenshots of your own data**:
   that is health data. Demo mode is fine.
 * Mention your ring model and firmware (Settings, Ring) and your Android version.
-* Security issues: please use a [private advisory](https://github.com/dylanhru/OpenRing/security/advisories/new),
+* Security issues: please use a [private advisory](https://github.com/dylanhru/Healthbase/security/advisories/new),
   see [SECURITY.md](SECURITY.md).
 
 ## Changing code

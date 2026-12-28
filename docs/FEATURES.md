@@ -1,7 +1,7 @@
 # Features
 
 Everything Healthbase does, page by page, as of version 1.76. New features since then are in the
-[release notes](https://github.com/dylanhru/OpenRing/releases).
+[release notes](https://github.com/dylanhru/Healthbase/releases).
 
 **(Mac)** marks what needs Healthbase on a Mac and a [sync folder](#sync-folder). Everything else on the phone works alone.
 

@@ -6,18 +6,18 @@ everything together. There is no Healthbase account, server or subscription.
 
 It is a personal project, not affiliated with Oura or Google, and not a medical device.
 
-[![Download](https://img.shields.io/github/v/release/dylanhru/OpenRing?label=download&color=7c8cff)](https://github.com/dylanhru/OpenRing/releases/latest)
-[![Tests](https://img.shields.io/endpoint?cacheSeconds=300&url=https%3A%2F%2Fraw.githubusercontent.com%2Fdylanhru%2FOpenRing%2Fbadges%2Ftests.json)](https://github.com/dylanhru/OpenRing/blob/badges/summary.md)
-[![Coverage](https://img.shields.io/endpoint?cacheSeconds=300&url=https%3A%2F%2Fraw.githubusercontent.com%2Fdylanhru%2FOpenRing%2Fbadges%2Fcoverage.json)](https://github.com/dylanhru/OpenRing/blob/badges/summary.md)
+[![Download](https://img.shields.io/github/v/release/dylanhru/Healthbase?label=download&color=7c8cff)](https://github.com/dylanhru/Healthbase/releases/latest)
+[![Tests](https://img.shields.io/endpoint?cacheSeconds=300&url=https%3A%2F%2Fraw.githubusercontent.com%2Fdylanhru%2FHealthbase%2Fbadges%2Ftests.json)](https://github.com/dylanhru/Healthbase/blob/badges/summary.md)
+[![Coverage](https://img.shields.io/endpoint?cacheSeconds=300&url=https%3A%2F%2Fraw.githubusercontent.com%2Fdylanhru%2FHealthbase%2Fbadges%2Fcoverage.json)](https://github.com/dylanhru/Healthbase/blob/badges/summary.md)
 ![Internet access on phone and watch: none](https://img.shields.io/badge/phone%20and%20watch-no%20internet%20access-3fb950)
 
 <p>
-<img src="https://raw.githubusercontent.com/dylanhru/OpenRing/screenshots/today.png" width="32%" alt="Overview with the overall score">
-<img src="https://raw.githubusercontent.com/dylanhru/OpenRing/screenshots/train.png" width="32%" alt="Train with the weekly review">
-<img src="https://raw.githubusercontent.com/dylanhru/OpenRing/screenshots/food.png" width="32%" alt="Food with the North Star">
-<img src="https://raw.githubusercontent.com/dylanhru/OpenRing/screenshots/sleep.png" width="32%" alt="Sleep">
-<img src="https://raw.githubusercontent.com/dylanhru/OpenRing/screenshots/screen.png" width="32%" alt="Screen Time hour by hour">
-<img src="https://raw.githubusercontent.com/dylanhru/OpenRing/screenshots/more.png" width="32%" alt="The More menu">
+<img src="https://raw.githubusercontent.com/dylanhru/Healthbase/screenshots/today.png" width="32%" alt="Overview with the overall score">
+<img src="https://raw.githubusercontent.com/dylanhru/Healthbase/screenshots/train.png" width="32%" alt="Train with the weekly review">
+<img src="https://raw.githubusercontent.com/dylanhru/Healthbase/screenshots/food.png" width="32%" alt="Food with the North Star">
+<img src="https://raw.githubusercontent.com/dylanhru/Healthbase/screenshots/sleep.png" width="32%" alt="Sleep">
+<img src="https://raw.githubusercontent.com/dylanhru/Healthbase/screenshots/screen.png" width="32%" alt="Screen Time hour by hour">
+<img src="https://raw.githubusercontent.com/dylanhru/Healthbase/screenshots/more.png" width="32%" alt="The More menu">
 </p>
 <sub>Demo data of a made up person, updated automatically from the main branch.</sub>
 
@@ -62,7 +62,7 @@ What travels in the sync folder is listed in [Architecture](docs/ARCHITECTURE.md
 
 ## Install
 
-1. Download the APK from the [latest release](https://github.com/dylanhru/OpenRing/releases/latest) on your phone and open it.
+1. Download the APK from the [latest release](https://github.com/dylanhru/Healthbase/releases/latest) on your phone and open it.
 2. Allow your browser to install apps when Android asks, then tap **Install**.
 3. If Play Protect warns you (it does for anything not from the Play Store): **More details**, then **Install anyway**.
    On a Samsung phone, Auto Blocker has to be off while you install.
@@ -122,7 +122,7 @@ The details are in [SECURITY.md](SECURITY.md).
 * [Architecture](docs/ARCHITECTURE.md): ring protocol, analysis, the sync folder and the watch link
 * [Development](docs/DEVELOPMENT.md): build, test, release
 * [Watch app](watch/README.md), [Contributing](CONTRIBUTING.md), [Security and privacy](SECURITY.md)
-* [Releases](https://github.com/dylanhru/OpenRing/releases): what changed in each version
+* [Releases](https://github.com/dylanhru/Healthbase/releases): what changed in each version
 
 ## Credits and license
 

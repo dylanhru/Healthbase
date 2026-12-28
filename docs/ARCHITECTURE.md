@@ -32,7 +32,7 @@ The project grew out of an app called Open Ring. Some names from then are part o
 | Package id `app.openring` | Android only updates an app with the same id. A new one would be a second app without your data |
 | `openring*.db`, `openring_*` preferences, `openring-backup.json`, the key name `openring_ring_key` | Existing data and backups are found by these names |
 | `open-ring-*` files in the sync folder | The Mac reads exactly these names |
-| Repository `dylanhru/OpenRing` | The update link inside installed versions points to it |
+| The old address `github.com/dylanhru/OpenRing` | Versions before 1.79 open it to look for updates, and GitHub forwards it here. Never make a new repository with that name, or the forwarding stops |
 | `OpenRing.apk`, `OpenRing-1.xx.apk` and the release title "Open Ring 1.xx" | Set in `.github/workflows/`, see [DEVELOPMENT.md](DEVELOPMENT.md#versions-and-releases) |
 
 Use Healthbase everywhere else. Numbers such as "issue #42" in the code and below are issues of the

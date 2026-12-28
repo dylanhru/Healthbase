@@ -1,7 +1,7 @@
 # Changelog
 
 Versions after 1.28: one file per change in [changes/](changes/), and the release notes on the
-[Releases page](https://github.com/dylanhru/OpenRing/releases). What the app does now is in
+[Releases page](https://github.com/dylanhru/Healthbase/releases). What the app does now is in
 [docs/FEATURES.md](docs/FEATURES.md).
 
 Everything below is from [Open Ring](https://github.com/busssard/OpenRing), the app Healthbase grew out of.

@@ -1127,7 +1127,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         }
     }
 
-    static final String RELEASES = "https://github.com/dylanhru/OpenRing/releases/latest";
+    static final String RELEASES = "https://github.com/dylanhru/Healthbase/releases/latest";
 
     String version() {
         try {

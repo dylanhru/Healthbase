@@ -28,7 +28,7 @@ check passed. The release notes list the APK's SHA-256, the signing certificate 
 exact build. You can verify the build provenance with the GitHub CLI:
 
 ```
-gh attestation verify OpenRing-X.Y.apk -R dylanhru/OpenRing
+gh attestation verify OpenRing-X.Y.apk -R dylanhru/Healthbase
 ```
 
 All releases are signed with the same key. Android refuses to install an update over the app if it
@@ -50,5 +50,5 @@ in `core/Auth.java` (and its test). This is reviewed and dismissed on purpose:
 If a future scan reports something else, it gets its own review.
 
 ## Reporting a problem
-Please open a [private security advisory](https://github.com/dylanhru/OpenRing/security/advisories/new)
+Please open a [private security advisory](https://github.com/dylanhru/Healthbase/security/advisories/new)
 rather than a public issue for anything that could put users at risk.
