@@ -1,0 +1,8 @@
+-dontobfuscate
+-keep class app.openring.** { *; }
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keepclassmembers class * extends androidx.wear.protolayout.protobuf.GeneratedMessageLite { <fields>; }
+-dontwarn **
+-keep class androidx.wear.protolayout.** { *; }
+-keep class androidx.wear.tiles.** { *; }
+-keep class androidx.wear.watchface.complications.** { *; }

@@ -226,6 +226,16 @@ public class WatchTest {
         assertTrue(Math.abs(Alarms.next(c) - Box.now() - 1800) < 3);
     }
 
+    @Test public void theTileAndTheFaceButton() throws Exception {
+        var layout = QuickTile.layout("app.openring.watch");
+        byte[] b = new androidx.wear.protolayout.LayoutElementBuilders.Layout.Builder().setRoot(layout).build().toByteArray();
+        String raw = new String(b, "ISO-8859-1");
+        assertTrue(raw.contains("app.openring.watch.Talk") && raw.contains("feedback") && raw.contains("Tell Healthbase"));
+        FaceButton f = Robolectric.buildService(FaceButton.class).create().get();
+        for (var t : new androidx.wear.watchface.complications.data.ComplicationType[] {androidx.wear.watchface.complications.data.ComplicationType.SHORT_TEXT, androidx.wear.watchface.complications.data.ComplicationType.MONOCHROMATIC_IMAGE}) assertNotNull(f.getPreviewData(t));
+        assertNull(f.getPreviewData(androidx.wear.watchface.complications.data.ComplicationType.LONG_TEXT));
+    }
+
     @Test public void rules() {
         ZoneId z = ZoneId.of("UTC");
         JSONArray q = Queue.add(new JSONArray(), Queue.of("id", "w1", "op", "sets", "session", "push", "exercise", "dip", "at", 86400), z);
