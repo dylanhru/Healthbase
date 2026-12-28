@@ -12,6 +12,6 @@
 | `data` | 91% (1796/1974) | 77% |
 | **core and data** | **94%** (7188/7625) | **82%** |
 
-Not counted: about 16386 lines in `ui/`, `ble/` and `sync/` need Android. The emulator test opens every
+Not counted: about 16470 lines in `ui/`, `ble/` and `sync/` need Android. The emulator test opens every
 screen with demo data and fails on crashes; Bluetooth is tested with real rings. Counting those lines as
 untested, the JVM tests reach about 30% of all app code.
