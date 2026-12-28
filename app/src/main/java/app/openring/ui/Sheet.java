@@ -71,6 +71,35 @@ final class Sheet {
         return frame(c, sv, false);
     }
 
+    /** Makes a field for writing or dictating 40 % of the screen's height; longer words scroll inside it. */
+    static void big(android.widget.EditText in) {
+        int high = Math.round(in.getResources().getDisplayMetrics().heightPixels * 0.4f);
+        in.setMinHeight(high);
+        in.setMaxHeight(high);
+        in.setGravity(Gravity.TOP | Gravity.START);
+        in.setVerticalScrollBarEnabled(true);
+        in.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, android.view.MotionEvent e) {
+                // the sheet around it scrolls and can be pulled down: not while this has more words to show
+                if (v.canScrollVertically(1) || v.canScrollVertically(-1)) v.getParent().requestDisallowInterceptTouchEvent(true);
+                return false;
+            }
+        });
+    }
+
+    /** The title with the button beside it, which the keyboard then never covers. */
+    static LinearLayout head(Context c, String title, String sub, TextView button) {
+        LinearLayout row = Ui.hbox(c), words = Ui.vbox(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        words.addView(Ui.h2(c, title));
+        words.addView(Ui.text(c, sub, 13, Ui.TEXT_2, Ui.REGULAR));
+        row.addView(words, Ui.weight(1));
+        row.addView(Ui.gap(c, 0), new LinearLayout.LayoutParams(Ui.dp(c, 12), 1));
+        row.addView(button);
+        return row;
+    }
+
     static Dialog frame(Context c, View body, boolean tall) {
         final Dialog s = new Dialog(c);
         s.requestWindowFeature(Window.FEATURE_NO_TITLE);

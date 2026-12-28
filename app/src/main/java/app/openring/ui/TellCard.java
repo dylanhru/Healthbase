@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
 import android.text.InputType;
-import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -39,22 +38,17 @@ final class TellCard {
             return;
         }
         LinearLayout box = Ui.vbox(c);
-        box.addView(Ui.h2(c, "Tell Healthbase"));
-        box.addView(Ui.text(c, "Log your day in one go, or say what should change in the app.", 13, Ui.TEXT_2, Ui.REGULAR));
+        TextView save = Ui.button(c, "Send", COLOR, true);
+        box.addView(Sheet.head(c, "Tell Healthbase", "Log your day in one go, or say what should change in the app.", save), Ui.matchWrap());
         box.addView(Ui.gap(c, 14));
         final EditText in = TrainPage.field(c, "Coffee and two eggs at 8, weighed 74 kilos. Or: make the sleep page shorter", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         in.setContentDescription("Tell Healthbase");
         in.setImeOptions(EditorInfo.IME_ACTION_DONE);
         in.setHorizontallyScrolling(false); // a long note wraps, the keyboard keeps its Done key
-        in.setMinLines(3);
-        in.setMaxLines(8);
-        in.setGravity(Gravity.TOP | Gravity.START);
+        Sheet.big(in);
         box.addView(in, Ui.matchWrap());
         box.addView(Ui.gap(c, 6));
         box.addView(Ui.text(c, Cards.MIC, 12, Ui.TEXT_3, Ui.REGULAR));
-        box.addView(Ui.gap(c, 12));
-        TextView save = Ui.button(c, "Send", COLOR, true);
-        box.addView(save, Ui.matchWrap());
         final Dialog d = Sheet.form(c, box);
         final Runnable go = new Runnable() {
             @Override

@@ -200,29 +200,30 @@ final class FoodPage {
 
     private static Dialog form(Context c, String title, String sub, final EditText in, boolean words, String button, View extra, final Typed then) {
         LinearLayout box = Ui.vbox(c);
-        box.addView(Ui.h2(c, title));
-        box.addView(Ui.text(c, sub, 13, Ui.TEXT_2, Ui.REGULAR));
+        TextView save = Ui.button(c, button, COLOR, true);
+        if (words) box.addView(Sheet.head(c, title, sub, save), Ui.matchWrap());
+        else {
+            box.addView(Ui.h2(c, title));
+            box.addView(Ui.text(c, sub, 13, Ui.TEXT_2, Ui.REGULAR));
+        }
         box.addView(Ui.gap(c, 14));
         in.setContentDescription(title);
         in.setImeOptions(EditorInfo.IME_ACTION_DONE);
         in.setHorizontallyScrolling(false); // a long note wraps, the keyboard keeps its Done key
-        in.setMaxLines(6);
-        if (words) {
-            in.setMinLines(3);
-            in.setGravity(Gravity.TOP | Gravity.START);
-        }
+        if (words) Sheet.big(in);
+        else in.setMaxLines(6);
         box.addView(in, Ui.matchWrap());
-        if (words) {
-            box.addView(Ui.gap(c, 6));
-            box.addView(Ui.text(c, Cards.MIC, 12, Ui.TEXT_3, Ui.REGULAR));
-        }
         if (extra != null) {
             box.addView(Ui.gap(c, 12));
             box.addView(extra, Ui.matchWrap());
         }
-        box.addView(Ui.gap(c, 12));
-        TextView save = Ui.button(c, button, COLOR, true);
-        box.addView(save, Ui.matchWrap());
+        if (words) {
+            box.addView(Ui.gap(c, 8));
+            box.addView(Ui.text(c, Cards.MIC, 12, Ui.TEXT_3, Ui.REGULAR));
+        } else {
+            box.addView(Ui.gap(c, 12));
+            box.addView(save, Ui.matchWrap());
+        }
         final Dialog d = Sheet.form(c, box);
         final Runnable go = new Runnable() {
             @Override
