@@ -427,7 +427,7 @@ final class Cards {
         LinearLayout card = Ui.card(c);
         AllScreens.Day now = in.days[in.days.length - 1];
         card.addView(Ui.caption(c, "Phone and Mac, today"));
-        card.addView(Ui.text(c, known(now.total), 44, Ui.TEXT, Ui.LIGHT));
+        card.addView(Ui.text(c, known(now.total), 44, Ui.TEXT, Ui.NUMBER));
         card.addView(Ui.statRow(c, Ui.stat(c, "Phone", known(now.phone), "", 0), Ui.stat(c, "Mac", known(now.mac), "", MAC), Ui.stat(c, "Both at once", known(now.both), "", 0)));
         String[] names = {AllScreens.HABIT_NAMES[0], AllScreens.HABIT_NAMES[1], AllScreens.HABIT_NAMES[2], "Other phone use", "Mac, phone away"};
         int[] colors = {HABITS[0], HABITS[1], HABITS[2], OTHER, MAC};
@@ -569,7 +569,7 @@ final class Cards {
         if (!Double.isNaN(in.playing)) {
             box.addView(Ui.h2(c, "Playing now"));
             box.addView(Ui.text(c, "Started at " + Pages.clock(in.playing, ZoneId.systemDefault()) + (in.mine ? "." : " on your Mac. Stop it there."), 13, Ui.TEXT_2, Ui.REGULAR));
-            final TextView clock = Ui.text(c, "", 48, Ui.TEXT, Ui.LIGHT);
+            final TextView clock = Ui.text(c, "", 48, Ui.TEXT, Ui.NUMBER);
             clock.setGravity(Gravity.CENTER);
             clock.setPadding(0, Ui.dp(c, 18), 0, Ui.dp(c, 18));
             box.addView(clock, Ui.matchWrap());
@@ -1027,7 +1027,7 @@ final class Cards {
             double avg = BodyWeight.average(log, today, z);
             LinearLayout line = Ui.hbox(c);
             line.setGravity(Gravity.BOTTOM);
-            line.addView(Ui.text(c, Ui.fmt(Double.isNaN(avg) ? last[1] : avg, 1), 44, Ui.TEXT, Ui.LIGHT));
+            line.addView(Ui.text(c, Ui.fmt(Double.isNaN(avg) ? last[1] : avg, 1), 44, Ui.TEXT, Ui.NUMBER));
             TextView unit = Ui.text(c, Double.isNaN(avg) ? " kg on " + day.format(DAY) : " kg, 7 day average", 14, Ui.TEXT_2, Ui.REGULAR);
             unit.setPadding(0, 0, 0, Ui.dp(c, 9));
             line.addView(unit);
@@ -1135,7 +1135,7 @@ final class Cards {
             double[] last = log.get(log.size() - 1), week = BloodPressure.week(log, today, z);
             LinearLayout line = Ui.hbox(c);
             line.setGravity(Gravity.BOTTOM);
-            line.addView(Ui.text(c, week == null ? pair(last[1], last[2]) : pair(week[0], week[1]), 44, Ui.TEXT, Ui.LIGHT));
+            line.addView(Ui.text(c, week == null ? pair(last[1], last[2]) : pair(week[0], week[1]), 44, Ui.TEXT, Ui.NUMBER));
             TextView unit = Ui.text(c, week == null ? " mmHg on " + Instant.ofEpochSecond((long) last[0]).atZone(z).format(DAY) : " mmHg, 7 day average", 14, Ui.TEXT_2, Ui.REGULAR);
             unit.setPadding(0, 0, 0, Ui.dp(c, 9));
             line.addView(unit);

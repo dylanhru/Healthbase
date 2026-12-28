@@ -20,7 +20,7 @@ Everything you need to build, test, change and release Healthbase for the phone 
 | `.github/workflows/` | CI: `build.yml` (tests, APK, releases), `emulator.yml` (Android 14 screen test and screenshots), `codeql.yml` (security scan) |
 | `.github/scripts/screens.sh`, `.github/scripts/badge.sh` | The emulator script that opens every screen with demo data; the README badge publisher |
 | `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | Templates for issues (bug, idea) and pull requests |
-| `docs/` | Features, architecture and this guide |
+| `docs/` | Features, design, architecture and this guide |
 | `tools/make_training_plan.py`, `tools/watch_settings.py` | Write `TrainingPlan.java` and `WatchSettings.java`; change their sources, not the results |
 | `changes/` | One note per user visible change; they count the version and become the release notes (see `changes/README.md`) |
 | `CHANGELOG.md` | Changes up to 1.28, from before Healthbase. `build.yml` reads it, so it stays |
@@ -92,7 +92,7 @@ Bluetooth log. The data check holds counts and dates only, so it is safe to shar
 1. Read the code involved and find the real cause. Be honest about what a change can and cannot do.
 2. Work on a branch from the latest `main`, in a worktree of its own when other work is going on.
 3. Follow the existing style: Java 8 language level, 4 spaces, no libraries, UI in code with `Ui`
-   helpers and `Charts` views, colors from `Ui`, explanations in `ui/Explain.java`.
+   helpers and `Charts` views, colors from `Ui`, explanations in `ui/Explain.java`. Anything on screen meets [DESIGN.md](DESIGN.md).
 4. User facing text: plain and short, explain every number, no dashes as punctuation (commas or
    brackets instead).
 5. Add tests for logic. Keep `core/` free of Android imports.

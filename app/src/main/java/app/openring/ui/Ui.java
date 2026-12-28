@@ -17,7 +17,7 @@ import android.widget.TextView;
 
 import java.util.Locale;
 
-/** Design tokens and small view builders. All UI is built in code (no layout XML). */
+/** Design tokens and small view builders, following docs/DESIGN.md. All UI is built in code (no layout XML). */
 public final class Ui {
     private Ui() {}
 
@@ -28,7 +28,7 @@ public final class Ui {
     public static final int LINE = 0xFF35353A;
     public static final int TEXT = 0xFFF5F5F7;
     public static final int TEXT_2 = 0xFFAEAEB4;
-    public static final int TEXT_3 = 0xFF85858C;
+    public static final int TEXT_3 = 0xFF98989F;
     public static final int SLEEP = 0xFF7D7AFF;
     public static final int READY = 0xFFFFD60A;
     public static final int ACTIVE = 0xFFFF9F0A;
@@ -43,9 +43,10 @@ public final class Ui {
     public static final int STAGE_LIGHT = 0xFF7D7AFF;
     public static final int STAGE_DEEP = 0xFF4B49C8;
 
-    public static final Typeface LIGHT = Typeface.create("sans-serif-light", Typeface.NORMAL);
     public static final Typeface REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
     public static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    /** Lead numbers. Thin weights fade on a dark screen. */
+    public static final Typeface NUMBER = MEDIUM;
 
     public static int dp(Context c, float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
@@ -100,10 +101,9 @@ public final class Ui {
         return t;
     }
 
+    /** The label at the top of a card, in sentence case. */
     public static TextView caption(Context c, String s) {
-        TextView t = text(c, s.toUpperCase(Locale.getDefault()), 11, TEXT_3, MEDIUM);
-        t.setLetterSpacing(0.08f);
-        return t;
+        return text(c, s, 13, TEXT_2, MEDIUM);
     }
 
     public static LinearLayout vbox(Context c) {
@@ -197,22 +197,22 @@ public final class Ui {
         if (filled) {
             b.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(color, 0.25f)), rounded(color, dp(c, 24)), null));
         } else {
-            outline(c, b, color);
+            tint(c, b, color);
         }
         b.setClickable(true);
         b.setFocusable(true);
         return b;
     }
 
-    /** Gives an outlined button (or chip) another colour in place, without rebuilding it. */
-    public static void outline(Context c, TextView b, int color) {
-        b.setTextColor(color);
-        GradientDrawable bg = rounded(0x00000000, dp(c, 24));
-        bg.setStroke(dp(c, 1.2f), alpha(color, 0.6f));
+    /** Gives a tinted button (or chip) another colour in place, without rebuilding it. Greys get a neutral fill, so a chosen chip stands out. */
+    public static void tint(Context c, TextView b, int color) {
+        boolean grey = color == TEXT || color == TEXT_2 || color == TEXT_3;
+        b.setTextColor(color == TEXT_3 ? TEXT_2 : color);
+        GradientDrawable bg = rounded(grey ? alpha(0xFFFFFFFF, 0.10f) : alpha(color, 0.18f), dp(c, 24));
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(color, 0.25f)), bg, null));
     }
 
-    /** A smaller outlined pill for secondary actions (13 sp); wraps to more lines instead of overlapping. */
+    /** A smaller tinted pill for secondary actions (13 sp); wraps to more lines instead of overlapping. */
     public static TextView smallButton(Context c, String label, int color) {
         TextView b = button(c, label, color, false);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -228,7 +228,7 @@ public final class Ui {
         l.addView(caption(c, label));
         LinearLayout row = hbox(c);
         row.setGravity(Gravity.BOTTOM);
-        TextView v = text(c, value, 28, value.equals("--") ? TEXT_3 : TEXT, LIGHT);
+        TextView v = text(c, value, 28, value.equals("--") ? TEXT_3 : TEXT, NUMBER);
         v.setLetterSpacing(-0.03f);
         row.addView(v);
         if (unit != null && !unit.isEmpty()) {

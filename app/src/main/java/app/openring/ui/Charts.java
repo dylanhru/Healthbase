@@ -71,7 +71,7 @@ public final class Charts {
                 at += sweep;
             }
             num.setColor(Ui.TEXT);
-            num.setTypeface(Ui.LIGHT);
+            num.setTypeface(Ui.NUMBER);
             num.setTextSize(size * 0.28f);
             cv.drawText(total < 0 ? "--" : String.valueOf(total), w / 2, size * 0.58f, num);
             num.setColor(Ui.TEXT_2);
@@ -109,12 +109,11 @@ public final class Charts {
             arc.setStyle(Paint.Style.STROKE);
             arc.setStrokeCap(Paint.Cap.ROUND);
             num.setColor(Ui.TEXT);
-            num.setTypeface(Ui.LIGHT);
+            num.setTypeface(Ui.NUMBER);
             num.setTextAlign(Paint.Align.CENTER);
             lab.setColor(Ui.TEXT_2);
             lab.setTypeface(Ui.MEDIUM);
             lab.setTextAlign(Paint.Align.CENTER);
-            lab.setLetterSpacing(0.06f);
         }
 
         @Override
@@ -124,18 +123,12 @@ public final class Charts {
             float stroke = size * (big ? 0.06f : 0.085f);
             track.setStrokeWidth(stroke);
             arc.setStrokeWidth(stroke);
-            float pad = stroke * 0.85f + 2; // room for the glow
+            float pad = stroke * 0.5f + 2;
             oval.set((w - size) / 2 + pad, (h - size) / 2 + pad, (w + size) / 2 - pad, (h + size) / 2 - pad);
             cv.drawArc(oval, 135, 270, false, track);
             if (!Double.isNaN(value) && value >= 0) {
                 arc.setShader(new LinearGradient(oval.left, oval.bottom, oval.right, oval.top, Ui.alpha(color, 0.55f), color, Shader.TileMode.CLAMP));
                 float sweep = (float) (270 * Math.min(1, value / 100.0));
-                // a soft glow: the same arc, wider and faint, under the bright one
-                arc.setAlpha(45);
-                arc.setStrokeWidth(stroke * 1.7f);
-                cv.drawArc(oval, 135, sweep, false, arc);
-                arc.setAlpha(255);
-                arc.setStrokeWidth(stroke);
                 cv.drawArc(oval, 135, sweep, false, arc);
             }
             num.setTextSize(size * (big ? 0.30f : 0.32f));
@@ -143,7 +136,7 @@ public final class Charts {
             cv.drawText(t, w / 2, h / 2 + num.getTextSize() * 0.33f, num);
             if (label != null) {
                 lab.setTextSize(size * (big ? 0.075f : 0.105f));
-                cv.drawText(label.toUpperCase(Locale.getDefault()), w / 2, (h + size) / 2 - pad - stroke * 0.2f, lab);
+                cv.drawText(label, w / 2, (h + size) / 2 - pad - stroke * 0.2f, lab);
             }
         }
     }
@@ -1179,7 +1172,7 @@ public final class Charts {
                     line2 = asleep ? "asleep, phone not used" : "phone not used";
                 }
                 t.setColor(Ui.TEXT);
-                t.setTypeface(Ui.LIGHT);
+                t.setTypeface(Ui.NUMBER);
                 t.setTextSize(r * 0.20f);
                 cv.drawText(line1, cx, cy - r * 0.02f, t);
                 t.setColor(s != null ? Ui.OXY : Ui.TEXT_2);
@@ -1194,7 +1187,7 @@ public final class Charts {
             }
             // the total in the middle
             t.setColor(Ui.TEXT);
-            t.setTypeface(Ui.LIGHT);
+            t.setTypeface(Ui.NUMBER);
             t.setTextSize(r * 0.22f);
             cv.drawText(total, cx, cy + t.getTextSize() * 0.15f, t);
             t.setColor(Ui.TEXT_2);

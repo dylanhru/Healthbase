@@ -48,7 +48,7 @@ final class HoldTimer extends LinearLayout {
         super(c);
         this.done = done;
         setOrientation(VERTICAL);
-        time = Ui.text(c, "0 s", 44, Ui.TEXT, Ui.LIGHT);
+        time = Ui.text(c, "0 s", 44, Ui.TEXT, Ui.NUMBER);
         time.setGravity(Gravity.CENTER);
         addView(time, Ui.matchWrap());
         button = Ui.button(c, "Start timer", TrainPage.COLOR, false);

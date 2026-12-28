@@ -107,7 +107,7 @@ final class Pickers {
         private void draw() {
             root.removeAllViews();
             LinearLayout top = Ui.hbox(c);
-            top.addView(Ui.text(c, value.format(DateTimeFormatter.ofPattern("EEE, d MMMM yyyy", Locale.getDefault())), 22, Ui.TEXT, Ui.LIGHT), Ui.weight(1));
+            top.addView(Ui.text(c, value.format(DateTimeFormatter.ofPattern("EEE, d MMMM yyyy", Locale.getDefault())), 22, Ui.TEXT, Ui.NUMBER), Ui.weight(1));
             TextView now = Ui.smallButton(c, "Today", color);
             now.setOnClickListener(new View.OnClickListener() {
                 @Override
@@ -228,7 +228,7 @@ final class Pickers {
         h.setValue(at / 12 % 12 == 0 ? 12 : at / 12 % 12);
         m.setValue(at % 12);
         half.setValue(at / 144);
-        final TextView big = Ui.text(c, "", 40, Ui.TEXT, Ui.LIGHT);
+        final TextView big = Ui.text(c, "", 40, Ui.TEXT, Ui.NUMBER);
         big.setGravity(Gravity.CENTER);
         NumberPicker.OnValueChangeListener show = new NumberPicker.OnValueChangeListener() {
             @Override

@@ -5,6 +5,7 @@ in the phone app. It works together with Healthbase on the Mac, which is a separ
 
 * [docs/FEATURES.md](docs/FEATURES.md): everything it does, page by page
 * [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): ring protocol, storage, analysis, sync folder, watch link, names that stay
+* [docs/DESIGN.md](docs/DESIGN.md): how everything looks and behaves; read it before any change to a screen
 * [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): layout, build, tests, common tasks, releases
 
 The project was a fork of Open Ring. That project's issues, scheduled runs and review process do not apply here.
@@ -33,6 +34,8 @@ The project was a fork of Open Ring. That project's issues, scheduled runs and r
   Every number on screen gets a one line explanation (`ui/Explain.java` holds the longer texts).
 
 ## Design instincts
+* **Always the most premium result.** Every screen meets Apple's standard for looks and ease of use, as set out in
+  [docs/DESIGN.md](docs/DESIGN.md), without being asked. Go through its last checklist before calling a change finished.
 * **Say what to do next.** A page starts with one goal and how to reach it, not with a wall of numbers.
 * **Logging is quick and can be undone.** One tap or one sentence, a snackbar that says what was saved, and Undo.
 * **Never guess in a log.** What could not be read is said, not made up. Estimates are shown as a range.
