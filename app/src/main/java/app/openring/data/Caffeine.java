@@ -48,6 +48,11 @@ public final class Caffeine {
         return CaffeineLog.merge(log, CaffeineLog.fromFood(Food.entries(c), log));
     }
 
+    /** The milk of the double espressos, see {@link CaffeineLog#milk}. */
+    static java.util.List<app.openring.core.analysis.FoodLog.Entry> milk(Context c, java.util.List<app.openring.core.analysis.FoodLog.Entry> notes, boolean every) {
+        return CaffeineLog.milk(notes, all(c), every ? Long.MAX_VALUE : dayStart(Instant.now(), ZoneId.systemDefault()), ZoneId.systemDefault());
+    }
+
     /** Appends an intake now. */
     public static synchronized void add(Context c, int mg, String note) {
         String line = (System.currentTimeMillis() / 1000) + "|" + mg + "|" + note.replace('|', ' ').replace('\n', ' ');

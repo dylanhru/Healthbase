@@ -270,7 +270,7 @@ final class FoodPage {
         card.addView(Ui.caption(a, "Food today"));
         card.addView(Ui.gap(a, 6));
         long from = Food.dayStart(0);
-        double[] sum = FoodLog.sum(all, from, Long.MAX_VALUE);
+        double[] sum = FoodLog.sum(Food.eaten(a, all, false), from, Long.MAX_VALUE);
         int waiting = 0;
         for (FoodLog.Entry e : all) if (e.at >= from && !e.known()) waiting++;
         card.addView(Ui.text(a, sum == null ? (waiting > 0 ? "No estimate yet" : "Nothing logged yet") : "About " + FoodLog.span(sum[0], sum[1]) + " kcal", 20, Ui.TEXT, Ui.MEDIUM));
@@ -411,17 +411,24 @@ final class FoodPage {
                 (Double.isNaN(about[0]) ? "" : "Your complete days average " + Math.round(about[0]) + " g. ") + "Raise it by about 5 g a day each week, with plenty of water. Grams are estimates, like the calories."));
     }
 
-    /** A drink of the caffeine log between the meals. */
-    private static View drink(Context c, final Pages.Nav nav, String[] d) {
+    private static int milk(List<FoodLog.Entry> all, String[] d) {
+        return app.openring.core.analysis.CaffeineLog.milk(all, Long.parseLong(d[0]), Integer.parseInt(d[1]), d[2]);
+    }
+
+    /** A drink of the caffeine log between the meals, with the calories of its milk. For one named in a food note only the milk. */
+    private static View drink(Context c, final Pages.Nav nav, String[] d, int milk) {
+        boolean noted = d[2].endsWith(app.openring.core.analysis.CaffeineLog.FROM_FOOD);
+        String with = app.openring.core.analysis.CaffeineLog.MILK;
         LinearLayout row = Ui.hbox(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 8));
         row.setBackground(Ui.touch(c, 10));
         LinearLayout words = Ui.vbox(c);
-        words.addView(Ui.text(c, d[2], 15, Ui.TEXT, Ui.REGULAR));
-        words.addView(Ui.text(c, Instant.ofEpochSecond(Long.parseLong(d[0])).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())) + ", from your caffeine log", 12, Ui.TEXT_3, Ui.REGULAR));
+        words.addView(Ui.text(c, noted ? with : d[2], 15, Ui.TEXT, Ui.REGULAR));
+        words.addView(Ui.text(c, Instant.ofEpochSecond(Long.parseLong(d[0])).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()))
+                + (noted ? ", with your double espresso" : milk > 0 ? ", with " + with.toLowerCase(Locale.US) + ", " + d[1] + " mg of caffeine" : ", from your caffeine log"), 12, Ui.TEXT_3, Ui.REGULAR));
         row.addView(words, Ui.weight(1));
-        TextView mg = Ui.text(c, d[1] + " mg", 14, Pages.CAFFEINE_COLOR, Ui.REGULAR);
+        TextView mg = Ui.text(c, milk > 0 ? milk + " kcal" : d[1] + " mg", 14, milk > 0 ? COLOR : Pages.CAFFEINE_COLOR, Ui.REGULAR);
         mg.setPadding(Ui.dp(c, 12), 0, 0, 0);
         row.addView(mg);
         row.setOnClickListener(new View.OnClickListener() {
@@ -450,11 +457,11 @@ final class FoodPage {
         boolean today = back == 0;
         long from = Food.dayStart(back), to = today ? Long.MAX_VALUE : Food.dayStart(back - 1);
         List<FoodLog.Entry> mine = new ArrayList<FoodLog.Entry>();
-        for (FoodLog.Entry e : all) if (e.at >= from && e.at < to) mine.add(e);
+        mine.addAll(within(all, from, to));
         for (List<FoodLog.Entry> g : Food.repeats(a, all)) if (g.get(0).at >= from && g.get(0).at < to) root.addView(same(a, nav, g));
         if (today) root.addView(card(a, nav, all, false));
-        root.addView(entries(a, nav, mine, from, to, today));
-        if (!today && !mine.isEmpty() && facts != null) root.addView(went(a, mine, facts));
+        root.addView(entries(a, nav, all, mine, from, to, today));
+        if (!today && !mine.isEmpty() && facts != null) root.addView(went(a, mine, within(Food.eaten(a, all, false), from, to), facts));
         if (facts != null && (today || !mine.isEmpty())) root.addView(fibre(a, FoodLog.fibre(all, from, to), today, (int) facts.fibreAverage(a)[1]));
         if (today) {
             if (facts != null) root.addView(menu(a, facts));
@@ -470,7 +477,7 @@ final class FoodPage {
             @Override
             public void onClick(View v) {
                 LinearLayout box = Ui.vbox(a);
-                calories(a, box, all);
+                calories(a, box, Food.eaten(a, all, false));
                 if (facts != null) fibreWeeks(a, box, all, facts);
                 Sheet.form(a, box);
             }
@@ -480,10 +487,16 @@ final class FoodPage {
         return root;
     }
 
+    private static List<FoodLog.Entry> within(List<FoodLog.Entry> all, long from, long to) {
+        List<FoodLog.Entry> out = new ArrayList<FoodLog.Entry>();
+        for (FoodLog.Entry e : all) if (e.at >= from && e.at < to) out.add(e);
+        return out;
+    }
+
     /** How an earlier day went, from its own meals. */
-    private static View went(Context c, List<FoodLog.Entry> mine, app.openring.data.Facts facts) {
+    private static View went(Context c, List<FoodLog.Entry> mine, List<FoodLog.Entry> eaten, app.openring.data.Facts facts) {
         List<double[]> meals = new ArrayList<double[]>();
-        for (FoodLog.Entry e : mine) meals.add(new double[] {Instant.ofEpochSecond(e.at).atZone(ZoneId.systemDefault()).toLocalTime().toSecondOfDay() / 60, e.known() ? (e.low + e.high) / 2 : Double.NaN});
+        for (FoodLog.Entry e : eaten) meals.add(new double[] {Instant.ofEpochSecond(e.at).atZone(ZoneId.systemDefault()).toLocalTime().toSecondOfDay() / 60, e.known() ? (e.low + e.high) / 2 : Double.NaN});
         LinearLayout card = Ui.card(c);
         card.addView(Ui.caption(c, "How this day went"));
         card.addView(Ui.gap(c, 4));
@@ -514,11 +527,11 @@ final class FoodPage {
     }
 
     /** What was eaten and drunk that day, newest first. */
-    private static View entries(Activity a, Pages.Nav nav, List<FoodLog.Entry> mine, long from, long to, boolean today) {
+    private static View entries(Activity a, Pages.Nav nav, List<FoodLog.Entry> all, List<FoodLog.Entry> mine, long from, long to, boolean today) {
         LinearLayout list = Ui.card(a);
         list.addView(Ui.caption(a, "Entries"));
         if (!today) {
-            double[] sum = FoodLog.sum(mine, from, to);
+            double[] sum = FoodLog.sum(Food.eaten(a, all, true), from, to);
             list.addView(Ui.gap(a, 6));
             list.addView(Ui.text(a, sum == null ? mine.isEmpty() ? "Nothing logged on this day" : "No estimate yet" : "About " + FoodLog.span(sum[0], sum[1]) + " kcal", 20, Ui.TEXT, Ui.MEDIUM));
         }
@@ -526,12 +539,12 @@ final class FoodPage {
         List<String[]> drinks = new ArrayList<String[]>(); // newest first, like the notes; those named in a note are there already
         for (String[] d : app.openring.data.Caffeine.recent(a, 200)) {
             long at = Long.parseLong(d[0]);
-            if (!d[2].endsWith(app.openring.core.analysis.CaffeineLog.FROM_FOOD) && at >= from && at < to) drinks.add(d);
+            if ((!d[2].endsWith(app.openring.core.analysis.CaffeineLog.FROM_FOOD) || milk(all, d) > 0) && at >= from && at < to) drinks.add(d);
         }
         int next = 0;
         for (int i = 0; i < mine.size() || next < drinks.size(); ) {
             boolean cup = i >= mine.size() || next < drinks.size() && Long.parseLong(drinks.get(next)[0]) > mine.get(i).at;
-            if (cup) list.addView(drink(a, nav, drinks.get(next++)), Ui.matchWrap());
+            if (cup) list.addView(drink(a, nav, drinks.get(next), milk(all, drinks.get(next++))), Ui.matchWrap());
             else {
                 FoodLog.Entry e = mine.get(i++);
                 list.addView(line(a, nav, e, waits.contains(e.id)), Ui.matchWrap());

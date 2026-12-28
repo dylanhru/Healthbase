@@ -36,6 +36,9 @@ import app.openring.core.analysis.Heard;
  */
 final class Dictation extends LinearLayout implements RecognitionListener {
     static final int COLOR = 0xFF3EF0C4, INK = 0xFF04231B, ASK = 6;
+    /** Words of this app that speech recognition easily mistakes for others. */
+    private static final String[] WORDS = {"Healthbase", "Pixel Watch", "readiness", "North Star", "footer", "snackbar", "double espresso", "pre-workout", "full cream milk", "fibre",
+            "planche", "handstand", "ring muscle up", "iron cross", "L-sit", "pseudo planche push-up", "front lever", "chin-up", "Romanian deadlift"};
     private static final long SILENCE = 60000;
     private static final String KEYBOARD = "Tap the microphone on your keyboard instead.";
     /** Waits for Android's question about the microphone. */
@@ -261,7 +264,10 @@ final class Dictation extends LinearLayout implements RecognitionListener {
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 10000L)
                 .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 10000L);
-        if (Build.VERSION.SDK_INT >= 33) i.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY);
+        if (Build.VERSION.SDK_INT >= 33) {
+            i.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY);
+            i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, new java.util.ArrayList<String>(java.util.Arrays.asList(WORDS)));
+        }
         ears.startListening(i);
     }
 

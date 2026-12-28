@@ -109,7 +109,9 @@ swipe_up;                                 shot train-more 1
 launch --ei tab 9; sleep 2
 swipe_up;                                 shot train-calendar 1
 swipe_up; swipe_up; swipe_up;             shot train-progress 1
-launch --ei tab 9 --ei train_view 1;       shot train-workout
+launch --ei tab 9 --ei train_view 1;       shot train-warmup
+launch --ei tab 9 --ei train_view 1 --ei train_page 0; shot train-summary
+launch --ei tab 9 --ei train_view 1 --ei train_page 2; shot train-workout
 # the first exercise photo, opened full screen
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 set -- $(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep 'content-desc="Open photo' | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
@@ -122,7 +124,7 @@ else
   log "no exercise photo found to open"
 fi
 launch --ei tab 9 --ei train_view 2;       shot train-library
-# a workout of a day that is over, its footer's Edit list, and a planned day
+# a workout of a day that is over, and a planned day
 launch --ei tab 9 --ei train_view 1 --es day "$(date -d 'yesterday' +%F)"; shot train-past
 on_screen() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null | grep -q "text=\"$1\""; }
 tap_text() {
@@ -159,8 +161,10 @@ find_tap "Set 1 of [^\"]*, change";        shot train-wheel 2
 adb shell input keyevent KEYCODE_BACK
 # the workout of today: single sets, the wheel and the timer
 launch --ei tab 9 --ei train_view 1; sleep 2
+if on_screen "Back"; then echo "::error::the footer of a workout still has Back"; exit 1; fi
+tap_text "Exercises"; sleep 2
 swipe_up; swipe_up;                       shot train-sets 1
-launch --ei tab 9 --ei train_view 1; sleep 2
+launch --ei tab 9 --ei train_view 1 --ei train_page 2; sleep 2
 find_tap "Timer for [^\"]*";              shot train-timer 2
 find_tap "Start set [0-9]*" sheet; sleep 9; adb shell input tap $spot; shot train-timer-ask 1   # Stop is where Start was; a running clock cannot be searched
 adb shell input keyevent KEYCODE_BACK

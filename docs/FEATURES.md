@@ -60,6 +60,8 @@ One note about anything, for example "coffee and two eggs at 8, weighed 74 kilos
   practice, a circuit without equipment and a free workout.
 * **Over 160 exercises** in a library with search. Any of them can be added while you train.
 * **Suggested sessions** in a calendar, placed around your sleep. Tap any day to open, plan, log or delete a workout.
+* **A workout has its own footer**: Summary, Warm-up and Exercises, one page at a time. Today opens on the warm-up until it is done or
+  something is logged. The arrows at the top lead back.
 * **Warm-up** as a short checklist, ticked off on either device.
 * **Set by set**: each set has its own number and tick and is saved at once. Numbers are picked on wheels. The timer for holds counts you in,
   beeps, asks how long you really held and moves on to the next set.
@@ -101,6 +103,8 @@ One note about anything, for example "coffee and two eggs at 8, weighed 74 kilos
 ## Caffeine
 
 * One tap for a double espresso or a pre-workout, with undo. Other drinks go in as a [food note](#food) or with Tell Healthbase.
+* A double espresso adds half a cup of full cream milk (80 kcal) to the calories of the day, unless a food note about the same drink
+  names its milk. Taking the drink back takes the milk back.
 * Today against 400 mg, the last 14 days, and until when a coffee will not cost you sleep.
 * Drinks logged on the Mac show here too, marked (Mac). **(Mac)**
 

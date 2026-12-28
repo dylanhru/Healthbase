@@ -101,6 +101,58 @@ public final class CaffeineLog {
         return sb.toString();
     }
 
+    // ------------------------------------------------- milk of a double espresso
+
+    /** The same numbers and rules as in Healthbase's caffeine.py: change both together. */
+    public static final String MILK = "Half a cup of full cream milk";
+    /** Of 125 ml. */
+    static final int MILK_KCAL = 80;
+    /** Drinks logged before this keep their calories as they were. */
+    static final long MILK_FROM = 1798443000L;
+    private static final String ESPRESSO = "double espresso";
+    private static final int ESPRESSO_MG = 126, SAME_DRINK = 1800;
+    private static final Pattern NAMES_MILK = Pattern.compile("\\bmilk\\b", Pattern.CASE_INSENSITIVE);
+
+    /** kcal of the milk in one line of the log, 0 for any other drink. */
+    public static int milk(List<FoodLog.Entry> notes, long at, int mg, String note) {
+        String name = note.replace(FROM_FOOD, "").replace(TAG, "").trim();
+        if (at < MILK_FROM || !name.equalsIgnoreCase(ESPRESSO)) return 0;
+        for (FoodLog.Entry e : notes) {
+            String said = e.said + " " + e.foods;
+            if (Math.abs(e.at - at) <= SAME_DRINK && NAMES_MILK.matcher(said).find() && !inWords(said).isEmpty()) return 0; // the note has it already
+        }
+        return MILK_KCAL * Math.max(1, (int) Math.round(mg / (double) ESPRESSO_MG));
+    }
+
+    /**
+     * The milk of every double espresso in the log, shaped like food notes. It is never stored, so it goes when the drink is
+     * taken back. {@code today}: start of today, or {@link Long#MAX_VALUE} for all. A day before it with coffee alone stays a day without food.
+     */
+    public static List<FoodLog.Entry> milk(List<FoodLog.Entry> notes, String log, long today, ZoneId z) {
+        List<FoodLog.Entry> out = new ArrayList<FoodLog.Entry>();
+        java.util.Set<java.time.LocalDate> days = new java.util.HashSet<java.time.LocalDate>();
+        if (today != Long.MAX_VALUE) for (FoodLog.Entry e : notes) days.add(day(e.at, z));
+        for (String line : log.split("\n")) {
+            String[] p = line.split("\\|", 3);
+            if (p.length < 3 || !p[0].matches("\\d{1,12}") || !p[1].matches("\\d{1,6}")) continue;
+            long at = Long.parseLong(p[0]);
+            int kcal = milk(notes, at, Integer.parseInt(p[1]), p[2]);
+            if (kcal == 0 || today != Long.MAX_VALUE && at < today && !days.contains(day(at, z))) continue;
+            FoodLog.Entry e = new FoodLog.Entry();
+            e.id = "";
+            e.at = at;
+            e.said = MILK;
+            e.low = e.high = kcal;
+            out.add(e);
+        }
+        return out;
+    }
+
+    /** Days start at 4 am. */
+    private static java.time.LocalDate day(long at, ZoneId z) {
+        return java.time.Instant.ofEpochSecond(at).atZone(z).minusHours(4).toLocalDate();
+    }
+
     private static long at(String line) {
         return Long.parseLong(line.substring(0, line.indexOf('|')));
     }

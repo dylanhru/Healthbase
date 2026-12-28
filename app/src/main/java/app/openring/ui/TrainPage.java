@@ -64,7 +64,6 @@ final class TrainPage {
     private static YearMonth month;
     /** The day of the open workout: null for today, else one that is over or one that is planned. */
     private static LocalDate on;
-    static final String WARM = "warm", EXERCISES = "exercises";
 
     /** The page itself, the workout, the exercise library, or everything about the goal. */
     static final int MAIN = 0, WORKOUT = 1, LIBRARY = 2, GOAL = 3;
@@ -75,7 +74,12 @@ final class TrainPage {
 
     /** Opens a view of this page from its top. */
     private static void open(Pages.Nav nav, int which) {
+        open(nav, which, AUTO);
+    }
+
+    private static void open(Pages.Nav nav, int which, int at) {
         view = which;
+        page = at;
         opening = true;
         nav.go(Pages.TRAIN);
     }
@@ -92,18 +96,20 @@ final class TrainPage {
 
     /** What is open here, for the back and forward arrows. */
     static Object[] state() {
-        return new Object[] {view, on, picked};
+        return new Object[] {view, on, picked, page};
     }
 
     static void restore(Object[] s) {
         view = (Integer) s[0];
         on = (LocalDate) s[1];
         picked = (String) s[2];
+        page = (Integer) s[3];
     }
 
-    /** For the screen test: {@code day} opens the workout of that day. */
-    static void show(int which, LocalDate day) {
+    /** For the screen test: {@code day} opens the workout of that day, {@code at} one of its pages. */
+    static void show(int which, LocalDate day, int at) {
         view = which;
+        page = at;
         on = day;
         picked = null;
     }
@@ -132,54 +138,68 @@ final class TrainPage {
         open(nav, WORKOUT);
     }
 
-    /** One place in the footer of a page inside Train: it runs something, or scrolls to the part with a tag. */
+    /** A button of this page: the main one above the footer, or a page of the open workout in the footer. */
     static final class Act {
         final int icon, color;
-        final String label, tag;
+        final String label;
         final Runnable run;
+        /** This page is the open one. */
+        boolean on;
 
-        Act(int icon, String label, int color, String tag, Runnable run) {
+        Act(int icon, String label, int color, Runnable run) {
             this.icon = icon;
             this.label = label;
             this.color = color;
-            this.tag = tag;
             this.run = run;
         }
     }
 
-    /** The footer of an open workout or the library holds only what belongs to it; null on the page itself. */
+    /** The pages of a workout, one at a time. AUTO: the one to start with. */
+    static final int AUTO = -1, SUMMARY = 0, WARM = 1, EXERCISES = 2;
+    private static int page = AUTO;
+
+    /** The pages of the open workout or the library, in the order of the footer. */
+    private static int[] pages(Context c, DayData d) {
+        if (view == LIBRARY) return new int[] {EXERCISES, WARM};
+        boolean warm = day().equals(LocalDate.now()) && !Training.warmup(session(c, d)).isEmpty();
+        return warm ? new int[] {SUMMARY, WARM, EXERCISES} : new int[] {SUMMARY, EXERCISES};
+    }
+
+    /** The open page. Today starts with the warm-up until it is done or something is logged; any other day opens on its exercises. */
+    private static int page(Context c, DayData d) {
+        boolean warm = false;
+        for (int p : pages(c, d)) warm |= p == WARM;
+        if (page == AUTO && warm && view == WORKOUT) {
+            String s = session(c, d);
+            boolean ready = true;
+            Set<String> done = Workouts.warmed(c);
+            for (Training.Drill x : Training.warmup(s)) ready &= done.contains(x.id);
+            page = ready || !logged(d.workouts, day(), s).isEmpty() ? EXERCISES : WARM;
+        }
+        if (page == AUTO || page == WARM && !warm || page == SUMMARY && view == LIBRARY) page = EXERCISES;
+        return page;
+    }
+
+    static void settle(Context c, DayData d) {
+        if (view == WORKOUT || view == LIBRARY) page(c, d);
+    }
+
+    /** The footer of an open workout or the library moves between its pages; null where the tabs stay. */
     static List<Act> footer(final Context c, final DayData d, final Pages.Nav nav) {
-        if (view == MAIN) return null;
+        if (view != WORKOUT && view != LIBRARY) return null;
         List<Act> out = new ArrayList<Act>();
-        out.add(new Act(R.drawable.ic_back, "Back", Ui.TEXT, null, new Runnable() {
-            @Override
-            public void run() {
-                back(nav);
-            }
-        }));
-        if (view == LIBRARY) {
-            out.add(new Act(R.drawable.ic_train, "Exercises", COLOR, EXERCISES, null));
-            out.add(new Act(R.drawable.ic_activity, "Warm-up", Ui.ACTIVE, WARM, null));
-            return out;
+        int open = page(c, d);
+        for (final int p : pages(c, d)) {
+            Act a = new Act(p == SUMMARY ? R.drawable.ic_combined : p == WARM ? R.drawable.ic_activity : R.drawable.ic_train, p == SUMMARY ? "Summary" : p == WARM ? "Warm-up" : "Exercises",
+                    p == SUMMARY ? Ui.TEXT : p == WARM ? Ui.ACTIVE : COLOR, new Runnable() {
+                @Override
+                public void run() {
+                    if (p != page) open(nav, view, p);
+                }
+            });
+            a.on = p == open;
+            out.add(a);
         }
-        if (view == GOAL) return out;
-        final LocalDate day = day(), today = LocalDate.now();
-        final String session = session(c, d);
-        if (day.isAfter(today)) {
-            out.add(new Act(R.drawable.ic_train, "Exercises", COLOR, EXERCISES, null));
-            return out;
-        }
-        if (day.equals(today)) {
-            if (!Training.warmup(session).isEmpty()) out.add(new Act(R.drawable.ic_activity, "Warm-up", Ui.ACTIVE, WARM, null));
-            out.add(new Act(R.drawable.ic_train, "Exercises", COLOR, EXERCISES, null));
-        }
-        if (logged(d.workouts, day, session).isEmpty()) return out;
-        out.add(new Act(R.drawable.ic_delete, "Delete", Ui.HEART, null, new Runnable() {
-            @Override
-            public void run() {
-                deleteAll(c, nav, logged(d.workouts, day, session), day, session);
-            }
-        }));
         return out;
     }
 
@@ -189,14 +209,14 @@ final class TrainPage {
         final LocalDate day = day();
         final String session = session(c, d);
         if (view == MAIN || day.isAfter(LocalDate.now())) {
-            return new Act(R.drawable.ic_play, view == MAIN ? "Start workout" : "Do it today", COLOR, null, new Runnable() {
+            return new Act(R.drawable.ic_play, view == MAIN ? "Start workout" : "Do it today", COLOR, new Runnable() {
                 @Override
                 public void run() {
                     open(nav, LocalDate.now(), session);
                 }
             });
         }
-        return new Act(R.drawable.ic_add, "Add exercise", COLOR, null, new Runnable() {
+        return new Act(R.drawable.ic_add, "Add exercise", COLOR, new Runnable() {
             @Override
             public void run() {
                 add(c, nav, day, session);
@@ -279,7 +299,7 @@ final class TrainPage {
     static boolean back(Pages.Nav nav) {
         if (view == MAIN) return false;
         if (view == GOAL && fromWorkout) {
-            open(nav, WORKOUT);
+            open(nav, WORKOUT, EXERCISES);
             return true;
         }
         if (on != null) picked = null;
@@ -305,18 +325,20 @@ final class TrainPage {
                 root.addView(steps(c, nav, g, best));
                 root.addView(way(c, log, g));
             } else if (view == LIBRARY) {
-                root.addView(tagged(library(c, nav), EXERCISES));
-                root.addView(tagged(drills(c), WARM));
+                root.addView(page(c, d) == WARM ? drills(c) : library(c, nav));
             } else if (day.isBefore(today)) {
-                past(c, root, nav, log, day, session(c, d));
+                past(c, root, nav, log, day, session(c, d), page(c, d));
             } else if (day.isAfter(today)) {
-                planned(c, root, nav, log, g, day, session(c, d));
+                planned(c, root, nav, log, g, day, session(c, d), page(c, d));
             } else {
                 String show = session(c, d);
-                if (app.openring.data.Prefs.of(c).lowBp()) root.addView(careful(c));
-                root.addView(sessions(c, nav, log, show));
-                if (!Training.warmup(show).isEmpty()) root.addView(tagged(warmup(c, nav, show), WARM));
-                root.addView(tagged(workout(c, nav, log, g, show, false), EXERCISES));
+                int at = page(c, d);
+                boolean first = at == (Training.warmup(show).isEmpty() ? EXERCISES : WARM);
+                if (first && app.openring.data.Prefs.of(c).lowBp()) root.addView(careful(c));
+                if (at == SUMMARY) {
+                    root.addView(sessions(c, nav, log, show));
+                    root.addView(summary(c, nav, log, day, show));
+                } else root.addView(at == WARM ? warmup(c, nav, show) : workout(c, nav, log, g, show, false));
             }
             return root;
         }
@@ -406,9 +428,30 @@ final class TrainPage {
         return card;
     }
 
-    private static View tagged(View v, String tag) {
-        v.setTag(tag);
-        return v;
+    /** The open workout in short: what it is for, how much is done, and the way to delete it. */
+    private static View summary(Context c, Pages.Nav nav, List<Training.Entry> log, LocalDate day, String session) {
+        LinearLayout card = Ui.card(c);
+        List<Training.Entry> mine = logged(log, day, session);
+        Set<String> did = new HashSet<String>();
+        for (Training.Entry e : mine) did.add(e.exercise);
+        card.addView(Ui.caption(c, "This workout"));
+        card.addView(Ui.gap(c, 6));
+        card.addView(Ui.text(c, mine.isEmpty() ? "Nothing logged yet" : did.size() + (did.size() == 1 ? " exercise" : " exercises") + " logged", 20, Ui.TEXT, Ui.MEDIUM));
+        for (String[] s : Training.sessions()) if (s[0].equals(session)) card.addView(Ui.body(c, s[2]));
+        if (!mine.isEmpty()) delete(c, nav, card, mine, day, session);
+        return card;
+    }
+
+    private static void delete(final Context c, final Pages.Nav nav, LinearLayout card, final List<Training.Entry> mine, final LocalDate day, final String session) {
+        TextView b = Ui.button(c, "Delete this workout", Ui.HEART, false);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                deleteAll(c, nav, mine, day, session);
+            }
+        });
+        card.addView(Ui.gap(c, 14));
+        card.addView(b, Ui.matchWrap());
     }
 
     /** What to train next for the picked goal, from the log and last night. */
@@ -664,13 +707,22 @@ final class TrainPage {
             if (!b.area().equals(at)) rows.add(area(c, at = b.area()));
             rows.add(block(c, nav, b, n, done, set));
         }
-        card.addView(Ui.caption(c, "Warm-up"));
+        card.addView(Ui.caption(c, "Warm-up for " + Training.sessionName(session)));
         card.addView(Ui.gap(c, 10));
         card.addView(new Ui.Bar(c, (double) ticked / Math.max(1, blocks.size()), COLOR), Ui.sized(c, -1, 6));
         card.addView(Ui.gap(c, 8));
-        card.addView(Ui.body(c, ticked == blocks.size() ? "Warm. Start with the first exercise below."
+        card.addView(Ui.body(c, ticked == blocks.size() ? "Warm. Your exercises are next."
                 : "About " + Math.round(Training.warmup(session).size() * 0.65) + " min. Move slowly, stop at pain." + (ticked > 0 ? " " + ticked + " of " + blocks.size() + " done." : "")));
         for (View r : rows) card.addView(r);
+        TextView next = Ui.button(c, "Go to the exercises", COLOR, true);
+        next.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                open(nav, WORKOUT, EXERCISES);
+            }
+        });
+        card.addView(Ui.gap(c, 14));
+        card.addView(next, Ui.matchWrap());
         return card;
     }
 
@@ -1235,7 +1287,7 @@ final class TrainPage {
     }
 
     /** The workout of a day that is over. */
-    private static void past(final Context c, LinearLayout root, final Pages.Nav nav, List<Training.Entry> log, final LocalDate day, String show) {
+    private static void past(final Context c, LinearLayout root, final Pages.Nav nav, List<Training.Entry> log, final LocalDate day, String show, int at) {
         List<Training.Entry> mine = logged(log, day, show);
         int sets = 0;
         for (Training.Entry e : mine) sets += e.sets.length;
@@ -1262,7 +1314,11 @@ final class TrainPage {
             top.addView(Ui.gap(c, 10));
             top.addView(chips(c, chips));
         }
-        root.addView(top);
+        if (at == SUMMARY) {
+            if (!mine.isEmpty()) delete(c, nav, top, mine, day, show);
+            root.addView(top);
+            return;
+        }
         LinearLayout card = Ui.card(c);
         if (!mine.isEmpty()) card.addView(Ui.caption(c, "What you did"));
         List<Training.Exercise> xs = new ArrayList<Training.Exercise>();
@@ -1277,13 +1333,16 @@ final class TrainPage {
     }
 
     /** What is suggested for a day to come: to read, nothing to tick. */
-    private static void planned(Context c, LinearLayout root, Pages.Nav nav, List<Training.Entry> log, Training.Goal g, LocalDate day, String show) {
+    private static void planned(Context c, LinearLayout root, Pages.Nav nav, List<Training.Entry> log, Training.Goal g, LocalDate day, String show, int at) {
+        if (at == EXERCISES) {
+            root.addView(workout(c, nav, log, g, show, true));
+            return;
+        }
         LinearLayout top = Ui.card(c);
         top.addView(Ui.caption(c, "Planned workout"));
         top.addView(Ui.h1(c, longDay(day)));
         top.addView(Ui.body(c, Training.sessionName(show) + ". You can tick exercises off on the day itself. To train now, tap Do it today."));
         root.addView(top);
-        root.addView(tagged(workout(c, nav, log, g, show, true), EXERCISES));
     }
 
     /** Takes back what was stored last; null for a change to an entry of the Mac, which keeps its own log. */

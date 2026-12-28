@@ -1359,7 +1359,7 @@ final class Cards {
     /** Opens the gaming sheet; while a game runs the button says for how long. */
     static TrainPage.Act game(final Context c, final Pages.Nav nav, final Screens.Info in) {
         String label = Double.isNaN(in.playing) ? "Log gaming" : "Playing " + NorthStar.hm(Math.max(0, (System.currentTimeMillis() / 1000.0 - in.playing) / 60));
-        return new TrainPage.Act(Double.isNaN(in.playing) ? app.openring.R.drawable.ic_add : app.openring.R.drawable.ic_game, label, GAME, null, new Runnable() {
+        return new TrainPage.Act(Double.isNaN(in.playing) ? app.openring.R.drawable.ic_add : app.openring.R.drawable.ic_game, label, GAME, new Runnable() {
             @Override
             public void run() {
                 if (!demo(c)) gameSheet(c, nav, in);

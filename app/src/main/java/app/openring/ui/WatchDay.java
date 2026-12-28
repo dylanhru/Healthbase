@@ -53,7 +53,7 @@ public final class WatchDay {
         Training.Plan plan = Training.recommend(d.workouts, today, goal, f != null && f.tired, f == null ? null : f.gym, minute, z, Facts.rests(c));
 
         JSONArray tiles = new JSONArray(), stars = new JSONArray();
-        double[] kcal = FoodLog.sum(d.notes, Food.dayStart(0), Long.MAX_VALUE);
+        double[] kcal = FoodLog.sum(Food.eaten(c, d.notes, false), Food.dayStart(0), Long.MAX_VALUE);
         double asleep = d.both("asleep_min"), steps = f == null ? Double.NaN : f.stepsNow;
         tile(tiles, "Sleep", Double.isNaN(asleep) || asleep <= 0 ? "--" : NorthStar.hm(asleep), "last night", Ui.SLEEP, d.bothSeries("asleep_min", 7));
         if (f != null) {
@@ -99,7 +99,7 @@ public final class WatchDay {
             drinks.put(x);
         }
         put(o, "drinks", drinks);
-        food(o, d.notes, z);
+        food(o, Food.eaten(c, d.notes, false), z);
         put(o, "notes", WatchLink.notes(c));
         put(o, "train", train(d.workouts, goal, plan, today, z));
         reminders(o, c, d, plan, now, minute);
@@ -177,7 +177,7 @@ public final class WatchDay {
                 if (!Double.isNaN(e.fibre)) put(x, "fibre", (int) Math.round(e.fibre));
                 today.put(x);
             }
-            if (e.at < from || e.said.equals(FoodLog.PHOTO) || e.said.length() > 90) continue;
+            if (e.id.isEmpty() || e.at < from || e.said.equals(FoodLog.PHOTO) || e.said.length() > 90) continue;
             String key = e.said.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
             if (key.isEmpty()) continue;
             if (!count.containsKey(key)) {

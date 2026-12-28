@@ -2930,7 +2930,29 @@ public class CoreTest {
         eq("nothing in these", cups("decaf latte, peppermint tea and coffee cake, no coffee") + cups("Steak with a teaspoon of salt"), "");
         List<FoodLog.Entry> notes = FoodLog.entries("p1|1798272000||0|Toast and a coffee", null);
         eq("a food note is a drink", CaffeineLog.fromFood(notes, ""), "1798272000|80|Coffee (from Food)");
+        milk();
         check("logged twice, counted once", CaffeineLog.fromFood(notes, "1798273000|126|Double espresso").isEmpty() && !CaffeineLog.fromFood(notes, "1798273000|272|Pre Workout 101").isEmpty());
+    }
+
+    /** The same examples as test_milk_of_a_double_espresso on the Mac. */
+    static void milk() {
+        long t = 1798443000L;
+        eq("coffee before the milk rule", milk("", (t - 3600) + "|126|Double espresso"), "");
+        eq("milk with each", milk("", (t + 60) + "|126|Double espresso\n" + (t + 120) + "|126|Double espresso (Mac)\n" + (t + 180) + "|272|Pre Workout 101"), "80 80 ");
+        eq("two in a food note", milk("", (t + 60) + "|252|Double espresso (from Food)\n" + (t + 60) + "|126|Espresso\n" + (t + 60) + "|126|"), "160 ");
+        eq("milk is in the note", milk((t + 600) + "||0|Double espresso with milk", (t + 60) + "|126|Double espresso"), "");
+        eq("milk of something else", milk((t + 600) + "||0|Porridge with milk", (t + 60) + "|126|Double espresso"), "80 ");
+        eq("a note about another cup", milk((t + 7200) + "||0|Double espresso with milk", (t + 60) + "|126|Double espresso"), "80 ");
+        java.time.ZoneId z = java.time.ZoneId.of("Australia/Perth");
+        List<FoodLog.Entry> none = new ArrayList<FoodLog.Entry>();
+        check("coffee alone is not a day of food", CaffeineLog.milk(none, (t + 60) + "|126|Double espresso", t, z).size() == 1 && CaffeineLog.milk(none, (t + 60) + "|126|Double espresso", t + 3 * 86400, z).isEmpty());
+    }
+
+    static String milk(String note, String log) {
+        List<FoodLog.Entry> notes = note.isEmpty() ? new ArrayList<FoodLog.Entry>() : FoodLog.entries("p1|" + note, null);
+        StringBuilder sb = new StringBuilder();
+        for (FoodLog.Entry e : CaffeineLog.milk(notes, log, Long.MAX_VALUE, java.time.ZoneId.of("Australia/Perth"))) sb.append(Math.round(e.low)).append(' ');
+        return sb.toString();
     }
 
     static String cups(String said) {

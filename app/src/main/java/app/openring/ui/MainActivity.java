@@ -403,7 +403,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
             } catch (RuntimeException ignored) {
             }
         }
-        TrainPage.show(i.getIntExtra("train_view", TrainPage.MAIN), day != null && i.hasExtra("train_view") ? date : null);
+        TrainPage.show(i.getIntExtra("train_view", TrainPage.MAIN), day != null && i.hasExtra("train_view") ? date : null, i.getIntExtra("train_page", TrainPage.AUTO));
         if (i.getBooleanExtra("demo", false)) startDemo(true);
         // the shortcut on the app icon; taken out so a turned screen does not open it again
         if (i.getBooleanExtra("tell", false)) {
@@ -731,6 +731,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     }
 
     void render() {
+        if (data != null && tab == Pages.TRAIN) TrainPage.settle(this, data); // before it is noted for the arrows
         if (data != null) arrived();
         header();
         if (data == null) return;
@@ -807,7 +808,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         return t == Pages.TODAY || t == Pages.SLEEP || t == Pages.READINESS || t == Pages.ACTIVITY || t == Pages.BODY || t == Pages.LIVE;
     }
 
-    /** The tabs, or inside a workout or the library only what belongs to that page. */
+    /** The tabs, or inside a workout or the library its own pages. */
     private void footer() {
         pull.allow(ofRing(tab));
         nav.removeAllViews();
@@ -815,11 +816,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
         java.util.List<TrainPage.Act> acts = tab == Pages.TRAIN && data != null ? TrainPage.footer(this, data, this) : null;
         if (acts != null) {
             for (final TrainPage.Act a : acts) {
-                View item = footerItem(a.icon, a.label, a.color, false, new View.OnClickListener() {
+                View item = footerItem(a.icon, a.label, a.color, a.on, new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        if (a.run != null) a.run.run();
-                        else scrollTo(a.tag);
+                        a.run.run();
                     }
                 });
                 nav.addView(item, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
@@ -938,28 +938,28 @@ public final class MainActivity extends Activity implements RingManager.Listener
             case Pages.TRAIN:
                 return TrainPage.main(this, data, this);
             case Pages.READINESS:
-                return data.stress == null ? null : new TrainPage.Act(R.drawable.ic_add, "Log stress", Ui.READY, null, new Runnable() {
+                return data.stress == null ? null : new TrainPage.Act(R.drawable.ic_add, "Log stress", Ui.READY, new Runnable() {
                     @Override
                     public void run() {
                         Cards.logStress(MainActivity.this, me);
                     }
                 });
             case Pages.BODY:
-                return new TrainPage.Act(R.drawable.ic_add, "Log weight", Ui.OXY, null, new Runnable() {
+                return new TrainPage.Act(R.drawable.ic_add, "Log weight", Ui.OXY, new Runnable() {
                     @Override
                     public void run() {
                         Cards.logWeight(MainActivity.this, me);
                     }
                 });
             case Pages.CAFFEINE:
-                return new TrainPage.Act(R.drawable.ic_add, "Log a drink", Pages.CAFFEINE_COLOR, null, new Runnable() {
+                return new TrainPage.Act(R.drawable.ic_add, "Log a drink", Pages.CAFFEINE_COLOR, new Runnable() {
                     @Override
                     public void run() {
                         Pages.logDrink(MainActivity.this, me);
                     }
                 });
             case Pages.FOOD:
-                return new TrainPage.Act(R.drawable.ic_add, "Log food", FoodPage.COLOR, null, new Runnable() {
+                return new TrainPage.Act(R.drawable.ic_add, "Log food", FoodPage.COLOR, new Runnable() {
                     @Override
                     public void run() {
                         FoodPage.write(MainActivity.this, me);
@@ -1025,11 +1025,6 @@ public final class MainActivity extends Activity implements RingManager.Listener
         TrainPage.Act game = data.screens == null ? null : Cards.game(this, this, data.screens);
         if (game != null) items.add(new Sheet.Item(R.drawable.ic_game, game.color, "Gaming time", Double.isNaN(data.screens.playing) ? "Start a timer or add hours" : game.label, null, game.run));
         Sheet.pick(this, "What do you want to log?", null, items, false);
-    }
-
-    private void scrollTo(String tag) {
-        View part = scroll.findViewWithTag(tag);
-        if (part != null) scroll.smoothScrollTo(0, Math.max(0, part.getTop() - Ui.dp(this, 4)));
     }
 
     private void calendarAnswered() {

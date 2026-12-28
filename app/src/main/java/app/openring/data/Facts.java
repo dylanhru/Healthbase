@@ -157,7 +157,7 @@ public final class Facts {
         ZonedDateTime t = ZonedDateTime.now(z);
         LocalDate day = t.minusHours(Caffeine.DAY_STARTS).toLocalDate();
         List<double[]> meals = new ArrayList<double[]>();
-        for (app.openring.core.analysis.FoodLog.Entry e : Food.entries(c)) {
+        for (app.openring.core.analysis.FoodLog.Entry e : Food.eaten(c, Food.entries(c), false)) {
             ZonedDateTime at = Instant.ofEpochSecond(e.at).atZone(z);
             long ago = ChronoUnit.DAYS.between(at.minusHours(Caffeine.DAY_STARTS).toLocalDate(), day);
             if (ago < 0 || ago >= 7) continue;

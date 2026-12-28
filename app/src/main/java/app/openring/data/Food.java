@@ -51,6 +51,13 @@ public final class Food {
         return FoodLog.entries(sp(c).getString(KEY, ""), sp(c).getString(MAC_KEY, null));
     }
 
+    /** The notes and the milk of the coffees, for totals and averages. {@code every}: also of days without a food note, to show that day. */
+    public static List<FoodLog.Entry> eaten(Context c, List<FoodLog.Entry> notes, boolean every) {
+        List<FoodLog.Entry> out = new java.util.ArrayList<FoodLog.Entry>(notes);
+        out.addAll(Caffeine.milk(c, notes, every));
+        return out;
+    }
+
     /** Groups of notes that look like one meal logged more than once. */
     public static List<List<FoodLog.Entry>> repeats(Context c, List<FoodLog.Entry> all) {
         if (Prefs.of(c).demo()) return FoodLog.repeats("", demo(), all);
