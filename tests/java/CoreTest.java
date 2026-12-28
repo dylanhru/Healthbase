@@ -2488,6 +2488,10 @@ public class CoreTest {
         for (TellLog.Feedback f : fb) all.append(f.id).append(' ').append(f.state).append(' ').append(f.status).append(' ').append(f.title.isEmpty() ? f.said : f.title).append('\n');
         eq("told: the Feedback page, newest first, with what waits", all.toString(), "t1000000000 open Received Fix it\nt1000000001 wait Waiting for your Mac Soup\nn5 done Done, in version 1.80 Dark charts\n");
         check("told: no list from the Mac yet", TellLog.feedback(null, n).size() == 1);
+        List<String> gone = java.util.Arrays.asList("t1000000000,1000000", "n5,999000");
+        check("told: deleted feedback leaves the page", TellLog.feedback(TellLog.FEED_HEAD + "\nn5|999000|mac|done|Done|Dark charts|Make the charts dark\nn6|999001|mac|open|Received|Bigger text|Bigger text\n", new java.util.ArrayList<TellLog.Note>(), gone).size() == 1);
+        eq("told: and the Mac hears of it", TellLog.dropsCsv(gone), "xn5,999000,feedback\nxt1000000000,1000000,feedback\n");
+        eq("told: words deleted on the Mac go here too", TellLog.forget(own, TellLog.HEAD + "\nt1000000000|gone||\nt1000000001|done|Soup|\n"), TellLog.takeBack(own, "t1000000000"));
         String page = new String(new char[700]).replace("\0", "feedback ");
         check("told: long feedback is kept, as long as on the Mac", TellLog.clean(page.substring(0, 5999)).length() == 5999 && TellLog.clean(page + page).length() == 6000 && FoodLog.clean(page).length() == 2000);
         String back = TellLog.takeBack(own, "t1000000000");
