@@ -128,7 +128,7 @@ final class Cards {
             TextView t = Ui.text(c, "", 13, Ui.TEXT, Ui.MEDIUM);
             t.setText(name);
             cell.addView(t);
-            cell.addView(Ui.text(c, Double.isNaN(scores[k]) ? "no data yet" : Math.round(NorthStar.POINTS[k] * scores[k] / 100) + " of " + NorthStar.POINTS[k] + " points", 11, Ui.TEXT_3, Ui.REGULAR));
+            cell.addView(Ui.text(c, Double.isNaN(scores[k]) ? "needs more days" : Math.round(NorthStar.POINTS[k] * scores[k] / 100) + " of " + NorthStar.POINTS[k] + " points", 11, Ui.TEXT_3, Ui.REGULAR));
             cell.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -183,6 +183,12 @@ final class Cards {
             m.setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 10));
             card.addView(Ui.gap(c, 12));
             card.addView(m, Ui.matchWrap());
+        }
+        View now = extra == null ? null : extra.findViewWithTag(NOW);
+        if (now != null) {
+            ((android.view.ViewGroup) now.getParent()).removeView(now);
+            card.addView(Ui.gap(c, 12));
+            card.addView(now, Ui.matchWrap());
         }
         card.addView(Ui.gap(c, 12));
         card.addView(Ui.text(c, "Next 7 days", 13, Ui.TEXT, Ui.MEDIUM));
@@ -252,9 +258,13 @@ final class Cards {
     }
 
     /** "I had my nap", for one the ring did not see. */
+    /** A button of a goal that shows at once instead of under Why and how. */
+    private static final String NOW = "now";
+
     static View napButton(final Context c, final Pages.Nav nav) {
         final boolean marked = app.openring.data.Facts.napped(c);
         TextView b = Ui.button(c, marked ? "I had no nap after all" : "I had my nap", Ui.TEXT_2, false);
+        b.setTag(NOW);
         b.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

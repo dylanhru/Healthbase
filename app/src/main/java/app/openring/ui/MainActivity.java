@@ -942,13 +942,6 @@ public final class MainActivity extends Activity implements RingManager.Listener
                         FoodPage.write(MainActivity.this, me);
                     }
                 });
-            case Pages.LIVE:
-                return new TrainPage.Act(R.drawable.ic_play, "Measure now", Ui.HEART, null, new Runnable() {
-                    @Override
-                    public void run() {
-                        live();
-                    }
-                });
             case Pages.SCREEN:
                 return data.screens == null ? null : Cards.game(this, this, data.screens);
             default:

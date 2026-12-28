@@ -205,7 +205,8 @@ adb shell input keyevent KEYCODE_BACK; sleep 1
 if on_screen "Log food or drink"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi  # the first back only closed the keyboard
 tap_desc "Log something"; sleep 2
 tap_text "Blood pressure";                shot log-pressure 2
-adb shell input keyevent KEYCODE_BACK
+adb shell input keyevent KEYCODE_BACK; sleep 1
+if on_screen "Measured now"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
 # the microphone of every page; the emulator hears nothing, so this shows the open note and what it says then
 adb shell pm grant $PKG android.permission.RECORD_AUDIO
 sleep 1; tap_desc "Speak";                shot speak 3

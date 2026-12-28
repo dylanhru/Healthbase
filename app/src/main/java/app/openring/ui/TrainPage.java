@@ -717,8 +717,12 @@ final class TrainPage {
         }
         LinearLayout line = Ui.hbox(c);
         line.setPadding(0, Ui.dp(c, 8), 0, 0);
-        line.addView(Ui.text(c, all ? "\u2713 Done" : ticked > 0 ? ticked + " of " + n + " done" : "", all ? 16 : 13, all ? COLOR : Ui.TEXT_2, Ui.MEDIUM), Ui.weight(1));
+        // on the left, where the floating buttons never cover it
+        line.setGravity(Gravity.CENTER_VERTICAL);
         line.addView(all ? tick(c, nav, b.drills, "Undo", b.name(), false, Ui.TEXT_3, false) : tick(c, nav, b.drills, n == 1 ? "Done" : "All done", b.name(), true, COLOR, true));
+        LinearLayout.LayoutParams beside = Ui.weight(1);
+        beside.leftMargin = Ui.dp(c, 14);
+        line.addView(Ui.text(c, all ? "\u2713 Done" : ticked > 0 ? ticked + " of " + n + " done" : "", all ? 16 : 13, all ? COLOR : Ui.TEXT_2, Ui.MEDIUM), beside);
         box.addView(line, Ui.matchWrap());
         return box;
     }

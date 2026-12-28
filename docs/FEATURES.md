@@ -96,7 +96,7 @@ One note about anything, for example "coffee and two eggs at 8, weighed 74 kilos
 ## Live data
 
 * The newest heart rate and its age, today's steps and where they came from.
-* **Measure now**: live heart rate, HRV and blood oxygen from the ring.
+* **Measure every second with the ring**: live heart rate, HRV and blood oxygen from the ring.
 
 ## Caffeine
 
