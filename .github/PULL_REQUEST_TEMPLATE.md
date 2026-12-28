@@ -10,4 +10,5 @@ Fixes #
 * [ ] `./tests/run_tests.sh`, `./tests/run_pipeline.sh`, `./tests/check_privacy.sh` and `./tests/check_version.sh` pass
 * [ ] Screens checked on the preview screenshots (branch `screenshots-preview`) or a phone
 * [ ] User visible change: one new note in `changes/` (no version numbers typed, see `changes/README.md`)
+* [ ] New or changed feature: `docs/FEATURES.md` says so
 * [ ] No real health data, keys or keystores in the change

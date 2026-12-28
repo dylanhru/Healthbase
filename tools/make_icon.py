@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the Open Ring icon: a ring seen slightly from above, its band thick at the top where a
+"""Draws the Healthbase icon: a ring seen slightly from above, its band thick at the top where a
 small infinity sign is cut out (the ring keeps working for good, no cloud needed). One shape, so it
 works in one plain colour: the launcher icon, Android's themed icon, the notification icon and the
 README picture are all made from it.

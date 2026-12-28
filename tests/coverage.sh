@@ -30,7 +30,7 @@ mkdir -p "$C/classes"
 cp -r "$C/classes-pipeline/app" "$C/classes/"
 java -jar "$CLI" merge "$C/core.exec" "$C/pipeline.exec" --destfile "$C/all.exec" >/dev/null
 java -jar "$CLI" report "$C/all.exec" --classfiles "$C/classes" --sourcefiles app/src/main/java \
-  --csv "$C/coverage.csv" --html "$C/html" --name "Open Ring JVM tests" >/dev/null
+  --csv "$C/coverage.csv" --html "$C/html" --name "Healthbase JVM tests" >/dev/null
 
 python3 - "$C" <<'EOF'
 import csv, json, os, re, sys

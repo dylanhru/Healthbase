@@ -1,29 +1,102 @@
 # Architecture
 
-How Open Ring talks to the ring, stores the data and turns it into nights, days and scores.
-For building and testing see [DEVELOPMENT.md](DEVELOPMENT.md).
+How Healthbase reads the ring, turns the data into nights, days and scores, and exchanges logs with the Mac and
+the watch. What the app does for the person using it is in [FEATURES.md](FEATURES.md); building and testing are
+in [DEVELOPMENT.md](DEVELOPMENT.md).
 
-## Data flow
+## The parts
 
 ```
-ring ──Bluetooth──> GattLink ──> RingClient ──> Db.events (raw, then dated)
-                                  auth, time sync,          │
-                                  history drain             ▼
-                 Analyzer: NightFinder ─> Stager ─> NightAnalyzer ─> Scores ─> Db.nights, Db.days ─> UI
+ Oura Ring ──Bluetooth──> phone app (app/) <──Bluetooth, encrypted──> watch app (watch/)
+                              │    ▲
+                    its logs  ▼    │  answers
+                          sync folder  (carried by Syncthing or a similar program)
+                              │    ▲
+                              ▼    │
+                          Healthbase on the Mac <── Google Health, Steam, Hue, the chosen AI
 ```
 
-Nothing leaves the phone: the app has no internet permission.
+* The **phone** owns the ring data and works without the other two. It has no internet permission.
+* The **watch app** has no internet permission either and only talks to the phone.
+* The **Mac** is the only part that goes online. Its code is not in this repository; this page documents the interface to it.
+
+Inside the phone app:
+
+```
+ring ──> GattLink ──> RingClient ──> Db.events (raw, then dated)
+                      auth, time sync,     │
+                      history drain        ▼
+   Analyzer: NightFinder ─> Stager ─> NightAnalyzer ─> Scores ─> Db.nights, Db.days ─┐
+                                                                                     ├─> DayData, Facts ─> NorthStar ─> UI
+   logs made by hand or received (Food, Caffeine, Workouts, Weights, ...) ───────────┘
+```
+
+## Names that stay
+
+The project grew out of an app called Open Ring. Some names from then are part of what is installed or shared, so they stay:
+
+| Name | Why it stays |
+| --- | --- |
+| Package id `app.openring` | Android only updates an app with the same id. A new one would be a second app without your data |
+| `openring*.db`, `openring_*` preferences, `openring-backup.json`, the key name `openring_ring_key` | Existing data and backups are found by these names |
+| `open-ring-*` files in the sync folder | The Mac reads exactly these names |
+| Repository `dylanhru/OpenRing` | The update link inside installed versions points to it |
+| `OpenRing.apk`, `OpenRing-1.xx.apk` and the release title "Open Ring 1.xx" | Set in `.github/workflows/`, see [DEVELOPMENT.md](DEVELOPMENT.md#versions-and-releases) |
+
+Use Healthbase everywhere else. Numbers such as "issue #42" in the code and below are issues of the
+[original project](https://github.com/busssard/OpenRing/issues), where the reasoning can be read.
 
 ## Packages (`app/src/main/java/app/openring/`)
 
 | Package | Responsibility |
 | --- | --- |
-| `core/` | Pure Java, no Android imports, unit tested on the JVM. `Protocol` (request bytes), `Packet` (framing), `Auth` (key handshake), `RingClient` (requests, history drain, live parsing), `HistoryBatch` and `ExtEnvelopeParser` (history batches), `EventCodec` (event decoders), `TimeLine` (ring counter to wall clock), `Tilt` (games), `SyncError` (plain sentences for failed syncs, pairing, Settings actions on the ring, live heart rate and game motion), `Texts` (a number with its word in singular or plural, the toast length limit, the sentence for a failed export), `Hex` |
-| `core/analysis/` | `NightFinder` (where the sleeps are), `Stager` (sleep stages), `ScreenTime` (phone screen sessions, apps in front, their effect on a night), `ScreenScore` (screen score), `NightAnalyzer` (night metrics), `WakeUps` (the one definition of a wake up, a minute or more awake inside the night, used by the Sleep page, the timeline and the Settings preview; issue #70), `Scores` (Sleep, Readiness, Activity), `Wellness` (activity, calories, sleep debt, radar, VO2 max), `SleepPattern` (average night), `StageShare` (stage percentages that add up to 100), `LiveHrv`, `Stats`, `TS` (time series) |
-| `data/` | `Db` (SQLite; real and demo files), `Analyzer` (runs analysis after each sync), `Json` (night and day JSON), `Prefs` (settings, encrypted ring key), `DataCheck`, `RightNow`, `SleepHistory`, `Backup`, `Demo`, `Exporter`, `ScreenUse` (copies Android's screen on and off log and which app was in front), `ScreenDays` (screen time per day for the Screen tab, with apps left out) |
+| `core/` | Pure Java, no Android imports, unit tested on the JVM. Ring: `Protocol` (request bytes), `Packet` (framing), `Auth` (key handshake), `RingClient` (requests, history drain, live parsing), `HistoryBatch`, `ExtEnvelopeParser`, `EventCodec` (event decoders), `TimeLine` (ring counter to wall clock), `Tilt` (games), `SyncError` and `Texts` (plain sentences). Settings: `SharedSettings` (the newest change wins), `SettingsFind` (search). Watch: `WatchSettings` (generated), `WatchReminders`, `WatchLedger` (an entry sent twice is logged once) |
+| `core/analysis/` | Nights: `NightFinder`, `Stager`, `StageFilter`, `NightAnalyzer`, `WakeUps`, `Sleeps` (naps), `SleepPattern`, `StageShare`, `Bedtime`, `ClockChange`. Scores: `Scores`, `Wellness`, `DayHeart`, `LiveHrv`. Goals: `NorthStar` (goals and the overall score), `Goals` (pictures and what to do), `Eating` (balance and habits). Logs: `FoodLog`, `FoodWords`, `CaffeineLog`, `BodyWeight`, `BloodPressure`, `Stress`, `TellLog`, `Receipts`, `News`. Screens: `ScreenTime`, `ScreenScore`, `AllScreens`. Two devices: `Combine`. Ring finder: `LastWorn`, `Proximity`, `ScanRetry`, `SearchWalk`, `StepDetector`. `Trail` (back and forward) |
+| `core/training/` | `Training` (goals, log, progress, what to train next, weekly review), `TrainingPlan` (generated from the Mac's `training.json`), `Ticks` (warm-up), `WorkoutEdits` (changes to workouts logged on the other device) |
+| `data/` | Ring data: `Db` (SQLite; real and demo files), `Analyzer`, `Json`, `RightNow`, `SleepHistory`, `DataCheck`, `Backup`, `Exporter`, `Demo`. Logs: `Food`, `FoodPhotos`, `CameraFile`, `Caffeine`, `Workouts`, `Weights`, `Pressures`, `StressLog`, `Tell`, `Undo`. Screens: `ScreenUse`, `ScreenDays`, `Screens`. Sync folder: `AutoExport` (writes and reads it), `Shared`, `Watch` (ring and watch days), `Photos`, `FromMac`, `Syncthing`, `Mornings` (calendar). `Facts` (the numbers the North Star rules read), `WatchLink`, `Prefs` (settings, encrypted ring key) |
 | `ble/` | `GattLink` (connection, MTU, bonding, notifications), `RingScanner`, `RingManager` (sync, live, motion, pairing; one worker thread and one lock so only one task uses the ring) |
-| `sync/` | `SyncService` (foreground sync), `SyncJob` (every 3 hours) |
-| `ui/` | `MainActivity` (tabs, date, follows the newest day), `Pages` (content of every tab), `Charts` (hand drawn views; `Scrub` adds touch readout), `Ui` (colors, cards, buttons, inputs), `Explain` (texts), `DayData`, `SetupActivity`, `SettingsActivity`, `LiveActivity`, `LogActivity`, `Permissions`, `games/` |
+| `sync/` | `SyncService` (foreground sync), `SyncJob` (every 3 hours), `BedReminder`, `WatchService` (waits for the watch), `WatchBoot` |
+| `ui/` | `MainActivity` (pages, footer, More menu, day), `Pages` (ring pages, caffeine), `TrainPage`, `FoodPage`, `LivePage`, `FeedbackPage`, `Cards` (cards shared with the Mac), `TellCard`, `Devices` (ring next to watch), `Charts` (hand drawn views; `Scrub` adds touch readout), `Ui` (colors, cards, buttons, inputs), `Sheet`, `Drag`, `Pull`, `Swipe`, `Snack`, `GlassBar`, `Gallery`, `Pickers`, `HoldTimer`, `Explain` (texts), `DayData`, `FinderActivity`, `SettingsActivity`, `SetupActivity`, `LiveActivity`, `LogActivity`, `WatchCard`, `WatchDay` (today as JSON for the watch), `games/` |
+
+## The sync folder
+
+The person picks a folder (Settings, Backup and data). `AutoExport` writes the phone's files there after every ring sync and after
+every entry, and reads the Mac's. Each side only writes its own files, so the two never edit the same one.
+
+| Subject | Phone writes | Mac writes |
+| --- | --- | --- |
+| Ring data | `open-ring-daily.csv`, `open-ring.db` | `pixel-watch.json` (the watch's days), `dashboard.html` (the All page) |
+| Food | `open-ring-food.csv`, `open-ring-food-*.jpg` (photos, without location) | `healthbase-food.txt` (calories, deleted notes, the food library) |
+| Tell Healthbase | `open-ring-tell.csv` | `healthbase-told.txt`, `healthbase-feedback.txt` |
+| Caffeine | `open-ring-caffeine.csv` | `healthbase-caffeine.csv` |
+| Training | `open-ring-workouts.csv`, `open-ring-workout-edits.csv`, `open-ring-warmup.csv` | `healthbase-workouts.csv`, `healthbase-workout-edits.csv`, `healthbase-warmup.csv`, `healthbase-photos.zip` |
+| Weight, blood pressure, stress | `open-ring-weight.csv`, `open-ring-pressure.csv`, `open-ring-stress.csv` | `healthbase-weight.csv`, `healthbase-pressure.csv`, `healthbase-stress.csv` |
+| Screens and gaming | `open-ring-games.csv` (phone use is in the database) | `healthbase-screen.json`, `healthbase-games.csv` |
+| Appointments | `open-ring-mornings.csv` (only when switched on) | |
+| Settings | `open-ring-settings.json` | `healthbase-settings.json` |
+| Receipts | | `healthbase-received.csv` (the fingerprint of each log it took in) |
+
+* **Receipts:** the phone compares the fingerprint with its own log. The same fingerprint means that every entry arrived.
+* **Shared settings:** each value carries the time it was changed, and the newest change wins on both sides.
+* **Edits:** a change to an entry of the other side travels in an edits file until that side says it took it over.
+* **Food and notes:** the phone sends words, the Mac answers with results. Foods the library knows get their calories on the phone at once.
+
+### Rules that exist twice
+
+The Mac app has the same rules in Python so both show the same numbers. Change both together; the tests share examples.
+Among them: `NorthStar`, `Goals`, `Eating`, `Bedtime`, `Sleeps`, `FoodWords`, `AllScreens`, `Stress`, `BodyWeight`, `BloodPressure`, `News`,
+`Receipts`, `SharedSettings`, `SettingsFind`, `Training`, `Ticks` and `WorkoutEdits`. The comment at the top of each class names its other half.
+
+Two files are generated, never edited: `TrainingPlan.java` (by `tools/make_training_plan.py`) and `WatchSettings.java`
+(by `tools/watch_settings.py`, which writes the Mac's copy too).
+
+## The watch link
+
+`WatchService` waits for the watch app over Bluetooth between two devices paired in Android, so the link is encrypted, and answers only the
+watch picked in Settings. One line of JSON comes in; two go back: what was logged, then the numbers of today (`WatchDay`).
+
+Every entry carries its own id and the time it was made. It can wait on the watch until the phone is near, and `WatchLedger` makes sure an entry
+that is sent again is not logged twice. The phone decides which reminders are due (`WatchReminders`), because it knows what is logged.
 
 ## Talking to the ring
 
@@ -71,7 +144,7 @@ Nothing leaves the phone: the app has no internet permission.
 Demo mode uses a separate file (`openring-demo.db`), so demo and real data never mix.
 
 Restoring a full backup (`Backup.prepare`, then `finish`) first checks the backup's database on its own
-(`Db.inspect`: `quick_check`, a version this app can open, the Open Ring tables) and refuses it whole if
+(`Db.inspect`: `quick_check`, a version this app can open, the tables of this app) and refuses it whole if
 it fails. If the phone's history reaches more than an hour later or holds more events, Setup asks
 before replacing it (#26). `Db.replaceWith` keeps the old file as `openring.db.old` until the new one
 opens with the event count the check saw, and puts it back if not (#27). A left over `.old` means a
@@ -106,7 +179,7 @@ file in the cache. Histories are never merged.
 6. `Analyzer` writes nights and days; it re analyses the last two days after each sync and everything
    when dating changed or the user asks (Settings, Help). "Everything" is the whole stored history with no
    age limit (a week at a time, so memory stays flat); with years of history that takes a few minutes.
-7. The day's heart rate (Body tab, `core/analysis/DayHeart`, issue #72) is one line of quarter hour averages of
+7. The day's heart rate (Body page, `core/analysis/DayHeart`, issue #72) is one line of quarter hour averages of
    every reading from midnight to midnight in the day's zone (one point per quarter hour, 92 to 100 on a clock
    change day), stored as `hr_day`. Lowest, Average and Highest are that line's lowest point, mean and highest
    point; the Body tab works them out from the stored line (they are not stored apart), so days analysed before
@@ -115,7 +188,7 @@ file in the cache. Histories are never merged.
    (`ClockChange.repeatNote`, issue #97), in every touch readout too (the sleep stages timeline uses
    `ClockChange.stageTip`: the touched time gets the note, an end of the stretch only when its pass differs). The night's lowest heart rate (5 minute averages inside the sleep) stays a separate number.
    Heart rate from every ring source (HRV, always on HR, sleep period average) counts only from 30 to 220 bpm
-   (`EventCodec.plausibleHr`, also for Today's heart rate and the ring finder; the night's own numbers keep 30 to 140).
+   (`EventCodec.plausibleHr`, also for the Overview's heart rate and the ring finder; the night's own numbers keep 30 to 140).
    The day reads events from 30 minutes before midnight, so the values after midnight of an HRV event begun before it
    (six values, start + 0 to 25 minutes) count for the new day. kv `day_heart` holds the rules version
    (`DayHeart.VERSION`); a change analyses everything again once.
@@ -134,7 +207,7 @@ stays true until that analysis is done, so screens reload only then, and the sta
 
 ## Ring finder (issue #74)
 
-`ui/FinderActivity` (Today under the score rings, Settings, Ring) never connects to the ring, so a sync
+`ui/FinderActivity` (Overview under the score rings, Settings, Ring) never connects to the ring, so a sync
 can run meanwhile. Everything below stops in `onPause`.
 
 * Where was it last: `RightNow.lastWorn` reads 7 days of skin temperature and heart rate back from the
@@ -189,7 +262,8 @@ can run meanwhile. Everything below stops in `onPause`.
 
 ## Credits
 
-Protocol, decoders and algorithms are ported from [open_oura](https://github.com/Th0rgal/open_oura) and
+The ring connection, analysis and ring finder come from [Open Ring](https://github.com/busssard/OpenRing). Its protocol, decoders and
+algorithms are ported from [open_oura](https://github.com/Th0rgal/open_oura) and
 [open_health](https://github.com/Th0rgal/open_health) (MIT, Thomas Marchand), cross checked with the
 [ringverse Ring 4 notes](https://github.com/ringverse/protocol/blob/main/oura/BLE.md),
 [OpenStrap](https://github.com/OpenStrap/protocol), [BrightOura](https://github.com/gi-os/BrightOura)

@@ -1,15 +1,26 @@
 # Security and privacy
 
-## What the app can and cannot do
-* **No internet access.** The app does not request Android's internet permission, so Android itself
-  blocks every network connection from it. Your health data cannot be sent anywhere by the app.
-  A check in every build (`tests/check_privacy.sh`) fails if that permission or any networking,
-  analytics, advertising or crash reporting code ever appears.
-* **Bluetooth only to talk to your ring.** Location access is only requested on Android 11 and
-  older, where Android requires it for Bluetooth scans; the app never reads your location.
-* **Data stays on the phone** in the app's private storage. It leaves only when you export a file
-  or save a backup yourself.
-* **The ring key** is stored encrypted with a key from the Android Keystore.
+## What the phone and watch apps can and cannot do
+* **No internet access.** Neither app requests Android's internet permission, so Android itself blocks every
+  network connection from them. For the phone app, a check in every build (`tests/check_privacy.sh`) also fails if any
+  networking, analytics, advertising or crash reporting code appears. The watch app's build stops if it asks for internet access.
+* **Data stays in the app's private storage** and leaves it only in these ways:
+  * a backup or export you save yourself
+  * the sync folder, if you choose one. Logs, the daily summary and the database are written there unencrypted, for a
+    program of your choice to carry to your computer. Anybody who can read that folder can read them
+  * the watch you picked in Settings, over the encrypted Bluetooth link of two paired devices
+* **The ring key** is stored encrypted with a key from the Android Keystore. A backup you save contains it, so keep backups private.
+* **Camera and microphone:** the phone app has no permission for either. The camera app takes food photos, and the copy that leaves the app
+  has no location. Dictation is done by your keyboard, or on the watch by its speech service, under their own privacy rules.
+* **Permissions asked for only when you use the feature:** calendar (morning appointments, read only), usage access (screen time),
+  notifications, and on the watch the heart rate sensor.
+* **Location** is only requested on Android 11 and older, where Android requires it for Bluetooth scans; the app never reads it.
+
+## What the Mac does online
+Healthbase on the Mac is not in this repository, but it receives what the sync folder holds. It contacts Google Health
+(to read the watch's data), Steam and the Hue Bridge if you connect them, and the AI you choose. That AI gets the food note, its photo and names from the
+food library, or the Tell Healthbase note with the exercise, session and drink names. It gets no ring data. You can choose a
+model that runs on the Mac, or none.
 
 ## Checking a download
 Every release is built by GitHub Actions from the public source, after the tests and the privacy
@@ -17,7 +28,7 @@ check passed. The release notes list the APK's SHA-256, the signing certificate 
 exact build. You can verify the build provenance with the GitHub CLI:
 
 ```
-gh attestation verify OpenRing-X.Y.apk -R busssard/OpenRing
+gh attestation verify OpenRing-X.Y.apk -R dylanhru/OpenRing
 ```
 
 All releases are signed with the same key. Android refuses to install an update over the app if it
@@ -39,5 +50,5 @@ in `core/Auth.java` (and its test). This is reviewed and dismissed on purpose:
 If a future scan reports something else, it gets its own review.
 
 ## Reporting a problem
-Please open a [private security advisory](https://github.com/busssard/OpenRing/security/advisories/new)
+Please open a [private security advisory](https://github.com/dylanhru/OpenRing/security/advisories/new)
 rather than a public issue for anything that could put users at risk.

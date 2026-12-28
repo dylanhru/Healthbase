@@ -1,10 +1,15 @@
-Open Ring includes code ported from these MIT licensed projects:
+Healthbase is based on Open Ring, MIT licensed:
+
+  Open Ring   https://github.com/busssard/OpenRing
+  Copyright (c) 2026 Open Ring contributors
+
+It includes code ported from these MIT licensed projects:
 
   open_oura   https://github.com/Th0rgal/open_oura
   open_health https://github.com/Th0rgal/open_health
   Copyright (c) 2026 Thomas Marchand
 
-Their MIT license applies to those portions:
+The MIT license applies to those portions:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
 associated documentation files (the "Software"), to deal in the Software without restriction,

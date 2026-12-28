@@ -10,4 +10,4 @@ labels: enhancement
 **Why does it matter to you?** (what you are trying to find out or achieve)
 
 
-**Where in the app would it fit?** (tab or setting, optional)
+**Where in the app would it fit?** (page or setting, optional)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Open Ring into a signed APK without Gradle.
+# Build Healthbase for the phone into a signed APK without Gradle.
 #
 # Needs: a JDK (javac, keytool) plus Android build tools (aapt2, d8 or dx, zipalign, apksigner)
 # and an android.jar (API 34 recommended). It finds them in $ANDROID_HOME / $ANDROID_SDK_ROOT,

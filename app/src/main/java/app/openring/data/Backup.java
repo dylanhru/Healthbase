@@ -19,7 +19,7 @@ import java.util.zip.ZipOutputStream;
 import app.openring.core.Hex;
 
 /**
- * Open Ring backup file: a zip holding {@code openring-backup.json} (ring key, ring identity,
+ * Backup file: a zip holding {@code openring-backup.json} (ring key, ring identity,
  * profile) and, for a full backup, {@code openring.db} (all synced history and results).
  * Restoring it on a new phone sets the app up without pairing again. The key is in plain text
  * inside the file, so the file must be kept as private as the key itself.
@@ -107,7 +107,7 @@ public final class Backup {
     static final double SLACK_S = 3600;
 
     /**
-     * Restore from an Open Ring backup in one go. Also accepts a plain text file that only holds
+     * Restore from a backup in one go. Also accepts a plain text file that only holds
      * the 32 character key (as people often save it in a note). When the phone holds history the
      * backup lacks, this keeps the phone's history and restores only key and settings.
      */

@@ -747,7 +747,7 @@ public class PipelineTest {
         check("newer version history is refused (#27)", !rn.ok && rn.message.contains("newer Healthbase"), rn.message);
         unchanged(ph, phoneEvents, otherKey, "after a newer version backup");
 
-        // a healthy SQLite file that is not an Open Ring history
+        // a healthy SQLite file that is not a history of this app
         java.io.File plain = java.nio.file.Files.createTempFile("plain", ".db").toFile();
         try (java.sql.Connection cn = java.sql.DriverManager.getConnection("jdbc:sqlite:" + plain.getPath());
              java.sql.Statement st = cn.createStatement()) {

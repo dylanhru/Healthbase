@@ -278,7 +278,7 @@ swipe_up; swipe_up;                       shot finder-turn 2
 
 adb logcat -d > "$OUT/logcat.txt"
 if grep -q "FATAL EXCEPTION" "$OUT/logcat.txt" && grep -A3 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "$PKG"; then
-  echo "::error::Open Ring crashed on the emulator"
+  echo "::error::Healthbase crashed on the emulator"
   grep -A30 "FATAL EXCEPTION" "$OUT/logcat.txt"
   exit 1
 fi
@@ -286,7 +286,7 @@ log "no crashes"
 # a screen closed with its dialog still open (issue #29: the demo progress after turning the phone)
 grep -E "has leaked window" "$OUT/logcat.txt" >> "$OUT/leaked.txt"
 if grep -q "app\.openring\." "$OUT/leaked.txt"; then
-  echo "::error::Open Ring left a dialog behind on a closed screen"
+  echo "::error::Healthbase left a dialog behind on a closed screen"
   grep "app\.openring\." "$OUT/leaked.txt" | head -20
   grep -A8 -E "has leaked window" "$OUT/logcat.txt" | head -40
   exit 1

@@ -7,7 +7,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Settings that are the same in Open Ring and Healthbase. Each value carries the time it was changed
+ * Settings that are the same on the phone and in Healthbase on the Mac. Each value carries the time it was changed
  * (unix seconds) and the newest change wins. The file is JSON: {"age": [41, 1766700000], ...}. The
  * same rules as Healthbase's settings.py.
  */

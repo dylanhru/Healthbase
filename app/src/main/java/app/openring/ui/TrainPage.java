@@ -1585,7 +1585,7 @@ final class TrainPage {
         return Sheet.form(c, content);
     }
 
-    /** Opens in Brave. Open Ring itself has no internet access; without Brave, whatever opens links. */
+    /** Opens in Brave. Healthbase itself has no internet access; without Brave, whatever opens links. */
     private static void openVideo(Context c, String url) {
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         try {

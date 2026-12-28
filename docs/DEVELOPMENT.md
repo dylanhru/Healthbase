@@ -1,16 +1,17 @@
 # Development guide
 
-Everything you need to build, test, change and release Open Ring. Read
-[ARCHITECTURE.md](ARCHITECTURE.md) for how the app works inside.
+Everything you need to build, test, change and release Healthbase for the phone and the watch. Read
+[FEATURES.md](FEATURES.md) for what it does and [ARCHITECTURE.md](ARCHITECTURE.md) for how it works inside.
 
 ## Repository layout
 
 | Path | What it is |
 | --- | --- |
-| `app/src/main/java/app/openring/` | The app (plain Java, no third party libraries). Packages explained in ARCHITECTURE.md |
+| `app/src/main/java/app/openring/` | The phone app (plain Java, no third party libraries). Packages explained in ARCHITECTURE.md |
 | `app/src/main/res/` | Icons (vector drawables), app name, theme. All screens are built in code, there are no layouts |
 | `app/src/main/AndroidManifest.xml` | Permissions, activities, services. Must never request `INTERNET` |
-| `tests/java/CoreTest.java` | Unit tests for `core/` (protocol, decoders, analysis), run by `tests/run_tests.sh` |
+| `watch/` | The watch app, its build script and tests, see [watch/README.md](../watch/README.md) |
+| `tests/java/` | `CoreTest` and `FinderTest`: unit tests for `core/` (protocol, analysis, goals, logs, training, ring finder), run by `tests/run_tests.sh` |
 | `tests/pipeline/` | End to end test of `data/` on the JVM, with small stand ins for Android classes (`shim/`), run by `tests/run_pipeline.sh` |
 | `tests/check_privacy.sh`, `tests/check_version.sh` | Fail if the app gains network access or tracking code, or if the version is typed instead of counted or a change note is malformed |
 | `tests/coverage.sh` | Runs the JVM suites with JaCoCo and writes the coverage report and badge files |
@@ -19,13 +20,14 @@ Everything you need to build, test, change and release Open Ring. Read
 | `.github/workflows/` | CI: `build.yml` (tests, APK, releases), `emulator.yml` (Android 14 screen test and screenshots), `codeql.yml` (security scan) |
 | `.github/scripts/screens.sh`, `.github/scripts/badge.sh` | The emulator script that opens every screen with demo data; the README badge publisher |
 | `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | Templates for issues (bug, idea) and pull requests |
-| `docs/` | This guide and the architecture notes |
+| `docs/` | Features, architecture and this guide |
 | `tools/make_icon.py` | Draws the icon (launcher, themed, notification, `docs/images/icon.svg` and `.png`) from one shape; run it after changing the icon |
-| `changes/` | One note per user visible pull request; they count the version and become the release notes (see `changes/README.md`) |
-| `CHANGELOG.md` | User facing changes up to 1.28 |
+| `tools/make_training_plan.py`, `tools/watch_settings.py` | Write `TrainingPlan.java` and `WatchSettings.java`; change their sources, not the results |
+| `changes/` | One note per user visible change; they count the version and become the release notes (see `changes/README.md`) |
+| `CHANGELOG.md` | Changes up to 1.28, from before Healthbase. `build.yml` reads it, so it stays |
 | `tools/version.sh` | Prints the version, counted from `changes/` |
 | `README.md`, `CONTRIBUTING.md`, `SECURITY.md` | For users, contributors, and security and privacy |
-| `LICENSE`, `NOTICE` | MIT license; credits for the ported open_oura and open_health code |
+| `LICENSE`, `NOTICE` | MIT license; credits for Open Ring, open_oura and open_health |
 | `CLAUDE.md` | Rules and context for Claude sessions working on the repository |
 
 ## Building
@@ -79,25 +81,26 @@ the script taps *Wait*, and it fails if the dialog stays, so the README pictures
 by spoiled ones. Look at them before asking for a
 review. When you add a screen or a state worth seeing, add it to
 `.github/scripts/screens.sh`. The main screen accepts these extras for automation:
-`demo` (boolean), `tab` (0 Today, 1 Sleep, 2 Ready, 3 Activity, 4 Body, 5 Screen), `analysis`
+`demo` (boolean), `tab` (0 Overview, 1 Sleep, 2 Ready, 3 Activity, 4 Body, 5 Screen Time, 6 All, 7 Caffeine, 8 Live data, 9 Train, 10 Food, 11 Feedback), `train_view` (with tab 9: 1 workout, 2 exercise library, 3 goal), `food` and `tell` (boolean, open their form), `analysis`
 (boolean, unfolds Further analysis), `period` (0 week, 1 month, 2 year, 3 all), `day` (yyyy-mm-dd),
-`settings` (opens Settings at a card: `top`, `stages`, `screen` or `games`), `finder` (boolean, opens Find my ring; in demo it shows a finished search walk), `finder_turn` (boolean, with `finder`: the demo's turn on the spot instead).
+`settings` (opens Settings at a card: `top`, `stages`, `calendar`, `bed`, `watch`, `screen` or `games`), `finder` (boolean, opens Find my ring; in demo it shows a finished search walk), `finder_turn` (boolean, with `finder`: the demo's turn on the spot instead).
 
 **With a ring:** Settings, Help, *Data check and log* shows each step from ring to screen and the
 Bluetooth log. The data check holds counts and dates only, so it is safe to share; raw events are not.
 
 ## Making a change
 
-1. Open or pick an issue. For anything not trivial, write the design on the issue first: the cause
-   (with file names), the proposal (numbers, texts), what it cannot do, the tests.
-2. Branch from `main` (`fix/issue-12-short-name`, `feature/...`, `docs/...`). Never commit to `main`.
+1. Read the code involved and find the real cause. Be honest about what a change can and cannot do.
+2. Work on a branch from the latest `main`, in a worktree of its own when other work is going on.
 3. Follow the existing style: Java 8 language level, 4 spaces, no libraries, UI in code with `Ui`
    helpers and `Charts` views, colors from `Ui`, explanations in `ui/Explain.java`.
 4. User facing text: plain and short, explain every number, no dashes as punctuation (commas or
    brackets instead).
 5. Add tests for logic. Keep `core/` free of Android imports.
-6. Open a pull request with what changed, why, how it was tested, and `Fixes #N`. Check that the checks
-   pass (Build APK, Android emulator test, CodeQL) and look at the preview screenshots.
+6. **Does the Mac have the same rule or page?** Then change both in the same go, see
+   [Rules that exist twice](ARCHITECTURE.md#rules-that-exist-twice).
+7. New feature, or one that works differently now: update [FEATURES.md](FEATURES.md) in the same change.
+8. Run the tests, push the branch, and wait for its build. Then look at the screenshots.
 
 ### Common tasks
 
@@ -105,26 +108,35 @@ Bluetooth log. The data check holds counts and dates only, so it is safe to shar
   (inside the matching section card), and re-run the analysis (`Analyzer.runAll`) if it changes results.
 * **New decoder for a ring event:** add the tag constant and decoder to `core/EventCodec.java`, a unit
   test with real bytes in `CoreTest`, then use it in `data/Analyzer.java`.
+* **New page or log:** the page number in `Pages`, its icon, label, color and place in `MainActivity`, a screenshot in `screens.sh`, and `Undo` for what it logs.
+* **New sync folder file:** write and read it in `data/AutoExport.java`, add it to the table in ARCHITECTURE.md, and do the Mac's side.
+* **New North Star rule:** `core/analysis/NorthStar.java`, the numbers it needs in `data/Facts.java`, its picture and steps in `Goals.java`, and the Mac's `northstar.py`.
+* **New exercise or watch setting:** change the source file and run its script in `tools/`.
 * **New chart:** add a view to `ui/Charts.java`; extend `Charts.Scrub` for touch readout.
-* **New game:** subclass `ui/games/Game.java`, add it to `GamesActivity.create` before the motion check (which stays last) and raise `COUNT`. Games live in Settings, card *Ring games* (issue #15).
+* **New game:** subclass `ui/games/Game.java`, add it to `GamesActivity.create` before the motion check (which stays last) and raise `COUNT`. Games live in Settings, area *Games*.
 * **Demo data:** `data/Demo.java` generates five weeks in the ring's own format; keep it realistic,
   it is what screenshots and visitors see.
 
 ## Versions and releases
 
-Nobody types a version number, so pull requests never conflict over one.
+Nobody types a version number.
 
-1. A pull request with a change people will notice adds **one** new file `changes/YYYY-MM-DD-short-name.md`
-   with one to five bullets written for users (details in `changes/README.md`). Do not edit
-   `CHANGELOG.md`, `build_apk.sh` or the version in `app/build.gradle`.
+1. A change people will notice adds **one** new file `changes/YYYY-MM-DD-short-name.md` with one to five bullets
+   written for users (details in `changes/README.md`).
 2. The version is counted: `tools/version.sh` gives `VERSION_CODE = 29 + notes` and
    `VERSION_NAME = 1.(28 + notes)`. `build_apk.sh` and `app/build.gradle` use the same rule
-   (`tests/check_version.sh` fails otherwise). The About screen reads the installed version. Notes are
-   never deleted or renamed, so the code only grows (Android refuses lower codes).
-3. When a merge adds a note to `main`, `build.yml` builds the APK signed with the release key (repository
+   (`tests/check_version.sh` fails otherwise). Notes are never deleted or renamed, so the code only grows
+   (Android refuses lower codes).
+3. When a note reaches `main`, `build.yml` builds the APK signed with the release key (repository
    secrets `KEYSTORE_B64`, `KEYSTORE_PASS`), attests its provenance and publishes the GitHub Release
    `vX.Y`. Its notes are the change notes added since the last release, plus checksum and certificate.
-   Versions that already have a release are skipped.
 
-Changes without a note (docs, CI, a refactor nobody notices) publish nothing. Because a PR does not know
-its final number, write "next version" in PR texts, not a number.
+Changes without a note (docs, CI, a refactor nobody notices) publish nothing. To see real screenshots before a
+release, push to `main` without the note, look at the `screenshots` branch, then add the note.
+
+The Mac app shows the same version number as the phone release with the same features. The watch app is built with
+the phone's version (`watch/build.sh 1.xx`) and is not attached to releases yet.
+
+The release title and APK file still say Open Ring. They are set in `.github/workflows/build.yml`, and `build_apk.sh`,
+`tests/check_privacy.sh` and `.github/scripts/screens.sh` use the same file name, so change all of them together. Pushing a
+change to a workflow needs a token with the workflow permission.

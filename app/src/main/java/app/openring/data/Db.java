@@ -814,7 +814,7 @@ public final class Db extends SQLiteOpenHelper {
      * Look at a database file on its own, read only and without localized collators, so the file
      * stays byte for byte as it was (a read write open on Android can switch the journal mode or
      * write android_metadata). With {@code check} (a backup's copy) it must pass
-     * {@code PRAGMA quick_check}, have a version this app can open and hold the Open Ring tables.
+     * {@code PRAGMA quick_check}, have a version this app can open and hold the tables of this app.
      * Without it (the phone's own history) only the event count and newest date are read.
      */
     static Info inspect(java.io.File f, boolean check) {

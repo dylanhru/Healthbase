@@ -13,8 +13,8 @@ labels: bug
 **Ring and phone**
 Ring model and firmware (Settings, Ring):
 Android version:
-Open Ring version (Settings, About and updates):
+Healthbase version (at the end of the More menu):
 
-**Data check** (Settings, Help, Data check and log, copy and paste here; it contains no health values)
+**Data check** (Settings, App, Data check and log, copy and paste here; it contains no health values)
 
 <!-- Please do not attach raw events, database exports or screenshots of a real night: that is health data. -->
