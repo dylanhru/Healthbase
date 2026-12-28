@@ -57,6 +57,25 @@ final class Look {
         return box;
     }
 
+    /** The microphone at the foot of every page, over what scrolls there. With {@code below} it waits until the page has moved that far. */
+    static void mic(Activity a, LinearLayout page, int below, Runnable then) {
+        ImageView b = new ImageView(a);
+        int size = dp(a, 46), in = dp(a, 11);
+        b.setPadding(in, in, in, in);
+        b.setImageResource(R.drawable.ic_mic);
+        b.setColorFilter(INK);
+        b.setBackground(shape(a, MINT, 23));
+        b.setElevation(dp(a, 6));
+        b.setContentDescription("Speak");
+        click(b, then);
+        android.widget.FrameLayout.LayoutParams p = new android.widget.FrameLayout.LayoutParams(size, size, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        p.bottomMargin = dp(a, 5);
+        a.addContentView(b, p);
+        if (below <= 0) return;
+        b.setVisibility(View.GONE);
+        ((ScrollView) page.getParent()).setOnScrollChangeListener((v, x, y, ox, oy) -> b.setVisibility(y > below ? View.VISIBLE : View.GONE));
+    }
+
     static TextView text(LinearLayout to, String s, float sp, int color, boolean bold) {
         TextView t = new TextView(to.getContext());
         t.setText(s);

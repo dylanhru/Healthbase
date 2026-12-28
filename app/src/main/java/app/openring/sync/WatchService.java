@@ -74,7 +74,7 @@ public final class WatchService extends Service {
         ch.setShowBadge(false);
         nm.createNotificationChannel(ch);
         Notification n = new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_ring).setContentTitle("Ready for " + WatchLink.name(this))
-                .setContentIntent(PendingIntent.getActivity(this, ID, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).setOngoing(true).setLocalOnly(true).build();
+                .setContentIntent(PendingIntent.getActivity(this, ID, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).addAction(app.openring.ui.SpeakTile.action(this)).setOngoing(true).setLocalOnly(true).build();
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
             else startForeground(ID, n);

@@ -2647,6 +2647,25 @@ public class CoreTest {
         check("no file or half a file changes nothing", CaffeineLog.fromCsv(null, z) == null && CaffeineLog.fromCsv("", z) == null);
     }
 
+    static void heard() {
+        app.openring.core.analysis.Heard h = new app.openring.core.analysis.Heard();
+        h.begin("Already typed. ");
+        h.maybe("two");
+        h.maybe("two eggs");
+        eq("heard so far", h.text(), "Already typed. two eggs");
+        h.maybe("");
+        h.sure("Two eggs");
+        h.maybe("on toast");
+        eq("a pause ends nothing", h.text(), "Already typed. Two eggs on toast");
+        h.sure(null);
+        h.sure(null);
+        eq("the last words stay without an answer", h.text(), "Already typed. Two eggs on toast");
+        h.begin(null);
+        eq("a new note", h.text(), "");
+        h.sure(" Coffee ");
+        eq("the first words", h.text(), "Coffee");
+    }
+
     /** The same examples as test_missed_goals_are_said in Healthbase's test_northstar.py. */
     static void missed() {
         List<NorthStar.Night> tired = nights(7, -60, 360, 400), owl = nights(7, -60, 360, 400), rested = nights(7, -60, 360, 400), older = new ArrayList<NorthStar.Night>();
@@ -2696,6 +2715,7 @@ public class CoreTest {
         check("and the later training", NorthStar.gym(tired).tired && !NorthStar.gym(rested).tired);
         check("said in words", NorthStar.sleep(rested).why.contains("5h 00m last night and 1h 30m in naps, 6h 30m together"));
         missed();
+        heard();
         Night a = new Night(), b = new Night();
         a.asleepMin = b.asleepMin = 300;
         b.extraMin = 90;

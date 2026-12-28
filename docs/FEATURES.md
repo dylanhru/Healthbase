@@ -45,8 +45,12 @@ One note about anything, for example "coffee and two eggs at 8, weighed 74 kilos
   cannot be logged is said, never guessed.
 * The card shows what was logged from each note. Tap a note to take all of it back.
 * What you say about the app itself is kept as [feedback](#feedback).
-* Type it, or use the microphone of your keyboard. It is on the Overview, in the Log list, on the watch and on the app icon
-  (press and hold, then drag it out for a button on the home screen).
+* One tap on the round microphone listens at once, on every page of the phone, the watch and the Mac. The words appear while you
+  talk, a pause never ends the note, and it can be corrected or typed instead. On the Mac, the D key does the same.
+* Outside the app: *Speak* on the app icon (press and hold, then drag it onto the home screen), in the quick settings panel and on
+  the watch notification.
+* Speech becomes words on the device itself: with Apple's recognition on the Mac, and on the phone where Android has it for your
+  language. Otherwise the speech service of the phone does it.
 
 ## Train
 
@@ -191,7 +195,7 @@ The files are listed in [Architecture](ARCHITECTURE.md#the-sync-folder).
 
 A Wear OS app that talks to the phone over encrypted Bluetooth.
 
-* **Tell Healthbase** by voice, from the app, its own icon, a tile or a button on the watch face.
+* **Tell Healthbase** by voice, from every page of the app, its own icon, a tile or a button on the watch face.
 * **One tap logging**: foods you had before, caffeine, weight, blood pressure and stress, with the crown for numbers.
 * **Workouts** with targets, a timer for holds, a rest timer and live heart rate.
 * **Today and Goals**: your score, numbers and North Stars.

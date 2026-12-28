@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Healthbase</string>
-    <string name="shortcut_tell">Tell Healthbase</string>
-    <string name="shortcut_tell_long">Log or give feedback</string>
+    <string name="shortcut_tell">Speak</string>
+    <string name="shortcut_tell_long">Speak to log or give feedback</string>
     <string name="shortcut_food">Log food</string>
     <string name="shortcut_food_long">Write, say or photograph what you ate</string>
 </resources>

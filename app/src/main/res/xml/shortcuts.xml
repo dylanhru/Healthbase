@@ -3,7 +3,7 @@
     <shortcut android:shortcutId="tell" android:enabled="true" android:icon="@drawable/ic_shortcut_tell"
         android:shortcutShortLabel="@string/shortcut_tell" android:shortcutLongLabel="@string/shortcut_tell_long">
         <intent android:action="android.intent.action.VIEW" android:targetPackage="app.openring" android:targetClass="app.openring.ui.MainActivity">
-            <extra android:name="tell" android:value="true" />
+            <extra android:name="speak" android:value="true" />
         </intent>
     </shortcut>
     <shortcut android:shortcutId="food" android:enabled="true" android:icon="@drawable/ic_shortcut_food"

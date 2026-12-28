@@ -126,6 +126,7 @@ public final class Main extends Activity {
             case "group": group(Integer.parseInt(a[1])); break;
             default: home();
         }
+        Look.mic(this, p, page.equals("home") ? Look.dp(this, 84) : 0, () -> talk(page.equals("food") ? "food" : "tell"));
     }
 
     // ---- home: the microphone first ----

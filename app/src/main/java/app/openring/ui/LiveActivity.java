@@ -121,6 +121,7 @@ public final class LiveActivity extends Activity implements RingManager.LiveList
         });
         root.addView(done, Ui.matchWrap());
         setContentView(sv);
+        Dictation.over(this);
         started = now();
         RingManager.get(this).startLive(this, spo2);
         h.post(tick);
@@ -295,5 +296,11 @@ public final class LiveActivity extends Activity implements RingManager.LiveList
                 c.drawRect(x0, 0, x1, getHeight() - Ui.dp(getContext(), 18), p);
             }
         }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        super.onRequestPermissionsResult(code, names, results);
+        if (code == Dictation.ASK) Dictation.answered(this, results);
     }
 }

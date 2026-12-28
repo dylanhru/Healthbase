@@ -213,14 +213,16 @@ final class FoodPage {
         if (words) Sheet.big(in);
         else in.setMaxLines(6);
         box.addView(in, Ui.matchWrap());
+        final Dictation ears = words ? new Dictation(c, in) : null;
+        if (words) {
+            box.addView(Ui.gap(c, 12));
+            box.addView(ears, Ui.matchWrap());
+        }
         if (extra != null) {
             box.addView(Ui.gap(c, 12));
             box.addView(extra, Ui.matchWrap());
         }
-        if (words) {
-            box.addView(Ui.gap(c, 8));
-            box.addView(Ui.text(c, Cards.MIC, 12, Ui.TEXT_3, Ui.REGULAR));
-        } else {
+        if (!words) {
             box.addView(Ui.gap(c, 12));
             box.addView(save, Ui.matchWrap());
         }
@@ -228,6 +230,10 @@ final class FoodPage {
         final Runnable go = new Runnable() {
             @Override
             public void run() {
+                if (ears != null && ears.listening()) {
+                    ears.stop(this);
+                    return;
+                }
                 if (then.done(in.getText().toString())) d.dismiss();
             }
         };

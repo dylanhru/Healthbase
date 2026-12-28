@@ -68,6 +68,12 @@ public class WatchTest {
             v.scrollTo(0, Math.min(i * h * 2 / 3, Math.max(0, all - h)));
             k.translate(0, -v.getScrollY());
             v.draw(k);
+            k.translate(0, v.getScrollY());
+            View mic = ((ViewGroup) v.getParent()).getChildAt(1); // floats over the page
+            if (mic != null && mic.getVisibility() == View.VISIBLE) {
+                k.translate(mic.getLeft(), mic.getTop());
+                mic.draw(k);
+            }
             k.restore();
         }
         try (OutputStream out = new FileOutputStream(System.getProperty("pictures") + "/" + name + ".png")) { m.compress(Bitmap.CompressFormat.PNG, 100, out); }
@@ -94,6 +100,14 @@ public class WatchTest {
     }
 
     @Test @Config(qualifiers = "w228dp-h228dp-round-320dpi") public void bigWatch() throws Exception { picture(page("home"), "home-45mm"); }
+
+    @Test public void theMicrophoneIsOnEveryPage() throws Exception {
+        for (String s : new String[] {"home", "notes", "day", "goals", "food", "coffee", "weight", "pressure", "stress", "train", "live", "settings", "group:0"}) {
+            View mic = find(page(s).findViewById(android.R.id.content), "Speak");
+            assertNotNull(s, mic);
+            assertEquals(s, s.equals("home") ? View.GONE : View.VISIBLE, mic.getVisibility()); // home has the large one
+        }
+    }
 
     @Test public void pagesDrawWithoutAnyData() {
         Box.sp(c).edit().clear().commit();

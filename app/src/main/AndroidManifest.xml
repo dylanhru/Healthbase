@@ -21,10 +21,15 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
     <!-- asked for only when morning appointments are switched on -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- dictation: asked for at the first tap on the microphone, and only used while it is red -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- App names for the list of apps not counted as screen time: Android 11 and newer only show
          an app the names of apps it declares interest in. Apps with a launcher icon are enough. -->
     <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <!-- Samsung's Auto Blocker, to open its page from the updates card -->
         <package android:name="com.samsung.android.rampart" />
         <intent>
@@ -64,6 +69,13 @@
         <provider android:name="app.openring.data.CameraFile" android:authorities="app.openring.camera"
             android:exported="false" android:grantUriPermissions="true" />
 
+        <!-- Speak in the panel that comes down from the top of the screen; only Android itself can bind it -->
+        <service android:name="app.openring.ui.SpeakTile" android:exported="true" android:icon="@drawable/ic_mic" android:label="@string/shortcut_tell"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <service
             android:name="app.openring.sync.SyncService"
             android:exported="false"
