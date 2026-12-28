@@ -1,3 +1,5 @@
+<img src="docs/images/icon.png" width="96" align="right" alt="Healthbase icon: a ring in blue and green with a pulse line">
+
 # Healthbase
 
 One place for sleep, food, training, screen time and recovery, on your own devices. Healthbase is a phone
