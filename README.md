@@ -48,6 +48,20 @@ It is a personal project, not affiliated with Oura or Google, and not a medical 
 The phone works on its own. Calories, sorting of notes, watch data and Mac screen time need the Mac;
 [the guide](docs/FEATURES.md) says so at each of them.
 
+## How the devices sync
+
+![Diagram: the ring and the watch connect to the phone over Bluetooth, the phone and the Mac exchange files through a sync folder, the Mac goes online and shares its pages with an iPad over home Wi-Fi](docs/images/sync.svg)
+
+| Between | How | When |
+| --- | --- | --- |
+| Ring and phone | Bluetooth, with the ring's own key | About every 3 hours, and when you sync by hand |
+| Watch and phone | Encrypted Bluetooth between the paired devices | When you log something. Out of reach, it waits on the watch |
+| Phone and Mac | A sync folder that both sides read and write, carried by Syncthing or a similar program | The phone writes right after a log or ring sync; the Mac reads within a minute of its arrival |
+| Watch health data and Mac | The Fitbit app sends it to Google Health; the Mac fetches it and passes it to the phone through the sync folder | Twice a day, when Healthbase is opened, and with **Sync now** |
+| Mac and iPad | Safari over your home Wi-Fi, with an access code | Live, while the Mac is awake |
+
+What travels in the sync folder is listed in [Architecture](docs/ARCHITECTURE.md#the-sync-folder).
+
 ## Install
 
 1. Download the APK from the [latest release](https://github.com/dylanhru/OpenRing/releases/latest) on your phone and open it.

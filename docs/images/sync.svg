@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 580" role="img" aria-labelledby="ti de">
+<title id="ti">How the Healthbase devices sync</title>
+<desc id="de">The ring sends its data to the phone over Bluetooth. The watch and the phone talk over encrypted Bluetooth. The phone and the Mac exchange files through a sync folder. The watch's health data reaches the Mac through Google Health. The Mac shares its pages with an iPad and reads and sets Hue lights over home Wi-Fi.</desc>
+<style>text{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle}.t{font-size:21px;font-weight:600;fill:#f5f5f7}.s{font-size:16px;fill:#c3c6d0}.l{font-size:16px;font-weight:500}.k{font-size:16px;font-weight:600;fill:#f5f5f7;text-anchor:start}</style>
+<defs><marker id="b" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d9bff"/></marker><marker id="f" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3ddc84"/></marker><marker id="w" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffb340"/></marker><marker id="n" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a9adb8"/></marker></defs>
+<rect width="1120" height="580" rx="20" fill="#121319"/>
+<rect x="30" y="235" width="190" height="120" rx="16" fill="#1d1f27" stroke="#4a4e5c" stroke-width="2"/>
+<text x="125.0" y="280.0" class="t">Oura Ring</text>
+<text x="125.0" y="304.0" class="s">sleep, heart rate,</text>
+<text x="125.0" y="325.0" class="s">movement</text>
+<rect x="370" y="30" width="230" height="110" rx="16" fill="#1d1f27" stroke="#4a4e5c" stroke-width="2"/>
+<text x="485.0" y="70.0" class="t">Watch</text>
+<text x="485.0" y="94.0" class="s">Healthbase watch app</text>
+<text x="485.0" y="115.0" class="s">and the Fitbit app</text>
+<rect x="370" y="235" width="230" height="120" rx="16" fill="#1d1f27" stroke="#7c8cff" stroke-width="2"/>
+<text x="485.0" y="280.0" class="t">Phone</text>
+<text x="485.0" y="304.0" class="s">reads the ring, keeps the</text>
+<text x="485.0" y="325.0" class="s">logs, works on its own</text>
+<rect x="780" y="30" width="230" height="110" rx="16" fill="#1d1f27" stroke="#4a4e5c" stroke-width="2"/>
+<text x="895.0" y="70.0" class="t">Online services</text>
+<text x="895.0" y="94.0" class="s">Google Health, Steam,</text>
+<text x="895.0" y="115.0" class="s">the AI you choose</text>
+<rect x="780" y="235" width="230" height="120" rx="16" fill="#1d1f27" stroke="#7c8cff" stroke-width="2"/>
+<text x="895.0" y="280.0" class="t">Mac</text>
+<text x="895.0" y="304.0" class="s">puts everything together,</text>
+<text x="895.0" y="325.0" class="s">goes online for the others</text>
+<rect x="700" y="455" width="180" height="90" rx="16" fill="#1d1f27" stroke="#4a4e5c" stroke-width="2"/>
+<text x="790.0" y="495.5" class="t">iPad</text>
+<text x="790.0" y="519.5" class="s">the same pages</text>
+<rect x="910" y="455" width="180" height="90" rx="16" fill="#1d1f27" stroke="#4a4e5c" stroke-width="2"/>
+<text x="1000.0" y="495.5" class="t">Hue lights</text>
+<text x="1000.0" y="519.5" class="s">evening light</text>
+<path d="M228 295L358 295" stroke="#7d9bff" stroke-width="3" fill="none" marker-end="url(#b)"/>
+<text x="293" y="280" class="l" fill="#7d9bff" style="text-anchor:middle">Bluetooth</text>
+<path d="M485 152L485 223" stroke="#7d9bff" stroke-width="3" fill="none" marker-end="url(#b)" marker-start="url(#b)"/>
+<text x="500" y="184" class="l" fill="#7d9bff" style="text-anchor:start">Bluetooth,</text>
+<text x="500" y="203" class="l" fill="#7d9bff" style="text-anchor:start">encrypted</text>
+<path d="M612 295L768 295" stroke="#3ddc84" stroke-width="3" fill="none" marker-end="url(#f)" marker-start="url(#f)"/>
+<text x="690" y="262" class="l" fill="#3ddc84" style="text-anchor:middle">Sync folder,</text>
+<text x="690" y="281" class="l" fill="#3ddc84" style="text-anchor:middle">both ways</text>
+<text x="690" y="322" class="l" fill="#3ddc84" style="text-anchor:middle">(Syncthing)</text>
+<path d="M608 85L768 85" stroke="#a9adb8" stroke-width="3" fill="none" marker-end="url(#n)" stroke-dasharray="8 6"/>
+<text x="688" y="52" class="l" fill="#a9adb8" style="text-anchor:middle">Internet,</text>
+<text x="688" y="71" class="l" fill="#a9adb8" style="text-anchor:middle">watch health data</text>
+<path d="M895 152L895 223" stroke="#a9adb8" stroke-width="3" fill="none" marker-end="url(#n)" marker-start="url(#n)" stroke-dasharray="8 6"/>
+<text x="910" y="192" class="l" fill="#a9adb8" style="text-anchor:start">Internet</text>
+<path d="M850 367L805 443" stroke="#ffb340" stroke-width="3" fill="none" marker-end="url(#w)" marker-start="url(#w)"/>
+<path d="M940 367L985 443" stroke="#ffb340" stroke-width="3" fill="none" marker-end="url(#w)" marker-start="url(#w)"/>
+<text x="895" y="412" class="l" fill="#ffb340" style="text-anchor:middle">Home</text>
+<text x="895" y="431" class="l" fill="#ffb340" style="text-anchor:middle">Wi-Fi</text>
+<text x="30" y="440" class="k">How they connect</text>
+<path d="M30 468H74" stroke="#7d9bff" stroke-width="3"/><text x="88" y="473" class="s" style="text-anchor:start">Bluetooth, nothing goes online</text>
+<path d="M30 494H74" stroke="#3ddc84" stroke-width="3"/><text x="88" y="499" class="s" style="text-anchor:start">A shared folder on phone and Mac</text>
+<path d="M30 520H74" stroke="#ffb340" stroke-width="3"/><text x="88" y="525" class="s" style="text-anchor:start">Your home Wi-Fi</text>
+<path d="M30 546H74" stroke="#a9adb8" stroke-width="3" stroke-dasharray="8 6"/><text x="88" y="551" class="s" style="text-anchor:start">Internet, only the Mac and the Fitbit app</text>
+</svg>

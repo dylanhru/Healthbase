@@ -6,15 +6,7 @@ in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## The parts
 
-```
- Oura Ring ──Bluetooth──> phone app (app/) <──Bluetooth, encrypted──> watch app (watch/)
-                              │    ▲
-                    its logs  ▼    │  answers
-                          sync folder  (carried by Syncthing or a similar program)
-                              │    ▲
-                              ▼    │
-                          Healthbase on the Mac <── Google Health, Steam, Hue, the chosen AI
-```
+![Diagram: the ring and the watch connect to the phone over Bluetooth, the phone and the Mac exchange files through a sync folder, the Mac goes online and shares its pages with an iPad over home Wi-Fi](images/sync.svg)
 
 * The **phone** owns the ring data and works without the other two. It has no internet permission.
 * The **watch app** has no internet permission either and only talks to the phone.
