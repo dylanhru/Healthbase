@@ -2223,6 +2223,7 @@ public class CoreTest {
         settingsScreen();
         trainingTimes();
         screens();
+        watchApp();
         mornings();
         sameMeal();
         bedtime();
@@ -3008,6 +3009,64 @@ public class CoreTest {
         java.util.Map<String, long[]> news = app.openring.core.SharedSettings.newer(mine, mac, 5000);
         check("shared settings: the newest change wins, never from the future", news.size() == 1 && news.get("screen_goal")[0] == 120 && news.get("screen_goal")[1] == 5000);
         eq("shared settings: read back", app.openring.core.SharedSettings.toJson(app.openring.core.SharedSettings.parse(app.openring.core.SharedSettings.toJson(mine))), app.openring.core.SharedSettings.toJson(mine));
+    }
+
+    /** The watch: entries once only, heart rates, and which reminders are still due. */
+    static void watchApp() {
+        String log = app.openring.core.WatchLedger.add("", "w1766700000001", "tell", "t5");
+        log = app.openring.core.WatchLedger.add(log, "w1766700000002", "caffeine", "1766700000|126|Double espresso");
+        eq("watch: an entry is known by its id", app.openring.core.WatchLedger.find(log, "w1766700000001")[1], "t5");
+        eq("watch: the key may hold bars", app.openring.core.WatchLedger.find(log, "w1766700000002")[1], "1766700000|126|Double espresso");
+        check("watch: a new entry is not known", app.openring.core.WatchLedger.find(log, "w1766700000003") == null);
+        check("watch: only its own ids", app.openring.core.WatchLedger.valid("w1766700000001") && !app.openring.core.WatchLedger.valid("w1|x") && !app.openring.core.WatchLedger.valid(null));
+        for (int i = 0; i < 700; i++) log = app.openring.core.WatchLedger.add(log, "w" + (2000000000000L + i), "food", "p" + i);
+        check("watch: old entries are forgotten, new ones stay", app.openring.core.WatchLedger.find(log, "w1766700000001") == null && app.openring.core.WatchLedger.find(log, "w2000000000699") != null);
+        java.util.List<long[]> hr = new java.util.ArrayList<long[]>();
+        hr.add(new long[] {1000065, 90});
+        hr.add(new long[] {1000070, 0});
+        hr.add(new long[] {9000000, 90});
+        String beats = app.openring.core.WatchLedger.heart("900000|60\n1000020|70", hr, 1000100);
+        eq("watch: a minute has one heart rate, nothing impossible, old ones go", beats, "1000020|90");
+
+        java.util.Map<String, Integer> set = new java.util.HashMap<String, Integer>();
+        for (String[] s : app.openring.core.WatchSettings.ALL) set.put(s[0], Integer.parseInt(s[3]));
+        app.openring.core.WatchReminders.Now n = new app.openring.core.WatchReminders.Now();
+        n.minute = 540;
+        n.weekday = 7;
+        n.fibre = 10;
+        n.fibreGoal = 30;
+        n.coffeeUntil = 13 * 60;
+        n.trainTomorrow = 390;
+        eq("watch: a quiet Sunday", about(set, n), "food@570 coffee@750 food@840 fibre@1020 food@1200");
+        n.meals.add(500);
+        n.noCoffee = true;
+        n.fibre = 31;
+        eq("watch: what is done is not asked", about(set, n), "food@840 food@1200");
+        n.minute = 600;
+        n.meals.add(700);
+        eq("watch: an early lunch answers lunch", about(set, n).contains("food@840") + "", "false");
+        n.minute = 1260;
+        eq("watch: tomorrow is planned too, without the quiet hours", about(set, n), "food@2010 coffee@2190 food@2280 fibre@2460 food@2640");
+        set.put("w_quiet_to", 300);
+        check("watch: the workout of tomorrow morning", about(set, n).startsWith("train@1800 "));
+        set.put("w_weight", 420);
+        check("watch: weighing on Monday", about(set, n).contains("weight@1860"));
+        set.put("w_weight_day", 2);
+        check("watch: not on Tuesday", !about(set, n).contains("weight"));
+        set.put("w_quiet_from", 0);
+        n.minute = 1200;
+        set.put("w_dinner", 1380);
+        check("watch: no quiet hours, a late dinner", about(set, n).startsWith("food@1380"));
+        set.put("w_on", 0);
+        eq("watch: switched off", about(set, n), "");
+        java.util.Map<String, long[]> shared = app.openring.core.SharedSettings.parse("{\"w_send\": [6, 50], \"w_buzz\": [3, 50]}");
+        check("watch: settings are shared and checked", shared.size() == 1 && shared.get("w_send")[0] == 6);
+    }
+
+    static String about(java.util.Map<String, Integer> set, app.openring.core.WatchReminders.Now n) {
+        StringBuilder sb = new StringBuilder();
+        for (app.openring.core.WatchReminders.Reminder r : app.openring.core.WatchReminders.due(set, n)) sb.append(sb.length() == 0 ? "" : " ").append(r.about).append('@').append(r.at);
+        return sb.toString();
     }
 
     static void screens() {

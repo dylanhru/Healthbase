@@ -127,6 +127,9 @@ public final class WatchLink {
                 else Prefs.of(c).setNoCoffee(on ? Caffeine.day() : 0);
             }
             key = "";
+        } else if (op.equals("backnote")) {
+            takeBack(c, a.optString("note"));
+            key = "";
         } else if (op.equals("back")) {
             back(c, WatchLedger.find(ledger, a.optString("of")));
             key = "";
