@@ -172,6 +172,8 @@ swipe_up;                                 shot food-day-review 1
 launch --ei tab 10; sleep 3; find_tap "Why and how"; shot food-why 1
 launch --ei tab 1; sleep 3; swipe_up;       shot sleep-nap 1
 launch --ei tab 11;                         shot feedback 1
+find_tap "Make the sleep page shorter"; sleep 1; shot feedback-open 1
+find_tap "Delete"; sleep 1;                 shot feedback-delete 1
 launch --ei tab 0; sleep 3; find_tap "Say what you ate[^\"]*"; shot today-tell 1
 # the bar after logging, and its Undo
 launch --ei tab 7; sleep 2

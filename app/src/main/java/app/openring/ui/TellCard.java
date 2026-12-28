@@ -91,7 +91,7 @@ final class TellCard {
     }
 
     /** Writes the notes to the sync folder at once and draws the page again. */
-    private static void send(Context c, Pages.Nav nav) {
+    static void send(Context c, Pages.Nav nav) {
         AutoExport.logsSoon(c);
         nav.redraw();
     }

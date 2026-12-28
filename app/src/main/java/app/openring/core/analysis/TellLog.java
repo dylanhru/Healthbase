@@ -63,6 +63,29 @@ public final class TellLog {
         return out;
     }
 
+    /** The same without what was deleted here, "id,time" each, which Healthbase may not have heard of yet. */
+    public static List<Feedback> feedback(String feed, List<Note> notes, java.util.Collection<String> dropped) {
+        List<Feedback> out = new ArrayList<Feedback>();
+        for (Feedback f : feedback(feed, notes)) if (!dropped.contains(f.id + "," + f.at)) out.add(f);
+        return out;
+    }
+
+    /** The lines that tell Healthbase to delete feedback, for the end of the file with the notes. */
+    public static String dropsCsv(java.util.Collection<String> dropped) {
+        StringBuilder sb = new StringBuilder();
+        for (String d : new java.util.TreeSet<String>(dropped)) sb.append('x').append(d).append(",feedback\n");
+        return sb.toString();
+    }
+
+    /** Removes the words of the notes Healthbase has deleted. */
+    public static String forget(String own, String mac) {
+        if (mac != null && mac.startsWith(HEAD)) for (String line : mac.split("\\r?\\n")) {
+            String[] p = line.split("\\|", -1);
+            if (p.length == 4 && p[1].equals("gone")) own = takeBack(own, p[0]);
+        }
+        return own;
+    }
+
     private static Feedback row(String id, long at, String state, String status, String title, String said) {
         Feedback f = new Feedback();
         f.id = id;

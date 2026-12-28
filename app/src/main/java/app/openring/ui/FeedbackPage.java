@@ -9,11 +9,13 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import app.openring.R;
 import app.openring.core.analysis.TellLog;
 import app.openring.data.Prefs;
 import app.openring.data.Syncthing;
@@ -67,6 +69,17 @@ final class FeedbackPage {
                     said.addView(Ui.gap(c, 4));
                     said.addView(Ui.text(c, "\u201c" + f.said + "\u201d", 13, Ui.TEXT_2, Ui.REGULAR));
                 }
+                if (shown) {
+                    said.addView(Ui.gap(c, 10));
+                    TextView drop = Ui.smallButton(c, "Delete", Ui.HEART);
+                    drop.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            ask(c, nav, f);
+                        }
+                    });
+                    said.addView(drop, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+                }
                 LinearLayout row = line(c, Ui.text(c, when, 13, Ui.TEXT_2, Ui.REGULAR), said, Ui.text(c, f.status, 13, f.state.equals("done") ? TrainPage.COLOR : f.state.equals("open") ? COLOR : Ui.TEXT_3, Ui.MEDIUM));
                 row.setBackground(Ui.touch(c, 10));
                 row.setOnClickListener(new View.OnClickListener() {
@@ -79,11 +92,26 @@ final class FeedbackPage {
                 card.addView(row, Ui.matchWrap());
             }
             card.addView(Ui.gap(c, 6));
-            card.addView(Ui.text(c, waits ? "What still waits is sorted by your Mac, and leaves this list if it was not about the app. Tap a row for your own words." : "Tap a row for your own words.", 12, Ui.TEXT_3, Ui.REGULAR));
+            card.addView(Ui.text(c, waits ? "What still waits is sorted by your Mac, and leaves this list if it was not about the app. Tap a row for your own words or to delete it." : "Tap a row for your own words or to delete it.", 12, Ui.TEXT_3, Ui.REGULAR));
         }
         root.addView(card);
         if (waits && !Prefs.of(c).demo()) Syncthing.waiting(c);
         return root;
+    }
+
+    private static void ask(final Context c, final Pages.Nav nav, final TellLog.Feedback f) {
+        List<Sheet.Item> items = new ArrayList<Sheet.Item>();
+        items.add(new Sheet.Item(R.drawable.ic_delete, Ui.HEART, "Delete", f.state.equals("wait") ? "Not sorted yet, so nothing in this note is logged" : "Gone here, and on your Mac with the next sync. This cannot be undone", null, new Runnable() {
+            @Override
+            public void run() {
+                if (Cards.demo(c)) return;
+                Tell.drop(c, f);
+                OPEN.remove(f.id);
+                TellCard.send(c, nav);
+                Snack.saved(c, nav, "Feedback deleted.", null, -1);
+            }
+        }));
+        Sheet.pick(c, "Delete this feedback?", f.title.isEmpty() ? f.said : f.title, items, false);
     }
 
     private static LinearLayout line(Context c, View when, View what, View status) {
