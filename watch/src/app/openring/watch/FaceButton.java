@@ -13,7 +13,7 @@ import androidx.wear.watchface.complications.datasource.ComplicationDataSourceSe
 import androidx.wear.watchface.complications.datasource.ComplicationRequest;
 
 /** The microphone on the watch face itself, on any face with room for a small extra. */
-public final class FaceButton extends ComplicationDataSourceService {
+public class FaceButton extends ComplicationDataSourceService {
     @Override
     public void onComplicationRequest(ComplicationRequest r, ComplicationRequestListener l) {
         try {
@@ -28,12 +28,32 @@ public final class FaceButton extends ComplicationDataSourceService {
         return data(type);
     }
 
+    /** What a tap opens. The number tells the two buttons apart, or one would open what the other does. */
+    PendingIntent tap() {
+        return open(5, new Intent(this, Talk.class).setAction("face"));
+    }
+
+    int icon() {
+        return R.drawable.ic_mic;
+    }
+
+    String says() {
+        return "Tell Healthbase";
+    }
+
+    String word() {
+        return "Tell";
+    }
+
+    final PendingIntent open(int number, Intent i) {
+        return PendingIntent.getActivity(this, number, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
     private ComplicationData data(ComplicationType type) {
-        PendingIntent open = PendingIntent.getActivity(this, 5, new Intent(this, Talk.class).setAction("face").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        MonochromaticImage mic = new MonochromaticImage.Builder(Icon.createWithResource(this, R.drawable.ic_mic)).build();
-        PlainComplicationText says = new PlainComplicationText.Builder("Tell Healthbase").build();
-        if (type == ComplicationType.MONOCHROMATIC_IMAGE) return new MonochromaticImageComplicationData.Builder(mic, says).setTapAction(open).build();
-        if (type == ComplicationType.SHORT_TEXT) return new ShortTextComplicationData.Builder(new PlainComplicationText.Builder("Tell").build(), says).setMonochromaticImage(mic).setTapAction(open).build();
+        MonochromaticImage icon = new MonochromaticImage.Builder(Icon.createWithResource(this, icon())).build();
+        PlainComplicationText says = new PlainComplicationText.Builder(says()).build();
+        if (type == ComplicationType.MONOCHROMATIC_IMAGE) return new MonochromaticImageComplicationData.Builder(icon, says).setTapAction(tap()).build();
+        if (type == ComplicationType.SHORT_TEXT) return new ShortTextComplicationData.Builder(new PlainComplicationText.Builder(word()).build(), says).setMonochromaticImage(icon).setTapAction(tap()).build();
         return null;
     }
 }

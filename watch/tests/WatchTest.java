@@ -248,6 +248,14 @@ public class WatchTest {
         FaceButton f = Robolectric.buildService(FaceButton.class).create().get();
         for (var t : new androidx.wear.watchface.complications.data.ComplicationType[] {androidx.wear.watchface.complications.data.ComplicationType.SHORT_TEXT, androidx.wear.watchface.complications.data.ComplicationType.MONOCHROMATIC_IMAGE}) assertNotNull(f.getPreviewData(t));
         assertNull(f.getPreviewData(androidx.wear.watchface.complications.data.ComplicationType.LONG_TEXT));
+        FaceOpen o = Robolectric.buildService(FaceOpen.class).create().get();
+        assertNotNull(o.getPreviewData(androidx.wear.watchface.complications.data.ComplicationType.SHORT_TEXT));
+        var talk = org.robolectric.Shadows.shadowOf(f.tap()).getSavedIntent();
+        var app = org.robolectric.Shadows.shadowOf(o.tap()).getSavedIntent();
+        assertEquals("app.openring.watch.Talk", talk.getComponent().getClassName());
+        assertEquals("app.openring.watch.Main", app.getComponent().getClassName());
+        assertNotEquals(f.tap(), o.tap());
+        assertNotEquals(f.icon(), o.icon());
     }
 
     @Test public void rules() {
