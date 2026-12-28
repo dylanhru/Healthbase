@@ -114,8 +114,8 @@ The details are in [SECURITY.md](SECURITY.md).
 
 ## Credits and license
 
-Healthbase began in 2026 as a fork of [Open Ring](https://github.com/busssard/OpenRing) by busssard, whose ring
-connection, sleep analysis and ring finder are still at its core. The ring protocol and algorithms build on
+The ring connection, sleep analysis and ring finder come from [Open
+Ring](https://github.com/busssard/OpenRing) by busssard. The ring protocol and algorithms build on
 [open_oura](https://github.com/Th0rgal/open_oura) and [open_health](https://github.com/Th0rgal/open_health) by
 Thomas Marchand, cross checked with [ringverse](https://github.com/ringverse/protocol/blob/main/oura/BLE.md),
 [OpenStrap](https://github.com/OpenStrap/protocol), [BrightOura](https://github.com/gi-os/BrightOura) and
