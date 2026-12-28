@@ -32,7 +32,7 @@ import app.openring.core.analysis.Heard;
 
 /**
  * The microphone under a field. One tap listens with the speech recognition of this phone until you tap again, send or say
- * nothing for a minute: a pause starts the next stretch and never ends the note. The words appear in the field, and typing takes over.
+ * nothing for a minute. It is red only while the phone really listens: a pause starts the next stretch and never ends the note. The words appear in the field, and typing takes over.
  */
 final class Dictation extends LinearLayout implements RecognitionListener {
     static final int COLOR = 0xFF3EF0C4, INK = 0xFF04231B, ASK = 6;
@@ -49,7 +49,7 @@ final class Dictation extends LinearLayout implements RecognitionListener {
     private final TextView say;
     private final Heard heard = new Heard();
     private SpeechRecognizer ears;
-    private boolean on, ending, writing, plain;
+    private boolean on, ready, ending, writing, plain;
     private int failed;
     private long spoke;
     private Runnable then;
@@ -62,6 +62,13 @@ final class Dictation extends LinearLayout implements RecognitionListener {
         @Override
         public void run() {
             finished();
+        }
+    }, mute = new Runnable() {
+        @Override
+        public void run() {
+            if (!on || ready || ending) return;
+            failed += 2; // no answer at all: the other recogniser, or the truth
+            onError(SpeechRecognizer.ERROR_CLIENT);
         }
     };
 
@@ -110,6 +117,15 @@ final class Dictation extends LinearLayout implements RecognitionListener {
         b.setLayoutParams(new LayoutParams(Ui.dp(c, dp), Ui.dp(c, dp)));
         colour(b, false);
         return b;
+    }
+
+    /** Asked for the microphone, but the phone does not listen yet. */
+    private static void waiting(ImageView b) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(Ui.alpha(0xFFFFFFFF, 0.16f));
+        b.setBackground(g);
+        b.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
     }
 
     private static void colour(ImageView b, boolean on) {
@@ -177,6 +193,7 @@ final class Dictation extends LinearLayout implements RecognitionListener {
             return;
         }
         on = true;
+        ready = false;
         ending = false;
         failed = 0;
         spoke = SystemClock.elapsedRealtime();
@@ -224,7 +241,8 @@ final class Dictation extends LinearLayout implements RecognitionListener {
     }
 
     private void quit() {
-        on = ending = false;
+        on = ready = ending = false;
+        removeCallbacks(mute);
         removeCallbacks(again);
         removeCallbacks(late);
         if (ears != null) ears.destroy();
@@ -241,7 +259,8 @@ final class Dictation extends LinearLayout implements RecognitionListener {
     }
 
     private void face() {
-        colour(mic, on);
+        if (on && !ready) waiting(mic);
+        else colour(mic, on);
         mic.setScaleX(1);
         mic.setScaleY(1);
         mic.setContentDescription(on ? "Stop listening" : "Dictate");
@@ -269,6 +288,8 @@ final class Dictation extends LinearLayout implements RecognitionListener {
             i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, new java.util.ArrayList<String>(java.util.Arrays.asList(WORDS)));
         }
         ears.startListening(i);
+        removeCallbacks(mute);
+        if (!ready) postDelayed(mute, 6000);
     }
 
     private void write() {
@@ -287,7 +308,13 @@ final class Dictation extends LinearLayout implements RecognitionListener {
 
     @Override
     public void onReadyForSpeech(Bundle b) {
-        if (on && !ending) say.setText("Listening. Pause as long as you like, and tap when you are done.");
+        if (!on) return;
+        removeCallbacks(mute);
+        if (!ready) {
+            ready = true;
+            face();
+        }
+        if (!ending) say.setText("Listening. Pause as long as you like, and tap when you are done.");
     }
 
     @Override
@@ -340,8 +367,11 @@ final class Dictation extends LinearLayout implements RecognitionListener {
             give("Android has to allow the microphone. " + KEYBOARD);
             return;
         }
-        ears.destroy();
+        if (ears != null) ears.destroy();
         ears = null;
+        ready = false;
+        face();
+        say.setText("Starting\u2026");
         // 12 and 13: this language is not on the phone, so its ordinary recogniser takes over
         if (device() && (e == 12 || e == 13 || failed > 0)) {
             plain = true;

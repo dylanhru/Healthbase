@@ -45,7 +45,7 @@ One note about anything, for example "coffee and two eggs at 8, weighed 74 kilos
   cannot be logged is said, never guessed.
 * The card shows what was logged from each note. Tap a note to take all of it back.
 * What you say about the app itself is kept as [feedback](#feedback).
-* One tap on the round microphone listens at once, on every page of the phone, the watch and the Mac. The words appear while you
+* One tap on the round microphone listens at once, on every page of the phone, the watch and the Mac. It is red only while it really hears you. The words appear while you
   talk, a pause never ends the note, and it can be corrected or typed instead. On the Mac, the D key does the same.
 * Outside the app: *Speak* on the app icon (press and hold, then drag it onto the home screen), in the quick settings panel and on
   the watch notification.
