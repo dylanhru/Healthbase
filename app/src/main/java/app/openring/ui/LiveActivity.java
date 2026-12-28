@@ -92,7 +92,7 @@ public final class LiveActivity extends Activity implements RingManager.LiveList
 
         LinearLayout hold = Ui.card(this);
         hold.addView(Ui.caption(this, "Breath hold timer"));
-        holdTime = Ui.text(this, "0:00", 40, Ui.TEXT, Ui.NUMBER);
+        holdTime = Ui.text(this, "0:00", 40, Ui.TEXT, Ui.LIGHT);
         holdTime.setGravity(Gravity.CENTER);
         hold.addView(holdTime, Ui.matchWrap());
         holdBtn = Ui.button(this, "Start hold", Ui.OXY, true);
@@ -132,7 +132,7 @@ public final class LiveActivity extends Activity implements RingManager.LiveList
         t.addView(Ui.caption(this, label));
         LinearLayout v = Ui.hbox(this);
         v.setGravity(Gravity.BOTTOM);
-        TextView val = Ui.text(this, "--", 34, Ui.TEXT, Ui.NUMBER);
+        TextView val = Ui.text(this, "--", 34, Ui.TEXT, Ui.LIGHT);
         v.addView(val);
         TextView u = Ui.text(this, " " + unit, 13, color, Ui.MEDIUM);
         u.setPadding(0, 0, 0, Ui.dp(this, 6));

@@ -621,6 +621,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
             any |= count > 0;
             boolean on = !finding && name.equals(area);
             TextView chip = Ui.button(this, finding && count > 0 ? name + "  " + count : name, on ? Ui.ACTIVE : Ui.TEXT_2, false);
+            if (on) chip.setBackground(Ui.rounded(Ui.alpha(Ui.ACTIVE, 0.18f), Ui.dp(this, 24)));
             chip.setSelected(on);
             chip.setAlpha(finding && count == 0 ? 0.35f : 1);
             chip.setTextSize(13);

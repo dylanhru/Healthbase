@@ -192,7 +192,7 @@ public final class FinderActivity extends Activity implements SensorEventListene
         LinearLayout.LayoutParams ml = Ui.sized(this, -1, 210);
         ml.setMargins(0, Ui.dp(this, 10), 0, Ui.dp(this, 6));
         hot.addView(meter, ml);
-        bandText = Ui.text(this, "", 20, Ui.TEXT, Ui.NUMBER);
+        bandText = Ui.text(this, "", 20, Ui.TEXT, Ui.LIGHT);
         bandText.setGravity(Gravity.CENTER);
         hot.addView(bandText, Ui.matchWrap());
         signalText = Ui.text(this, "", 12, Ui.TEXT_3, Ui.REGULAR);
@@ -983,7 +983,7 @@ public final class FinderActivity extends Activity implements SensorEventListene
             arc.setStyle(Paint.Style.STROKE);
             arc.setStrokeCap(Paint.Cap.ROUND);
             num.setColor(Ui.TEXT);
-            num.setTypeface(Ui.NUMBER);
+            num.setTypeface(Ui.LIGHT);
             num.setTextAlign(Paint.Align.CENTER);
             unit.setColor(Ui.TEXT_2);
             unit.setTypeface(Ui.MEDIUM);

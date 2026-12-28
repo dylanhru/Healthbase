@@ -551,7 +551,7 @@ final class TrainPage {
         card.addView(picture(c, g.photo, g.photo.photos, COLOR, true, shots(c, java.util.Collections.singletonList(g.photo))), Ui.sized(c, -1, 190));
         LinearLayout pct = Ui.hbox(c);
         pct.setGravity(Gravity.BOTTOM);
-        TextView num = Ui.text(c, String.valueOf(Math.round(Training.progress(g, best))), 52, Ui.TEXT, Ui.NUMBER);
+        TextView num = Ui.text(c, String.valueOf(Math.round(Training.progress(g, best))), 52, Ui.TEXT, Ui.LIGHT);
         pct.addView(num);
         TextView word = Ui.text(c, "% of the way to the goal", 14, Ui.TEXT_2, Ui.REGULAR);
         word.setPadding(Ui.dp(c, 4), 0, 0, Ui.dp(c, 10));

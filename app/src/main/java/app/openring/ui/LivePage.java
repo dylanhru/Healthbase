@@ -30,7 +30,7 @@ final class LivePage {
         head.addView(Ui.caption(c, "Newest heart rate"));
         LinearLayout line = Ui.hbox(c);
         line.setGravity(Gravity.BOTTOM);
-        TextView big = Ui.text(c, Ui.fmt(hr, 0), 72, Ui.TEXT, Ui.NUMBER);
+        TextView big = Ui.text(c, Ui.fmt(hr, 0), 72, Ui.TEXT, Ui.LIGHT);
         big.setLetterSpacing(-0.04f);
         line.addView(big);
         TextView unit = Ui.text(c, " bpm", 16, Ui.TEXT_2, Ui.REGULAR);

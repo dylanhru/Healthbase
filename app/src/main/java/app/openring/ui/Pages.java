@@ -136,7 +136,7 @@ public final class Pages {
             LinearLayout digest = Ui.card(c);
             digest.addView(Ui.caption(c, "Your day"));
             digest.addView(Ui.gap(c, 6));
-            digest.addView(Ui.text(c, headline(d), 20, Ui.TEXT, Ui.NUMBER));
+            digest.addView(Ui.text(c, headline(d), 20, Ui.TEXT, Ui.LIGHT));
             digest.addView(Ui.gap(c, 6));
             digest.addView(Ui.body(c, digest(d)));
             root.addView(digest);
@@ -637,7 +637,7 @@ public final class Pages {
             dc.addView(Ui.gap(c, 4));
             double m = debt.optDouble("debt_min", 0);
             boolean valid = debt.optBoolean("valid");
-            dc.addView(Ui.text(c, !valid ? "Building" : m < 180 ? "None" : m < 360 ? "Low" : m < 540 ? "Moderate" : "High", 20, Ui.TEXT, Ui.NUMBER));
+            dc.addView(Ui.text(c, !valid ? "Building" : m < 180 ? "None" : m < 360 ? "Low" : m < 540 ? "Moderate" : "High", 20, Ui.TEXT, Ui.LIGHT));
             dc.addView(Ui.body(c, (valid ? Ui.hm(m) + " over the last two weeks. " : "Needs five nights of data. ")
                     + "Your sleep need is " + Ui.fmt(debt.optDouble("need_h", 8), 1) + " h."));
             root.addView(dc);
@@ -777,7 +777,7 @@ public final class Pages {
                     // only the result changes (issue #93): the chips stay, the old result stays faded
                     // in place until the new one is ready, so the page never gets shorter and the
                     // screen does not jump
-                    for (int j = 0; j < chip.length; j++) Ui.tint(c, chip[j], j == k ? Ui.SLEEP : Ui.TEXT_3);
+                    for (int j = 0; j < chip.length; j++) Ui.outline(c, chip[j], j == k ? Ui.SLEEP : Ui.TEXT_3);
                     result.setAlpha(0.4f);
                     // the faded old chart must not answer touch: its values belong to the old period
                     setTouchable(result, false);
@@ -1015,7 +1015,7 @@ public final class Pages {
 
         LinearLayout t = Ui.card(c);
         t.addView(Ui.caption(c, "Temperature vs usual"));
-        t.addView(Ui.text(c, signed(Json.d(d.day, "temp_dev")) + " \u00b0C", 26, Ui.TEXT, Ui.NUMBER));
+        t.addView(Ui.text(c, signed(Json.d(d.day, "temp_dev")) + " \u00b0C", 26, Ui.TEXT, Ui.LIGHT));
         t.addView(Ui.body(c, "Deviation from your usual nightly skin temperature. Within about half a degree is normal."));
         t.addView(Ui.gap(c, 8));
         t.addView(new Charts.LineChart(c, daysSeries(d, "temp_dev", 30), Double.NaN, Double.NaN, Ui.TEMP).daily(d.date, 30).empty("Appears after 3 nights, it compares with your usual").range(-1.5, 1.5).reference(0).noFill(), Ui.sized(c, -1, 120));
@@ -1518,7 +1518,7 @@ public final class Pages {
             rc.addView(Ui.body(c, "Needs seven nights of history. It watches skin temperature, resting heart rate, HRV and breathing for changes from your normal."));
         } else {
             int dec = radar.optInt("decision");
-            rc.addView(Ui.text(c, radar.optString("status"), 20, dec == 0 ? Ui.GOOD : Ui.WARN, Ui.NUMBER));
+            rc.addView(Ui.text(c, radar.optString("status"), 20, dec == 0 ? Ui.GOOD : Ui.WARN, Ui.LIGHT));
             JSONObject mk = radar.optJSONObject("markers");
             Iterator<String> it = mk == null ? null : mk.keys();
             while (it != null && it.hasNext()) {
@@ -1545,7 +1545,7 @@ public final class Pages {
             Prefs p = Prefs.of(c);
             v = app.openring.core.analysis.Wellness.vo2maxJackson(p.age(), p.sex() == 1, p.weightKg());
         }
-        vo.addView(Ui.text(c, Ui.fmt(v, 0) + " ml/kg/min", 24, Ui.TEXT, Ui.NUMBER));
+        vo.addView(Ui.text(c, Ui.fmt(v, 0) + " ml/kg/min", 24, Ui.TEXT, Ui.LIGHT));
         vo.addView(Ui.body(c, "Estimated VO2 max from your age and lowest night time heart rate (Uth method). A rough guide, not a lab test."));
         root.addView(vo);
 
@@ -1567,7 +1567,7 @@ public final class Pages {
         if (now == null) return card;
         String wear = now.worn == 1 ? "On your finger" : now.worn == 0 ? "Not on a finger" : "Unknown, sync to check";
         card.addView(Ui.gap(c, 4));
-        card.addView(Ui.text(c, wear, 18, now.worn == 0 ? Ui.WARN : now.worn == 1 ? Ui.GOOD : Ui.TEXT_2, Ui.NUMBER));
+        card.addView(Ui.text(c, wear, 18, now.worn == 0 ? Ui.WARN : now.worn == 1 ? Ui.GOOD : Ui.TEXT_2, Ui.LIGHT));
         if (now.worn == 0) {
             card.addView(Ui.body(c, String.format(java.util.Locale.getDefault(),
                     "The ring's sensor read %.1f \u00b0C at %s, room temperature. It only measures heart rate, temperature and blood oxygen "

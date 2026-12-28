@@ -212,7 +212,7 @@ public final class GamesActivity extends Activity implements RingManager.MotionL
             this.index = index;
             txt.setColor(Ui.TEXT);
             txt.setTextAlign(Paint.Align.CENTER);
-            txt.setTypeface(Ui.NUMBER);
+            txt.setTypeface(Ui.LIGHT);
             sub.setColor(Ui.TEXT_2);
             sub.setTextAlign(Paint.Align.CENTER);
             startRound();
