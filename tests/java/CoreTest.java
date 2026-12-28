@@ -2647,6 +2647,38 @@ public class CoreTest {
         check("no file or half a file changes nothing", CaffeineLog.fromCsv(null, z) == null && CaffeineLog.fromCsv("", z) == null);
     }
 
+    /** The same examples as test_missed_goals_are_said in Healthbase's test_northstar.py. */
+    static void missed() {
+        List<NorthStar.Night> tired = nights(7, -60, 360, 400), owl = nights(7, -60, 360, 400), rested = nights(7, -60, 360, 400), older = new ArrayList<NorthStar.Night>();
+        tired.set(0, new NorthStar.Night(0, -60, 360, 300));
+        rested.set(0, new NorthStar.Night(0, -60, 360, 300, 40));
+        owl.set(0, new NorthStar.Night(0, 60, 420, 330));
+        for (NorthStar.Night n : tired) older.add(new NorthStar.Night(n.age + 1, n.bed, n.wake, n.total));
+        NorthStar.Star tonight = NorthStar.sleep(tired), s = NorthStar.sleepNow(tired, tonight, 720, false);
+        eq("the bedtime", tonight.goal, "Be in bed by 10:00 pm");
+        for (int m : new int[] {600, 720, 930}) eq("a nap that still fits", NorthStar.sleepNow(tired, tonight, m, false).goal, "Take a 20 minute nap before 4:00 pm");
+        eq("last night's bedtime", s.missed, "Missed: last night's bedtime. You went to bed at 11:00 pm, 45 min after your goal.");
+        check("the times stay", s.times == tonight.times);
+        s = NorthStar.sleepNow(tired, tonight, 931, false);
+        eq("too late for a nap", s.missed, "Missed: today's nap. It is too late for one now, so going to bed on time is the next best thing.");
+        check("the next best thing", s.goal.equals(tonight.goal) && s.ways[0].startsWith("If you are tired now") && s.why.contains("mark it here") && s.times == tonight.times);
+        check("nothing to rest for at night", NorthStar.sleepNow(tired, tonight, 1210, false).ways.length == tonight.ways.length);
+        check("a nap marked", NorthStar.sleepNow(tired, tonight, 931, true) == tonight);
+        eq("a nap marked in the morning", NorthStar.sleepNow(tired, tonight, 600, true).goal, "Get ten minutes of daylight this morning");
+        check("a nap recorded", NorthStar.sleepNow(rested, tonight, 931, false).missed.isEmpty());
+        s = NorthStar.sleepNow(tired, tonight, 1360, false);
+        eq("past bedtime", s.goal + ". " + s.missed, "Go to bed now. Overdue: your bedtime goal was 10:00 pm, 40 min ago.");
+        check("what is left", s.why.startsWith("You can still get about 7h 00m of sleep before 6:00 am."));
+        check("not yet, or up again", NorthStar.sleepNow(tired, tonight, 1329, false).goal.equals(tonight.goal) && NorthStar.sleepNow(tired, tonight, 60, false).goal.equals(tonight.goal));
+        eq("after midnight", NorthStar.sleepNow(older, tonight, 60, false).missed, "Overdue: your bedtime goal was 10:00 pm, 3h 00m ago.");
+        eq("a late night", NorthStar.sleepNow(owl, tonight, 600, false).missed, "Missed: last night's bedtime. You went to bed at 1:00 am, 2h 45m after your goal.");
+        List<Integer> week = java.util.Collections.nCopies(7, 7000);
+        s = NorthStar.activity(5200, week, 1210);
+        eq("steps", s.goal + ". " + s.missed, "Reach 8,000 steps tomorrow. Missed: today's goal of 8,000 steps. You got to 5,200.");
+        check("steps, still time or no data", NorthStar.activity(5200, week, 1190).missed.isEmpty() && NorthStar.activity(0, week, 1210).missed.isEmpty());
+        eq("badges", app.openring.core.analysis.Goals.badge("Go to bed now") + app.openring.core.analysis.Goals.badge("Take it easy today and go to bed early"), "bedrest");
+    }
+
     /** The same examples as Healthbase's test_naps.py. */
     static void naps() {
         double[] night = {-70, 300, 330}, again = {370, 430, 55}, nap = {800, 850, 45};
@@ -2663,8 +2695,7 @@ public class CoreTest {
         check("a nap softens the earlier bedtime", NorthStar.bedtime(tired).goal < NorthStar.bedtime(rested).goal);
         check("and the later training", NorthStar.gym(tired).tired && !NorthStar.gym(rested).tired);
         check("said in words", NorthStar.sleep(rested).why.contains("5h 00m last night and 1h 30m in naps, 6h 30m together"));
-        check("a nap that still fits", NorthStar.sleep(tired, NorthStar.NEVER, 600).why.contains("Finish it by 4:00 pm"));
-        check("too late for a nap, or had one", !NorthStar.sleep(tired, NorthStar.NEVER, 1000).why.contains("nap") && !NorthStar.sleep(rested, NorthStar.NEVER, 600).why.contains("nap today"));
+        missed();
         Night a = new Night(), b = new Night();
         a.asleepMin = b.asleepMin = 300;
         b.extraMin = 90;

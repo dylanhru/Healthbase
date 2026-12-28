@@ -47,7 +47,7 @@ final class Cards {
 
     /** One goal for the next 24 hours and one suggestion for the next 7 days. {@code extra} sits between them, or null. */
     static LinearLayout north(Context c, NorthStar.Star s, String week, int color, View extra) {
-        return north(c, "\u2726 North Star, next 24 hours", s.goal, s.times, s.why, s.ways, week, color, extra);
+        return north(c, "\u2726 North Star, next 24 hours", s.goal, s.missed, s.times, s.why, s.ways, week, color, extra);
     }
 
     static View bullet(Context c, String text, int color) {
@@ -80,8 +80,8 @@ final class Cards {
         return row;
     }
 
-    static LinearLayout north(Context c, String eyebrow, String goal, String why, String[] ways, String week, int color, View extra) {
-        return north(c, eyebrow, goal, null, why, ways, week, color, extra);
+    static LinearLayout north(Context c, String eyebrow, String goal, String missed, String why, String[] ways, String week, int color, View extra) {
+        return north(c, eyebrow, goal, missed, null, why, ways, week, color, extra);
     }
 
     /** Every factor of the overall score in its own colour, on both apps, by its number in {@link NorthStar}. */
@@ -156,7 +156,7 @@ final class Cards {
     /** North Stars opened with "Why and how"; they stay open when the page is drawn again. */
     private static final java.util.Set<String> OPEN = new java.util.HashSet<String>();
 
-    private static LinearLayout north(Context c, String eyebrow, String goal, int[] times, String why, String[] ways, String week, int color, View extra) {
+    private static LinearLayout north(Context c, String eyebrow, String goal, String missed, int[] times, String why, String[] ways, String week, int color, View extra) {
         LinearLayout card = Ui.card(c);
         android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.blend(Ui.CARD, color, 0.13f), Ui.dp(c, 26));
         bg.setStroke(Math.max(1, Ui.dp(c, 0.8f)), Ui.alpha(color, 0.45f));
@@ -177,6 +177,13 @@ final class Cards {
         words.addView(big);
         lead.addView(words, Ui.weight(1));
         card.addView(lead, Ui.matchWrap());
+        if (!missed.isEmpty()) {
+            TextView m = Ui.text(c, missed, 14, 0xFFFFB340, Ui.REGULAR);
+            m.setBackground(Ui.rounded(Ui.alpha(0xFFFF9F0A, 0.14f), Ui.dp(c, 14)));
+            m.setPadding(Ui.dp(c, 14), Ui.dp(c, 10), Ui.dp(c, 14), Ui.dp(c, 10));
+            card.addView(Ui.gap(c, 12));
+            card.addView(m, Ui.matchWrap());
+        }
         card.addView(Ui.gap(c, 12));
         card.addView(Ui.text(c, "Next 7 days", 13, Ui.TEXT, Ui.MEDIUM));
         card.addView(Ui.gap(c, 2));
@@ -234,6 +241,36 @@ final class Cards {
             @Override
             public void run() {
                 mark(c, nav, rest, !on);
+            }
+        }, -1);
+        store(c, nav, null, new Runnable() {
+            @Override
+            public void run() {
+                // saved already; what follows takes it to Healthbase
+            }
+        });
+    }
+
+    /** "I had my nap", for one the ring did not see. */
+    static View napButton(final Context c, final Pages.Nav nav) {
+        final boolean marked = app.openring.data.Facts.napped(c);
+        TextView b = Ui.button(c, marked ? "I had no nap after all" : "I had my nap", Ui.TEXT_2, false);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                nap(c, nav, !marked);
+            }
+        });
+        return b;
+    }
+
+    private static void nap(final Context c, final Pages.Nav nav, final boolean on) {
+        if (demo(c)) return;
+        Prefs.of(c).setNapped(on ? (int) LocalDate.now().toEpochDay() : 0);
+        Snack.saved(c, nav, on ? "Nap noted. Your goal moved on." : "Your nap is open again for today.", new Runnable() {
+            @Override
+            public void run() {
+                nap(c, nav, !on);
             }
         }, -1);
         store(c, nav, null, new Runnable() {

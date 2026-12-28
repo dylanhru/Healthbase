@@ -168,6 +168,16 @@ public final class Facts {
         return meals;
     }
 
+    /** Today's nap is marked as taken. */
+    public static boolean napped(Context c) {
+        return Prefs.of(c).napped() == LocalDate.now().toEpochDay();
+    }
+
+    /** The sleep goal is about a nap, or today's is marked: its button belongs there. */
+    public boolean aboutNap(Context c) {
+        return napped(c) || sleepNow != null && (sleepNow.goal + sleepNow.missed).contains(" nap");
+    }
+
     /** Today is marked as a day without training. */
     public static boolean rests(Context c) {
         return Prefs.of(c).restDay() == LocalDate.now().toEpochDay();
@@ -313,7 +323,7 @@ public final class Facts {
         diet.wake = age == 0 ? nights.get(0).wake : bed == null ? 420 : bed.wake;
         diet.slept = age == 0 ? nights.get(0).slept() : -1;
         f.sleep = NorthStar.sleep(nights, train ? f.gym.start : NorthStar.NEVER, minute, early);
-        f.sleepNow = NorthStar.isMorning(minute) ? NorthStar.lastNight(nights, f.sleep) : f.sleep;
+        f.sleepNow = NorthStar.sleepNow(nights, f.sleep, minute, napped(c));
         f.dinnerOver = NorthStar.afterDinner(minute, bed);
         f.ready = NorthStar.evening(NorthStar.ready(age, signs), true, minute, age);
         f.body = NorthStar.evening(NorthStar.body(age, mean(days, watch, today, 7, "rhr"), mean(days, watch, today, 30, "rhr"), mean(days, watch, today, 7, "hrv"), mean(days, watch, today, 30, "hrv")), false, minute, age);

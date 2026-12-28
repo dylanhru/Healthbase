@@ -27,6 +27,7 @@ public final class Shared {
         now.put("bed_lead", p.bedLead());
         now.put("rest_day", p.restDay());
         now.put("no_coffee", p.noCoffee());
+        now.put("napped", p.napped());
         now.put("screen_awake", p.screenAwake() ? 1 : 0);
         for (String[] s : WatchSettings.ALL) now.put(s[0], p.watchSet(s[0]));
         now.put("goal", Training.goals().indexOf(Workouts.goal(c)));
@@ -66,6 +67,7 @@ public final class Shared {
             else if (k.equals("bed_lead")) p.setBedLead(v);
             else if (k.equals("rest_day")) p.setRestDay(v);
             else if (k.equals("no_coffee")) p.setNoCoffee(v);
+            else if (k.equals("napped")) p.setNapped(v);
             else if (k.equals("screen_awake")) p.setScreenAwake(v == 1);
             else if (k.startsWith("w_")) p.setWatchSet(k, v);
             else if (k.equals("goal")) Workouts.setGoal(c, Training.goals().get(v).id);

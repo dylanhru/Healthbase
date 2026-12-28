@@ -1017,6 +1017,18 @@ public final class MainActivity extends Activity implements RingManager.Listener
         });
     }
 
+    private View sleepButtons(app.openring.data.Facts f) {
+        View calendar = calendarButton();
+        if (!f.aboutNap(this)) return calendar;
+        LinearLayout both = Ui.vbox(this);
+        both.addView(Cards.napButton(this, this), Ui.matchWrap());
+        if (calendar != null) {
+            both.addView(Ui.gap(this, 10));
+            both.addView(calendar, Ui.matchWrap());
+        }
+        return both;
+    }
+
     /** On the Sleep page until morning appointments are on. */
     private View calendarButton() {
         if (Prefs.of(this).demo() || app.openring.data.Mornings.on(this)) return null;
@@ -1039,7 +1051,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         if (tab != Pages.TODAY) {
             NorthStar.Star[] of = {null, f.sleepNow, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live, null, tab == Pages.FOOD ? f.food(this) : null, null};
             if (tab == Pages.FOOD && !FoodPage.isToday(date)) return out; // the goal belongs to today
-            if (of[tab] != null) out.add(Cards.north(this, of[tab], of[tab].week, COLORS[tab], tab == Pages.CAFFEINE ? Cards.markButton(this, this, false) : tab == Pages.FOOD ? FoodPage.eating(this, f.eating(this)) : tab == Pages.SLEEP ? calendarButton() : null));
+            if (of[tab] != null) out.add(Cards.north(this, of[tab], of[tab].week, COLORS[tab], tab == Pages.CAFFEINE ? Cards.markButton(this, this, false) : tab == Pages.FOOD ? FoodPage.eating(this, f.eating(this)) : tab == Pages.SLEEP ? sleepButtons(f) : null));
             return out;
         }
         app.openring.core.training.Training.Plan plan = TrainPage.plan(this, data);
@@ -1051,6 +1063,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
             LinearLayout extra = Ui.vbox(this), links = Ui.hbox(this);
             if (t.about[0] == NorthStar.CAFFEINE || t.about[0] == NorthStar.TRAIN && (plan.state == app.openring.core.training.Training.Plan.GO || plan.skipped)) {
                 extra.addView(Cards.markButton(this, this, t.about[0] == NorthStar.TRAIN), Ui.matchWrap());
+                extra.addView(Ui.gap(this, 10));
+            }
+            if (t.about[0] == NorthStar.SLEEP && f.aboutNap(this) && !app.openring.data.Facts.napped(this)) {
+                extra.addView(Cards.napButton(this, this), Ui.matchWrap());
                 extra.addView(Ui.gap(this, 10));
             }
             java.util.List<Integer> seen = new java.util.ArrayList<Integer>();
@@ -1071,7 +1087,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 links.addView(link, lp);
             }
             extra.addView(links);
-            out.add(Cards.north(this, title.toString(), t.goal, t.why, t.ways, t.week, COLORS[STARS[t.about[0]]], extra));
+            out.add(Cards.north(this, title.toString(), t.goal, t.missed, t.why, t.ways, t.week, COLORS[STARS[t.about[0]]], extra));
         }
         View calm = Cards.settled(this, f.settled(this, train));
         if (calm != null) out.add(calm);

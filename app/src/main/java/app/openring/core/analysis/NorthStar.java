@@ -31,6 +31,8 @@ public final class NorthStar {
         public int[] times;
         /** Today's part is behind you, in two words. The goal is then the next step, and the overview leaves it out. */
         public String done = "";
+        /** What was missed or is overdue, in a sentence. The goal is then the next best thing. */
+        public String missed = "";
 
         public Star(String goal, String why, String week, int urgent) {
             this(goal, why, week, urgent, null);
@@ -42,6 +44,11 @@ public final class NorthStar {
             this.why = why;
             this.week = week;
             this.urgent = urgent;
+        }
+
+        Star missed(String what) {
+            missed = what;
+            return this;
         }
 
         public Star done(String how) {
@@ -199,7 +206,7 @@ public final class NorthStar {
     /** A nap that ends six hours before bed leaves you tired enough. */
     static final int NAP_BEFORE = 360;
 
-    /** {@code train}: the start of tomorrow's session, or {@link #NEVER}. {@code minute}: the time now, for a nap that still fits today. */
+    /** {@code train}: the start of tomorrow's session, or {@link #NEVER}. {@code minute}: the time now. */
     public static Star sleep(List<Night> nights, int train, int minute) {
         return sleep(nights, train, minute, null);
     }
@@ -231,13 +238,11 @@ public final class NorthStar {
                 : last.extra > 0 ? "You slept " + hm(last.total) + " last night and " + hm(last.extra) + " in naps, " + hm(last.slept()) + " together."
                 : last.total < 360 || n.size() == 1 ? "You slept " + hm(last.total) + " last night."
                 : "Your last " + n.size() + " nights average " + hm(avg) + (naps ? ", naps included" : "") + ".";
-        int nap = bed.goal + 1440 - NAP_BEFORE;
         int wake = Math.floorDiv(bed.wake, 5) * 5, asleep = Math.floorDiv(bed.goal + Math.min(20, bed.settle), 5) * 5;
         String day = minute < 240 ? "today" : "tomorrow", called = first == null ? "" : "\u201c" + first.title + "\u201d at " + clock(first.start);
         String why = seen + (meet ? " You have " + called + " " + day + ", so get up at " + clock(wake) + ". This" : early ? " You train at " + clock(train) + " " + day + ", so get up at " + clock(wake) + ". This"
                 : " You usually wake around " + clock(wake) + ", so this") + " gives you about " + hm(bed.wake - bed.goal - bed.settle) + " of sleep.";
         if (first != null && !meet) why += " Your first appointment " + day + ", " + called + ", leaves you enough time.";
-        if (last.age == 0 && last.slept() < 420 && last.extra == 0 && minute + 30 <= nap) why += " A nap today helps too. Finish it by " + clock(nap) + ", so you still fall asleep tonight.";
         String week = bed.ideal < bed.goal ? "Move bedtime 15 minutes earlier each night until you reach " + clock(bed.ideal) + ". That gives you 7h 30m."
                 : avg < 420 ? "Keep this bedtime on five of the next seven nights and see your average climb above 7 hours."
                 : hi - lo > 90 ? "Get up within 30 minutes of " + clock(bed.wake) + " every day. Your wake-up time moved by " + hm(hi - lo) + "."
@@ -260,20 +265,71 @@ public final class NorthStar {
         return minute >= DONE || minute < MORNING;
     }
 
-    /** The sleep goal of the morning is what last night asks for; from noon it is about tonight again. */
+    /** The minute by which a nap has to end after a short night, or 0: none is needed, or you had one. A nap too late in the day is never asked for. */
+    public static int wantsNap(List<Night> nights, Star tonight, boolean napped) {
+        if (nights.isEmpty() || napped) return 0;
+        Night n = nights.get(0);
+        int end = tonight.times == null ? 960 : tonight.times[0] + 1440 - NAP_BEFORE;
+        return n.age == 0 && n.slept() < 420 && n.extra == 0 && end > NOON ? end : 0;
+    }
+
+    /** Last night's bedtime goal, when it was missed by half an hour and the sleep was too short. */
+    static String lateToBed(List<Night> nights) {
+        if (nights.size() < 2 || nights.get(0).age != 0 || nights.get(1).age != 1 || nights.get(0).slept() >= SLEEP_NEED) return "";
+        int late = nights.get(0).bed - bedtime(nights.subList(1, nights.size())).goal;
+        return late < 30 ? "" : "Missed: last night's bedtime. You went to bed at " + clock(nights.get(0).bed) + ", " + hm(late) + " after your goal.";
+    }
+
+    private static final String NAP_WAY = "Set an alarm for 25 minutes, so you do not sink into deep sleep.";
+
+    /**
+     * The sleep goal at this time of the day. What was missed is said, and the goal is the next best thing.
+     * {@code napped}: you marked today's nap as taken, because the ring misses short ones.
+     */
+    public static Star sleepNow(List<Night> nights, Star tonight, int minute, boolean napped) {
+        if (isMorning(minute)) return lastNight(nights, tonight, napped);
+        if (nights.isEmpty() || tonight.times == null) return tonight;
+        Night n = nights.get(0);
+        int goal = tonight.times[0], wake = tonight.times[2], since = minute >= NOON ? minute - 1440 : minute, left = wake - since - (tonight.times[1] - goal);
+        if (since >= goal + 10 && left >= 30 && (minute >= NOON || n.age > 0)) {
+            return new Star(n.age >= 2 ? "Put your ring on and go to bed now" : "Go to bed now", "You can still get about " + hm(left) + " of sleep before " + clock(wake) + ". The sooner you go, the more of it you keep.",
+                    tonight.week, Math.max(2, tonight.urgent), new String[] {"Leave what is not finished for tomorrow.", "Set your alarm for " + clock(wake) + " and put your phone across the room.", "Keep the lights low while you get ready."})
+                    .missed("Overdue: your bedtime goal was " + clock(goal) + ", " + hm(since - goal) + " ago.");
+        }
+        int nap = wantsNap(nights, tonight, napped);
+        if (nap == 0 || minute < NOON) return tonight;
+        Star s;
+        if (minute + 30 <= nap) {
+            s = new Star("Take a 20 minute nap before " + clock(nap), "You slept " + hm(n.slept()) + " last night, " + hm(SLEEP_NEED - n.slept()) + " less than you need. Any later and you may not fall asleep tonight. Then be in bed by " + clock(goal) + ".",
+                    tonight.week, tonight.urgent, new String[] {NAP_WAY, "Lie down somewhere dark and quiet.", "Have no more caffeine today."}).missed(lateToBed(nights));
+        } else {
+            List<String> ways = new ArrayList<String>(Arrays.asList(tonight.ways));
+            if (minute < DONE) ways.add(0, "If you are tired now, rest for ten minutes with your eyes closed, without falling asleep.");
+            s = new Star(tonight.goal, tonight.why + " The ring often misses naps under 45 minutes. If you had one, mark it here.", tonight.week, tonight.urgent, ways.toArray(new String[0]))
+                    .missed("Missed: today's nap. It is too late for one now, so going to bed on time is the next best thing.");
+        }
+        s.times = tonight.times;
+        return s;
+    }
+
     public static Star lastNight(List<Night> nights, Star tonight) {
+        return lastNight(nights, tonight, false);
+    }
+
+    /** The sleep goal of the morning is what last night asks for; from noon it is about tonight again. */
+    public static Star lastNight(List<Night> nights, Star tonight, boolean napped) {
         if (nights.isEmpty()) return tonight;
         Night n = nights.get(0);
         if (n.age != 0) return new Star("Sync your ring to see last night", "Your newest recorded night is " + days(n.age) + " old. From noon this shows tonight's bedtime.", tonight.week, tonight.urgent);
         String light = "Get ten minutes of daylight soon. It sets your body clock for tonight.";
         boolean enough = n.slept() >= SLEEP_NEED;
+        int nap = wantsNap(nights, tonight, napped);
         String why = "You were in bed from " + clock(n.bed) + " to " + clock(n.wake) + (n.extra > 0 ? " and slept " + hm(n.extra) + " more in naps" : "") + ". "
-                + (enough ? "That covers the 7h 30m you need. " : "That is " + hm(SLEEP_NEED - n.slept()) + " less than you need. ") + "From noon this shows tonight's bedtime.";
-        int nap = tonight.times == null ? 960 : tonight.times[0] + 1440 - NAP_BEFORE;
-        boolean rest = n.slept() < 420 && nap > NOON;
+                + (enough ? "That covers the 7h 30m you need. " : "That is " + hm(SLEEP_NEED - n.slept()) + " less than you need.") + (nap > 0 ? "" : enough ? "From noon this shows tonight's bedtime." : " From noon this shows tonight's bedtime.");
+        boolean rest = nap > 0;
         return new Star(rest ? "Take a 20 minute nap before " + clock(nap) : "Get ten minutes of daylight this morning", "You slept " + hm(n.slept()) + ". " + why, tonight.week, tonight.urgent,
-                rest ? new String[] {"Set an alarm for 25 minutes, so you do not sink into deep sleep.", light, "Have your caffeine in the morning only."}
-                        : new String[] {"Walk outside for ten minutes, without sunglasses.", "Get up at the same time tomorrow."});
+                rest ? new String[] {NAP_WAY, light, "Have your caffeine in the morning only."}
+                        : new String[] {"Walk outside for ten minutes, without sunglasses.", "Get up at the same time tomorrow."}).missed(lateToBed(nights));
     }
 
     /** After 8 pm readiness and body are about the wind down. A missing night still asks for the ring. */
@@ -362,7 +418,8 @@ public final class NorthStar {
         }
         String week = avg < STEP_GOAL - 500 ? "Bring your average to " + whole(stepTarget(avg + 500)) + " a day. A 10 minute walk is about 1,000 steps."
                 : "Keep your average above 8,000 and make one of the walks brisk.";
-        return new Star(text, why, week, avg < 4000 ? 2 : avg < 7000 ? 1 : 0).done(left <= 0 ? "done today" : "");
+        return new Star(text, why, week, avg < 4000 ? 2 : avg < 7000 ? 1 : 0).done(left <= 0 ? "done today" : "")
+                .missed(left > 0 && have > 0 && minute >= DONE ? "Missed: today's goal of " + whole(goal) + " steps. You got to " + whole(have) + "." : "");
     }
 
     /** {@code drinks}: {days ago, minute of the day, mg} of the last seven days. */
@@ -758,6 +815,7 @@ public final class NorthStar {
         public String goal, why, week;
         public int level;
         public String[] ways;
+        public String missed = "";
     }
 
     /** Only links with studies behind them, worded as "can" and "may": cause, effect, weight, words. */
@@ -1017,6 +1075,7 @@ public final class NorthStar {
             // with a cause of short sleep beside it, the week is about that cause
             Star star = t.level == UNKNOWN || stars[lead] == null ? RECORD[lead] : stars[lead], after = t.level != UNKNOWN && lead == SLEEP && g.length > 1 && stars[g[1]] != null ? stars[g[1]] : star;
             t.goal = star.goal;
+            t.missed = star.missed;
             t.ways = star.ways;
             t.week = after.week;
             t.why = star.why;

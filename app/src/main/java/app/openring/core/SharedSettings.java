@@ -27,9 +27,10 @@ public final class SharedSettings {
         KEYS.put("goal", new int[] {0, 4});
         KEYS.put("low_bp", new int[] {0, 1});
         KEYS.put("bed_lead", new int[] {0, 120}); // minutes from the bedtime reminder to the bedtime goal
-        // the day marked as without training or more caffeine, as days since 1970
+        // the day marked as without training, without more caffeine, or with a nap, as days since 1970
         KEYS.put("rest_day", new int[] {0, 60000});
         KEYS.put("no_coffee", new int[] {0, 60000});
+        KEYS.put("napped", new int[] {0, 60000});
         for (String[] s : WatchSettings.ALL) KEYS.put(s[0], new int[] {Integer.parseInt(s[4]), Integer.parseInt(s[5])});
     }
     private static final Pattern PAIR = Pattern.compile("\"(\\w+)\"\\s*:\\s*\\[\\s*(\\d{1,6})\\s*,\\s*(\\d{1,12})(?:\\.\\d+)?\\s*\\]");

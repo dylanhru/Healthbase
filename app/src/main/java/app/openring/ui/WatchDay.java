@@ -59,7 +59,7 @@ public final class WatchDay {
         if (f != null) {
             NorthStar.Star train = Facts.train(plan, d.workouts, today, z);
             put(o, "score", NorthStar.overall(NorthStar.scores(f.week(c))));
-            for (NorthStar.Top t : f.overview(c, train)) star(stars, "", t.goal, t.why, t.about[0]);
+            for (NorthStar.Top t : f.overview(c, train)) star(stars, "", t.goal, (t.missed + " " + t.why).trim(), t.about[0]);
             star(stars, "Food", f.food(c), NorthStar.FOOD);
             star(stars, "Sleep", f.sleepNow, NorthStar.SLEEP);
             star(stars, "Caffeine", f.caffeine, NorthStar.CAFFEINE);
@@ -143,7 +143,7 @@ public final class WatchDay {
     }
 
     private static void star(JSONArray to, String name, NorthStar.Star s, int about) {
-        if (s != null) star(to, name, s.goal, s.why, about);
+        if (s != null) star(to, name, s.goal, (s.missed + " " + s.why).trim(), about);
     }
 
     private static void star(JSONArray to, String name, String goal, String why, int about) {

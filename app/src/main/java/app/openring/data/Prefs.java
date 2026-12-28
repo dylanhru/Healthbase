@@ -80,6 +80,8 @@ public final class Prefs {
     /** The day (since 1970) marked as without training, or without more caffeine; 0 when none is. */
     public int restDay() { return sp.getInt("rest_day", 0); }
     public void setRestDay(int day) { sp.edit().putInt("rest_day", day).apply(); }
+    public int napped() { return sp.getInt("napped", 0); }
+    public void setNapped(int day) { sp.edit().putInt("napped", day).apply(); }
     public int noCoffee() { return sp.getInt("no_coffee", 0); }
     public void setNoCoffee(int day) { sp.edit().putInt("no_coffee", day).apply(); }
     public boolean sleepSounds() { return sp.getBoolean("sleep_sounds", true); }
