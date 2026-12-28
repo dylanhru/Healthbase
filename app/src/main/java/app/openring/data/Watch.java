@@ -30,7 +30,7 @@ public final class Watch {
     public static JSONObject live(Context c) {
         if (Prefs.of(c).demo()) return demoLive(System.currentTimeMillis() / 60000 * 60);
         JSONObject o = Json.parse(AutoExport.read(c, LIVE));
-        return o == null ? new JSONObject() : o;
+        return WatchLink.withHeart(c, o == null ? new JSONObject() : o);
     }
 
     private static JSONObject demoLive(long now) {

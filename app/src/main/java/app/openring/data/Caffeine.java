@@ -56,6 +56,39 @@ public final class Caffeine {
         Prefs.of(c).setNoCoffee(0); // so it was not the last one after all
     }
 
+    /** Adds a drink taken at this time, in its place in the log, and returns its line. */
+    static synchronized String addAt(Context c, long at, int mg, String note) {
+        String line = at + "|" + mg + "|" + note.replace('|', ' ').replace('\n', ' ');
+        java.util.List<String> log = new java.util.ArrayList<String>();
+        for (String l : sp(c).getString(KEY, "").split("\n")) if (!l.isEmpty()) log.add(l);
+        int i = log.size();
+        while (i > 0 && time(log.get(i - 1)) > at) i--;
+        log.add(i, line);
+        sp(c).edit().putString(KEY, String.join("\n", log)).commit();
+        if (today(at)) Prefs.of(c).setNoCoffee(0);
+        return line;
+    }
+
+    /** Takes one drink of this phone's log out again. */
+    static synchronized boolean remove(Context c, String line) {
+        java.util.List<String> log = new java.util.ArrayList<String>(java.util.Arrays.asList(sp(c).getString(KEY, "").split("\n")));
+        if (!log.remove(line)) return false;
+        sp(c).edit().putString(KEY, String.join("\n", log)).commit();
+        return true;
+    }
+
+    private static long time(String line) {
+        try {
+            return Long.parseLong(line.split("\\|", 2)[0]);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    static boolean today(long at) {
+        return at >= dayStart(Instant.now(), ZoneId.systemDefault());
+    }
+
     /** Removes the newest entry; returns false when there is none. */
     public static synchronized boolean undo(Context c) {
         String cur = sp(c).getString(KEY, "");

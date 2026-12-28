@@ -223,6 +223,12 @@ public final class SettingsActivity extends Activity implements RingManager.List
         ring.addView(sw, swl);
         add(RING, ring, "oura bluetooth connect battery background sync serial");
 
+        // ---- the app on the watch ----
+        watchCard = Ui.card(this);
+        WatchCard.link(this, watchCard);
+        add(WATCH, watchCard, "pixel watch wear bluetooth connect pair");
+        for (int g = 0; g < app.openring.core.WatchSettings.GROUPS.length; g++) add(WATCH, WatchCard.group(this, g), "watch wrist notification alert buzz vibration microphone voice dictation");
+
         // ---- profile ----
         LinearLayout prof = Ui.card(this);
         prof.addView(Ui.caption(this, "Profile and goals"));
@@ -497,8 +503,8 @@ public final class SettingsActivity extends Activity implements RingManager.List
         scrollToSection();
     }
 
-    private static final String APP = "App", RING = "Ring", PROFILE = "Profile", SLEEP = "Sleep", SCREEN = "Screen time", GAMES = "Games", DATA = "Backup and data";
-    private static final String[] AREAS = {APP, RING, PROFILE, SLEEP, SCREEN, GAMES, DATA};
+    private static final String APP = "App", RING = "Ring", WATCH = "Watch", PROFILE = "Profile", SLEEP = "Sleep", SCREEN = "Screen time", GAMES = "Games", DATA = "Backup and data";
+    private static final String[] AREAS = {APP, RING, WATCH, PROFILE, SLEEP, SCREEN, GAMES, DATA};
     /** The area that shows, and what is typed into the search. Both stay when the page is built again. */
     private String area = APP, typed = "";
     private EditText search;
@@ -818,7 +824,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
     }
 
     /** Opens at a card when started with the extra {@code section} ("stages", "screen" or "games"), used by the screen test. */
-    private LinearLayout morningsCard;
+    private LinearLayout morningsCard, watchCard;
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
@@ -890,6 +896,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
     @Override
     protected void onRestart() {
         super.onRestart();
+        if (watchCard != null) WatchCard.link(this, watchCard);
         if (bedCard != null) fillBed(bedCard); // back from Android's page for notifications
     }
 
@@ -946,7 +953,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
 
     void scrollToSection() {
         String section = getIntent().getStringExtra("section");
-        final View card = "stages".equals(section) ? stagesCard : "screen".equals(section) ? screenCard : "games".equals(section) ? gamesCard : "calendar".equals(section) ? morningsCard : "bed".equals(section) ? bedCard : null;
+        final View card = "stages".equals(section) ? stagesCard : "screen".equals(section) ? screenCard : "games".equals(section) ? gamesCard : "calendar".equals(section) ? morningsCard : "bed".equals(section) ? bedCard : "watch".equals(section) ? watchCard : null;
         if (card == null) return;
         for (Found f : cards) if (f.card == card) area = f.area;
         areaChips();

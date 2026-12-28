@@ -45,6 +45,22 @@ public final class Pressures {
         keep(c, log);
     }
 
+    /** Adds a reading and returns the time it is stored under. */
+    static synchronized long addAt(Context c, long at, double[] reading) {
+        List<double[]> log = own(c);
+        double free = BloodPressure.free(log, at);
+        add(c, at, reading);
+        return (long) free;
+    }
+
+    static synchronized boolean remove(Context c, long at) {
+        List<double[]> log = own(c);
+        boolean any = false;
+        for (int i = log.size() - 1; i >= 0; i--) if ((long) log.get(i)[0] == at) any |= log.remove(i) != null;
+        if (any) keep(c, log);
+        return any;
+    }
+
     /** Takes back what was entered last on this phone. */
     public static synchronized void undo(Context c) {
         List<double[]> log = own(c);

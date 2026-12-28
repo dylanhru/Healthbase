@@ -48,6 +48,24 @@ public final class Weights {
         if (newest) p.setProfile(p.age(), p.sex(), (int) Math.round(kg), p.heightCm(), p.targetKcal());
     }
 
+    /** Adds a weight measured at this time and returns the time it is stored under. */
+    static synchronized long addAt(Context c, long at, double kg) {
+        List<double[]> log = own(c);
+        double free = app.openring.core.analysis.BloodPressure.free(log, at);
+        log.add(new double[] {free, kg});
+        sp(c).edit().putString(KEY, BodyWeight.toCsv(log, ZoneId.systemDefault())).commit();
+        load(c); // the newest one also goes into the profile
+        return (long) free;
+    }
+
+    static synchronized boolean remove(Context c, long at) {
+        List<double[]> log = own(c);
+        boolean any = false;
+        for (int i = log.size() - 1; i >= 0; i--) if ((long) log.get(i)[0] == at) any |= log.remove(i) != null;
+        if (any) sp(c).edit().putString(KEY, BodyWeight.toCsv(log, ZoneId.systemDefault())).commit();
+        return any;
+    }
+
     /** Takes back what was entered last on this phone; false when there is nothing. */
     public static synchronized boolean undo(Context c) {
         List<double[]> log = own(c);

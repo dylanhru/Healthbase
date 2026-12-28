@@ -62,6 +62,15 @@ public final class Food {
         sp(c).edit().putString(KEY, FoodLog.apart(sp(c).getString(KEY, ""), notes, System.currentTimeMillis() / 1000)).apply();
     }
 
+    /** Adds a note eaten at this time and returns its id, or null when there was nothing in it. */
+    static synchronized String addAt(Context c, long millis, String said) {
+        if (FoodLog.clean(said).isEmpty()) return null;
+        if (Caffeine.today(millis / 1000) && !app.openring.core.analysis.CaffeineLog.inWords(said).isEmpty()) Prefs.of(c).setNoCoffee(0);
+        String own = FoodLog.add(sp(c).getString(KEY, ""), millis, said);
+        sp(c).edit().putString(KEY, own).commit();
+        return FoodLog.newest(own);
+    }
+
     public static synchronized void add(Context c, String said) {
         if (!app.openring.core.analysis.CaffeineLog.inWords(said).isEmpty()) Prefs.of(c).setNoCoffee(0);
         sp(c).edit().putString(KEY, FoodLog.add(sp(c).getString(KEY, ""), System.currentTimeMillis(), said)).apply();

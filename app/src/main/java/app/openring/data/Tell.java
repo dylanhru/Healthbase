@@ -34,7 +34,16 @@ public final class Tell {
     }
 
     public static synchronized void add(Context c, String said) {
-        sp(c).edit().putString(KEY, TellLog.add(sp(c).getString(KEY, ""), System.currentTimeMillis(), said)).apply();
+        addAt(c, System.currentTimeMillis(), said);
+    }
+
+    /** Adds a note said at this time and returns its id, or null when there was nothing in it. */
+    public static synchronized String addAt(Context c, long millis, String said) {
+        if (TellLog.clean(said).isEmpty()) return null;
+        String own = TellLog.add(sp(c).getString(KEY, ""), millis, said);
+        sp(c).edit().putString(KEY, own).commit();
+        String line = own.substring(own.lastIndexOf('\n') + 1);
+        return line.substring(0, line.indexOf('|'));
     }
 
     /** Healthbase deletes everything it logged from this note. */

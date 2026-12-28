@@ -77,6 +77,20 @@ public final class Facts {
         return out;
     }
 
+    /** Steps so far today and the target, NaN when unknown. */
+    public double stepsNow = Double.NaN, stepGoal = Double.NaN;
+
+    /** The last minute of the day for caffeine, -1 without a bedtime goal. */
+    public int coffeeUntil() {
+        return bed == null ? -1 : Math.floorMod(bed.goal - NorthStar.CAFFEINE_HOURS * 60, 1440);
+    }
+
+    /** {grams of fibre today, the target}, read fresh. */
+    public double[] fibreToday(Context c) {
+        signs(c);
+        return new double[] {diet.fibreNow, diet.fibre};
+    }
+
     /** {average of the complete days or NaN, the target}. */
     /** How an earlier day of eating went, from that day's meals only. */
     public List<String> foodDay(List<double[]> meals, double grams) {
@@ -317,6 +331,8 @@ public final class Facts {
             s.steps = 0;
             for (int v : steps) s.steps += v / (double) steps.size();
         }
+        f.stepsNow = sofar;
+        if (!steps.isEmpty()) f.stepGoal = NorthStar.stepTarget(s.steps);
         f.activity = NorthStar.activity(Double.isNaN(sofar) ? 0 : (int) sofar, steps, minute);
         f.coverage = NorthStar.coverage(haveNights, haveSteps);
 

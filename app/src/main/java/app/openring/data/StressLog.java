@@ -56,6 +56,23 @@ public final class StressLog {
         sp(c).edit().putString(KEY, Stress.toCsv(log, ZoneId.systemDefault())).apply();
     }
 
+    static synchronized void addAt(Context c, long at, int level) {
+        List<long[]> log = own(c);
+        log.add(new long[] {at, level});
+        sp(c).edit().putString(KEY, Stress.toCsv(log, ZoneId.systemDefault())).commit();
+    }
+
+    static synchronized boolean remove(Context c, long at, int level) {
+        List<long[]> log = own(c);
+        for (int i = log.size() - 1; i >= 0; i--) {
+            if (log.get(i)[0] != at || log.get(i)[1] != level) continue;
+            log.remove(i);
+            sp(c).edit().putString(KEY, Stress.toCsv(log, ZoneId.systemDefault())).commit();
+            return true;
+        }
+        return false;
+    }
+
     public static void csv(Context c, OutputStream os) throws IOException {
         os.write(Stress.toCsv(own(c), ZoneId.systemDefault()).getBytes(StandardCharsets.UTF_8));
     }

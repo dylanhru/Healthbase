@@ -218,9 +218,9 @@ public final class Pages {
         return box;
     }
 
-    private static final String[] DRINKS = {"Double espresso", "Pre-workout"};
-    private static final String PRE = "Bulk Nutrients Pre Workout 101, 1 serve (13.2 g)";
-    private static final int[] MG = {126, 272};
+    static final String[] DRINKS = {"Double espresso", "Pre-workout"};
+    static final String PRE = "Bulk Nutrients Pre Workout 101, 1 serve (13.2 g)";
+    static final int[] MG = {126, 272};
 
     /** The drinks as a list to choose from. */
     static void logDrink(final Context c, final Nav nav) {

@@ -56,6 +56,21 @@ public final class Workouts {
         store(c, log);
     }
 
+    /** The sets of one exercise done so far, as the watch counts them; none takes the exercise out of that day again. */
+    static synchronized void put(Context c, long at, String session, String exercise, int[] sets, double kg) {
+        ZoneId z = ZoneId.systemDefault();
+        LocalDate day = java.time.Instant.ofEpochSecond(at).atZone(z).toLocalDate();
+        for (Training.Entry e : load(c)) {
+            if (!e.mac || !e.session.equals(session) || !e.exercise.equals(exercise) || !Training.day(e, z).equals(day)) continue;
+            change(c, e, sets, kg); // logged on the Mac first
+            return;
+        }
+        List<Training.Entry> log = own(c);
+        if (sets == null) Training.remove(log, session, exercise, day, z);
+        else Training.add(log, at, session, exercise, sets, kg, z);
+        store(c, log);
+    }
+
     /** Changes a logged exercise of any day, or deletes it when {@code sets} is null. One from the Mac is changed there too. */
     public static synchronized void change(Context c, Training.Entry e, int[] sets, double kg) {
         ZoneId z = ZoneId.systemDefault();

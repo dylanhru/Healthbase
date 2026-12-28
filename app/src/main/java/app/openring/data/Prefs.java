@@ -71,6 +71,9 @@ public final class Prefs {
     /** Ids of the calendars that count, or null for each account's own. */
     public String morningCalendars() { return sp.getString("morning_calendars", null); }
     public void setMorningCalendars(String ids) { sp.edit().putString("morning_calendars", ids).apply(); }
+    /** One of {@link app.openring.core.WatchSettings}. */
+    public int watchSet(String key) { return sp.getInt(key, app.openring.core.WatchSettings.start(key)); }
+    public void setWatchSet(String key, int v) { sp.edit().putInt(key, v).apply(); }
     /** Tends to have low blood pressure: changes the advice around training and meals. */
     public boolean lowBp() { return sp.getBoolean("low_bp", false); }
     public void setLowBp(boolean b) { sp.edit().putBoolean("low_bp", b).apply(); }
