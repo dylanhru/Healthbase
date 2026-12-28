@@ -45,7 +45,7 @@ public final class Pages {
         void redraw();
     }
 
-    public static final int TODAY = 0, SLEEP = 1, READINESS = 2, ACTIVITY = 3, BODY = 4, SCREEN = 5, COMBINED = 6, CAFFEINE = 7, LIVE = 8, TRAIN = 9, FOOD = 10;
+    public static final int TODAY = 0, SLEEP = 1, READINESS = 2, ACTIVITY = 3, BODY = 4, SCREEN = 5, COMBINED = 6, CAFFEINE = 7, LIVE = 8, TRAIN = 9, FOOD = 10, FEEDBACK = 11;
 
     // ======================================================================== COMBINED
 

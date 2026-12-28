@@ -17,8 +17,8 @@ import app.openring.core.analysis.TellLog;
 public final class Tell {
     private Tell() {}
 
-    public static final String CSV = "open-ring-tell.csv", FROM_MAC = "healthbase-told.txt";
-    private static final String KEY = "log", MAC_KEY = "mac";
+    public static final String CSV = "open-ring-tell.csv", FROM_MAC = "healthbase-told.txt", FEED = "healthbase-feedback.txt";
+    private static final String KEY = "log", MAC_KEY = "mac", FEED_KEY = "feed";
 
     private static SharedPreferences sp(Context c) {
         return c.getApplicationContext().getSharedPreferences("openring_tell", Context.MODE_PRIVATE);
@@ -29,6 +29,8 @@ public final class Tell {
         if (Prefs.of(c).demo()) return;
         String mac = AutoExport.read(c, FROM_MAC);
         if (mac != null && mac.startsWith(TellLog.HEAD)) sp(c).edit().putString(MAC_KEY, mac).apply();
+        String feed = AutoExport.read(c, FEED);
+        if (feed != null && feed.startsWith(TellLog.FEED_HEAD)) sp(c).edit().putString(FEED_KEY, feed).apply();
     }
 
     public static synchronized void add(Context c, String said) {
@@ -49,6 +51,16 @@ public final class Tell {
             return TellLog.notes(both, TellLog.HEAD + "\n" + both.substring(both.lastIndexOf('\n') + 1).split("\\|")[0] + "|done|Feedback on the app: Make the sleep page shorter|\n" + own.substring(0, own.indexOf('|')) + "|done|Coffee and two eggs, 8:00 AM; Weight 74 kg, 8:00 AM; Dip: 8, 8, 8|");
         }
         return TellLog.notes(sp(c).getString(KEY, ""), sp(c).getString(MAC_KEY, null));
+    }
+
+    /** The rows of the Feedback page, newest first. */
+    public static List<TellLog.Feedback> feedback(Context c) {
+        if (Prefs.of(c).demo()) {
+            long now = System.currentTimeMillis() / 1000;
+            return TellLog.feedback(TellLog.FEED_HEAD + "\nt1|" + (now - 1800) + "|phone|open|Received|Make the sleep page shorter|Make the sleep page shorter, I only want to see last night and when to go to bed"
+                    + "\nn2|" + (now - 90000) + "|mac|done|Done, in version 1.72|Add a photo to a food note|I want to add a photo when I write down what I ate", new java.util.ArrayList<TellLog.Note>());
+        }
+        return TellLog.feedback(sp(c).getString(FEED_KEY, null), notes(c));
     }
 
     static void csv(Context c, OutputStream os) throws IOException {

@@ -36,6 +36,44 @@ public final class TellLog {
         }
     }
 
+    public static final String FEED_HEAD = "healthbase feedback 1";
+
+    /** One row of the Feedback page. */
+    public static final class Feedback {
+        /** State: wait, open or done; status is the same in words. */
+        public String id, state, status, title, said;
+        /** Epoch seconds. */
+        public long at;
+    }
+
+    /** Healthbase's list, "id|time|source|state|status|title|words", and the notes here it has not sorted: any of them may be feedback. Newest first. */
+    public static List<Feedback> feedback(String feed, List<Note> notes) {
+        List<Feedback> out = new ArrayList<Feedback>();
+        if (feed != null && feed.startsWith(FEED_HEAD)) for (String line : feed.split("\\r?\\n")) {
+            String[] p = line.split("\\|", -1);
+            if (p.length == 7 && p[1].matches("\\d{1,12}")) out.add(row(p[0], Long.parseLong(p[1]), p[3], p[4], p[5], p[6]));
+        }
+        for (Note n : notes) if (!n.done) out.add(row(n.id, n.at, "wait", "Waiting for your Mac", "", n.said));
+        Collections.sort(out, new java.util.Comparator<Feedback>() {
+            @Override
+            public int compare(Feedback a, Feedback b) {
+                return Long.compare(b.at, a.at);
+            }
+        });
+        return out;
+    }
+
+    private static Feedback row(String id, long at, String state, String status, String title, String said) {
+        Feedback f = new Feedback();
+        f.id = id;
+        f.at = at;
+        f.state = state;
+        f.status = status;
+        f.title = title;
+        f.said = said;
+        return f;
+    }
+
     /** Adds a note; what is older than two weeks was sorted long ago and is dropped here. */
     public static String add(String own, long millis, String said) {
         String s = clean(said);

@@ -54,11 +54,11 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private boolean autoDate = true;
 
     private static final int[] ICONS = {R.drawable.ic_home, R.drawable.ic_sleep, R.drawable.ic_readiness, R.drawable.ic_activity, R.drawable.ic_heart, R.drawable.ic_screen, R.drawable.ic_combined,
-            R.drawable.ic_caffeine, R.drawable.ic_live, R.drawable.ic_train, R.drawable.ic_food};
-    private static final String[] LABELS = {"Overview", "Sleep", "Ready", "Activity", "Body", "Screen Time", "All", "Caffeine", "Live data", "Train", "Food"};
-    private static final int[] COLORS = {Ui.TEXT, Ui.SLEEP, Ui.READY, Ui.ACTIVE, Ui.HEART, Ui.OXY, Ui.TEXT, Pages.CAFFEINE_COLOR, Ui.HEART, TrainPage.COLOR, FoodPage.COLOR};
+            R.drawable.ic_caffeine, R.drawable.ic_live, R.drawable.ic_train, R.drawable.ic_food, R.drawable.ic_feedback};
+    private static final String[] LABELS = {"Overview", "Sleep", "Ready", "Activity", "Body", "Screen Time", "All", "Caffeine", "Live data", "Train", "Food", "Feedback"};
+    private static final int[] COLORS = {Ui.TEXT, Ui.SLEEP, Ui.READY, Ui.ACTIVE, Ui.HEART, Ui.OXY, Ui.TEXT, Pages.CAFFEINE_COLOR, Ui.HEART, TrainPage.COLOR, FoodPage.COLOR, FeedbackPage.COLOR};
     /** The order they are shown in: the footer first, then the More sheet; the numbers stay because the screen test opens tabs by them. */
-    private static final int[] ORDER = {Pages.TODAY, Pages.TRAIN, Pages.FOOD, Pages.SLEEP, Pages.LIVE, Pages.CAFFEINE, Pages.READINESS, Pages.ACTIVITY, Pages.BODY, Pages.SCREEN, Pages.COMBINED};
+    private static final int[] ORDER = {Pages.TODAY, Pages.TRAIN, Pages.FOOD, Pages.SLEEP, Pages.LIVE, Pages.CAFFEINE, Pages.READINESS, Pages.ACTIVITY, Pages.BODY, Pages.SCREEN, Pages.COMBINED, Pages.FEEDBACK};
     /** How many of them have their own place in the footer; the rest are listed in the More sheet. */
     private static final int FOOTER_TABS = 4;
 
@@ -122,8 +122,8 @@ public final class MainActivity extends Activity implements RingManager.Listener
         pageLabel.setGravity(Gravity.CENTER);
         pageLabel.setSingleLine(true);
         titles.addView(pageLabel, Ui.matchWrap());
-        LinearLayout days = Ui.hbox(this);
-        days.setGravity(Gravity.CENTER);
+        LinearLayout dates = Ui.hbox(this);
+        dates.setGravity(Gravity.CENTER);
         dateLabel = Ui.text(this, "", 13, Ui.TEXT_2, Ui.REGULAR);
         dateLabel.setSingleLine(true);
         dateLabel.setPadding(Ui.dp(this, 8), Ui.dp(this, 5), Ui.dp(this, 8), Ui.dp(this, 5));
@@ -141,7 +141,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 });
             }
         });
-        days.addView(dateLabel);
+        dates.addView(dateLabel);
         toToday = Ui.text(this, "Today", 12, Ui.OXY, Ui.MEDIUM);
         toToday.setPadding(Ui.dp(this, 10), Ui.dp(this, 5), Ui.dp(this, 10), Ui.dp(this, 5));
         toToday.setBackground(Ui.rounded(Ui.alpha(Ui.OXY, 0.16f), Ui.dp(this, 13)));
@@ -152,8 +152,8 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 toToday();
             }
         });
-        days.addView(toToday);
-        titles.addView(days, Ui.matchWrap());
+        dates.addView(toToday);
+        titles.addView(dates, Ui.matchWrap());
         header.addView(titles, Ui.weight(1));
         header.addView(after = (ImageView) iconButton(R.drawable.ic_chevron_right, new View.OnClickListener() {
             @Override
@@ -201,7 +201,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
 
             @Override
             public boolean can(int by) {
-                return subPage() == null && (by < 0 || date.isBefore(LocalDate.now()));
+                return dated() && (by < 0 || date.isBefore(LocalDate.now()));
             }
         });
         frame.addView(days, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -649,6 +649,11 @@ public final class MainActivity extends Activity implements RingManager.Listener
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
 
+    /** Whether the open page belongs to a day. */
+    private boolean dated() {
+        return subPage() == null && tab != Pages.FEEDBACK;
+    }
+
     /** The name of an open page inside a tab, null on the tab itself. */
     private String subPage() {
         return tab == Pages.TRAIN ? TrainPage.title() : null;
@@ -657,20 +662,21 @@ public final class MainActivity extends Activity implements RingManager.Listener
     /** Back and forward between pages, then the date with its arrows or the name of the page inside a tab. */
     private void header() {
         String sub = subPage();
+        boolean dated = dated();
         pageLabel.setText(sub == null ? LABELS[tab] : sub);
         dateLabel.setText(dateTitle(date) + " \u25be");
         dateLabel.setContentDescription(dateTitle(date) + ", choose a day");
-        dateLabel.setVisibility(sub == null ? View.VISIBLE : View.GONE);
-        toToday.setVisibility(sub == null && !date.equals(LocalDate.now()) ? View.VISIBLE : View.GONE);
+        dateLabel.setVisibility(dated ? View.VISIBLE : View.GONE);
+        toToday.setVisibility(dated && !date.equals(LocalDate.now()) ? View.VISIBLE : View.GONE);
         before.setContentDescription("Day before");
-        before.setVisibility(sub == null ? View.VISIBLE : View.GONE);
+        before.setVisibility(dated ? View.VISIBLE : View.GONE);
         boolean older = trail.older() || sub != null, newer = trail.newer();
         back.setAlpha(older ? 1 : 0.3f);
         back.setEnabled(older);
         forward.setAlpha(newer ? 1 : 0.3f);
         forward.setEnabled(newer);
         after.setContentDescription("Day after");
-        after.setVisibility(sub == null ? View.VISIBLE : View.GONE);
+        after.setVisibility(dated ? View.VISIBLE : View.GONE);
     }
 
     static String dateTitle(LocalDate d) {
@@ -709,6 +715,9 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 break;
             case Pages.FOOD:
                 content = FoodPage.build(this, this, data.facts, date);
+                break;
+            case Pages.FEEDBACK:
+                content = FeedbackPage.build(this, this);
                 break;
             case Pages.LIVE:
                 content = LivePage.build(this, data, this, syncLine());
@@ -910,6 +919,13 @@ public final class MainActivity extends Activity implements RingManager.Listener
                         Pages.logDrink(MainActivity.this, me);
                     }
                 });
+            case Pages.FEEDBACK:
+                return new TrainPage.Act(R.drawable.ic_add, "Give feedback", FeedbackPage.COLOR, null, new Runnable() {
+                    @Override
+                    public void run() {
+                        TellCard.open(MainActivity.this, me);
+                    }
+                });
             case Pages.FOOD:
                 return new TrainPage.Act(R.drawable.ic_add, "Log food", FoodPage.COLOR, null, new Runnable() {
                     @Override
@@ -1020,7 +1036,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         app.openring.data.Facts f = data.facts;
         if (f == null || tab == Pages.TRAIN) return out;
         if (tab != Pages.TODAY) {
-            NorthStar.Star[] of = {null, f.sleepNow, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live, null, tab == Pages.FOOD ? f.food(this) : null};
+            NorthStar.Star[] of = {null, f.sleepNow, f.ready, f.activity, f.body, f.screen, f.coverage, f.caffeine, f.live, null, tab == Pages.FOOD ? f.food(this) : null, null};
             if (tab == Pages.FOOD && !FoodPage.isToday(date)) return out; // the goal belongs to today
             if (of[tab] != null) out.add(Cards.north(this, of[tab], of[tab].week, COLORS[tab], tab == Pages.CAFFEINE ? Cards.markButton(this, this, false) : tab == Pages.FOOD ? FoodPage.eating(this, f.eating(this)) : tab == Pages.SLEEP ? calendarButton() : null));
             return out;
