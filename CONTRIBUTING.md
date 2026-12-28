@@ -1,11 +1,12 @@
 # Contributing
 
-Healthbase is a personal project. Bug reports, ideas and pull requests are welcome, but there is no promise that they
-fit in.
+Healthbase is a personal project. Pull requests are welcome, but there is no promise that they fit in.
 
 ## Reporting a problem or an idea
 
-* Use the issue templates (bug or idea).
+GitHub issues are switched off on this repository at the moment, so describe the problem or idea in a pull request. If
+issues are open when you read this, use the templates (bug or idea).
+
 * For problems with the ring, attach the **Data check** (Settings, App, *Data check and log*, copy).
   It holds counts and dates only. **Never post raw events, databases or screenshots of your own data**:
   that is health data. Demo mode is fine.

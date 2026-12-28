@@ -93,8 +93,7 @@ official Oura app during syncs; the ring accepts only one Bluetooth link.
 
 Open Settings, App, **Data check and log**. It follows your data from the ring to the screen and shows the
 step where it stops, with a hint what to do. *Repair* dates and analyses everything already stored again.
-The data check contains no health values, so you can paste it into a
-[bug report](https://github.com/dylanhru/OpenRing/issues/new/choose).
+The data check contains no health values, so it is safe to share.
 </details>
 
 ## Your data
