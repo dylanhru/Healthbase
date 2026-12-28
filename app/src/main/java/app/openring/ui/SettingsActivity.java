@@ -69,6 +69,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         root.setPadding(p, Ui.dp(this, 8), p, p);
         s.addView(root);
         setContentView(s);
+        Dictation.over(this);
         build();
     }
 
@@ -153,6 +154,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
             });
             root.addView(demo);
             add(APP, updatesCard(), "version new release download");
+            add(APP, speakCard(), "microphone dictate voice tile quick settings shortcut");
             stagesCard = stageDetailCard(p);
             add(SLEEP, stagesCard, "rem deep light stages night");
             morningsCard = Ui.card(this);
@@ -178,6 +180,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         // ---- updates ----
         LinearLayout updates = updatesCard();
         add(APP, updates, "version new release download");
+        add(APP, speakCard(), "microphone dictate voice tile quick settings shortcut");
 
         // ---- ring ----
         LinearLayout ring = Ui.card(this);
@@ -814,6 +817,23 @@ public final class SettingsActivity extends Activity implements RingManager.List
         return col;
     }
 
+    /** The microphone without opening the app first. */
+    private LinearLayout speakCard() {
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.caption(this, "Speak from anywhere"));
+        card.addView(Ui.body(this, "The round microphone is on every page. Outside the app, press and hold the app icon and drag Speak onto your home screen"
+                + (android.os.Build.VERSION.SDK_INT >= 33 ? ", or add it to the panel that comes down from the top of the screen." : ".")));
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            action(card, "Add Speak to the top panel", Dictation.COLOR, new Runnable() {
+                @Override
+                public void run() {
+                    SpeakTile.add(SettingsActivity.this);
+                }
+            });
+        }
+        return card;
+    }
+
     /** Small card at the top: installed version and a button that opens the releases page (issues #7, #14). */
     LinearLayout updatesCard() {
         LinearLayout card = Ui.card(this);
@@ -829,6 +849,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
+        if (code == Dictation.ASK) Dictation.answered(this, results);
         if (code == Permissions.CALENDAR && results.length > 0) morningsAnswered();
     }
 

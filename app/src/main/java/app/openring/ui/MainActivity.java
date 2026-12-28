@@ -214,9 +214,25 @@ public final class MainActivity extends Activity implements RingManager.Listener
         frame.addView(nav, np);
         fab = Ui.hbox(this);
         fab.setClipToOutline(true); // each half lights up inside the round ends
-        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 52), Gravity.BOTTOM | Gravity.END);
-        fp.setMargins(0, 0, Ui.dp(this, 16), Ui.dp(this, 88));
-        frame.addView(fab, fp);
+        dock = Ui.hbox(this);
+        dock.setGravity(Gravity.CENTER_VERTICAL);
+        dock.setClipChildren(false);
+        dock.setClipToPadding(false);
+        dock.addView(fab, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 52)));
+        ImageView mic = Dictation.button(this, 60);
+        mic.setElevation(Ui.dp(this, 10));
+        mic.setContentDescription("Speak");
+        mic.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                TellCard.open(MainActivity.this, MainActivity.this, true);
+            }
+        });
+        ((LinearLayout.LayoutParams) mic.getLayoutParams()).leftMargin = Ui.dp(this, 10);
+        dock.addView(mic);
+        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
+        fp.setMargins(0, 0, Ui.dp(this, 16), Ui.dp(this, 84));
+        frame.addView(dock, fp);
         footer();
         scroll.getViewTreeObserver().addOnScrollChangedListener(new android.view.ViewTreeObserver.OnScrollChangedListener() {
             @Override
@@ -234,7 +250,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 int want = frame.getRootView().getHeight() - r.bottom > Ui.dp(MainActivity.this, 160) ? View.GONE : View.VISIBLE;
                 if (nav.getVisibility() != want) {
                     nav.setVisibility(want);
-                    fab.setVisibility(want == View.VISIBLE && fab.getChildCount() > 0 ? View.VISIBLE : View.GONE);
+                    dock.setVisibility(want);
                 }
             }
         });
@@ -279,8 +295,8 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private boolean preparingDemo;
     /** Scroll position to return to while stepping through days, -1 when none is pending. */
     private int wantedY = -1;
-    /** The page's one main action, floating above the footer. */
-    private LinearLayout fab;
+    /** The page's one main action and the plus, and the row above the footer with these and the microphone. */
+    private LinearLayout fab, dock;
     /** Where the Train page was left for a page inside it, and whether one is open. */
     private int trainY;
     private boolean insideTab;
@@ -392,7 +408,13 @@ public final class MainActivity extends Activity implements RingManager.Listener
         if (i.getBooleanExtra("tell", false)) {
             i.removeExtra("tell");
             tab = Pages.TODAY;
-            TellCard.open(this, this);
+            TellCard.open(this, this, false);
+        }
+        // the shortcut, the tile and the notification button
+        if (i.getBooleanExtra("speak", false)) {
+            i.removeExtra("speak");
+            tab = Pages.TODAY;
+            TellCard.open(this, this, true);
         }
         if (i.getBooleanExtra("food", false)) {
             i.removeExtra("food");
@@ -739,7 +761,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
             ((LinearLayout) content).addView(banner, 0);
         }
         int p = Ui.dp(this, 16);
-        content.setPadding(p, Ui.dp(this, 4), p, Ui.dp(this, anything() || action() != null ? 156 : 92)); // the last card ends above the footer and the button
+        content.setPadding(p, Ui.dp(this, 4), p, Ui.dp(this, 160)); // the last card ends above the footer and the button
         // keep the reading position when stepping through days (issue #6); the new content has no
         // height yet, so scroll after layout. A short day (no data) does not lose the position.
         final int y = wantedY >= 0 ? wantedY : scroll.getScrollY();
@@ -892,13 +914,6 @@ public final class MainActivity extends Activity implements RingManager.Listener
         switch (tab) {
             case Pages.TRAIN:
                 return TrainPage.main(this, data, this);
-            case Pages.TODAY:
-                return new TrainPage.Act(R.drawable.ic_add, "Log", Ui.OXY, null, new Runnable() {
-                    @Override
-                    public void run() {
-                        logSheet();
-                    }
-                });
             case Pages.READINESS:
                 return data.stress == null ? null : new TrainPage.Act(R.drawable.ic_add, "Log stress", Ui.READY, null, new Runnable() {
                     @Override
@@ -918,13 +933,6 @@ public final class MainActivity extends Activity implements RingManager.Listener
                     @Override
                     public void run() {
                         Pages.logDrink(MainActivity.this, me);
-                    }
-                });
-            case Pages.FEEDBACK:
-                return new TrainPage.Act(R.drawable.ic_add, "Give feedback", FeedbackPage.COLOR, null, new Runnable() {
-                    @Override
-                    public void run() {
-                        TellCard.open(MainActivity.this, me);
                     }
                 });
             case Pages.FOOD:
@@ -952,13 +960,13 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private void logSheet() {
         final Pages.Nav me = this;
         java.util.List<Sheet.Item> items = new java.util.ArrayList<Sheet.Item>();
-        items.add(new Sheet.Item(R.drawable.ic_edit, TellCard.COLOR, "Tell Healthbase", "Your day, or feedback on the app", null, new Runnable() {
+        items.add(new Sheet.Item(R.drawable.ic_edit, TellCard.COLOR, "Write a note", "Your day, or feedback on the app", null, new Runnable() {
             @Override
             public void run() {
-                TellCard.open(MainActivity.this, me);
+                TellCard.open(MainActivity.this, me, false);
             }
         }));
-        items.add(new Sheet.Item(R.drawable.ic_food, FoodPage.COLOR, "Food or drink", "Write, say or photograph it", null, new Runnable() {
+        items.add(new Sheet.Item(R.drawable.ic_food, FoodPage.COLOR, "Food or drink", "Say it, write it or photograph it", null, new Runnable() {
             @Override
             public void run() {
                 FoodPage.write(MainActivity.this, me);
@@ -1331,6 +1339,10 @@ public final class MainActivity extends Activity implements RingManager.Listener
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == Dictation.ASK) {
+            Dictation.answered(this, results);
+            return;
+        }
         if (code == Permissions.CALENDAR) {
             if (results.length > 0) calendarAnswered();
             return;

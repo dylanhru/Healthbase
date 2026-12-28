@@ -126,6 +126,7 @@ public final class Main extends Activity {
             case "group": group(Integer.parseInt(a[1])); break;
             default: home();
         }
+        Look.mic(this, p, page.equals("home") ? Look.dp(this, 84) : 0, () -> talk(page.equals("food") ? "food" : "tell"));
     }
 
     // ---- home: the microphone first ----
@@ -279,7 +280,6 @@ public final class Main extends Activity {
     private void weight() {
         Look.title(p, "Weight");
         Look.Dial k = new Look.Dial(p, day.optDouble("kg", 75), .1, 25, 300, "kg");
-        Look.text(p, "Turn the crown", 12, Look.SOFT, false);
         Look.button(p, "Log it", Look.GOOD, true, () -> logged(Box.add(this, Queue.of("op", "weight", "kg", Math.round(k.value * 10) / 10.0)), "Weight logged"));
         k.requestFocus();
     }
@@ -474,7 +474,7 @@ public final class Main extends Activity {
         boolean now = Workout.bpm > 0 && System.currentTimeMillis() - Workout.bpmAt < 15000;
         Look.text(p, "Heart rate", 13, Look.SOFT, false);
         Look.text(p, now ? String.valueOf(Workout.bpm) : "--", 54, Look.HEART, true);
-        Look.text(p, now ? "beats per minute" : !Workout.canMeasure(this) ? "Allow the heart rate sensor in Settings" : Box.set(this, "w_hr") == 0 ? "Heart rate is off in the watch settings" : "Measuring\u2026 keep the watch snug", 12, Look.SOFT, false);
+        Look.text(p, now ? "beats per minute" : !Workout.canMeasure(this) ? "Allow the heart rate sensor in Settings" : Box.set(this, "w_hr") == 0 ? "Heart rate is off in the watch settings" : "Measuring\u2026", 12, Look.SOFT, false);
     }
 
     // ---- settings ----

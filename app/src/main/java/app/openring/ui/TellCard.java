@@ -32,7 +32,8 @@ final class TellCard {
     /** Seconds a note stays on the card. */
     private static final long SHOWN = 86400;
 
-    static void open(final Context c, final Pages.Nav nav) {
+    /** {@code listen}: the microphone is on at once; otherwise the keyboard opens. */
+    static void open(final Context c, final Pages.Nav nav, boolean listen) {
         if (!Prefs.of(c).demo() && Prefs.of(c).syncDir() == null) {
             Snack.show(c, Snack.WARN, "Choose a sync folder in Settings first.");
             return;
@@ -47,12 +48,17 @@ final class TellCard {
         in.setHorizontallyScrolling(false); // a long note wraps, the keyboard keeps its Done key
         Sheet.big(in);
         box.addView(in, Ui.matchWrap());
-        box.addView(Ui.gap(c, 6));
-        box.addView(Ui.text(c, Cards.MIC, 12, Ui.TEXT_3, Ui.REGULAR));
+        box.addView(Ui.gap(c, 14));
+        final Dictation ears = new Dictation(c, in);
+        box.addView(ears, Ui.matchWrap());
         final Dialog d = Sheet.form(c, box);
         final Runnable go = new Runnable() {
             @Override
             public void run() {
+                if (ears.listening()) {
+                    ears.stop(this);
+                    return;
+                }
                 String said = TellLog.clean(in.getText().toString());
                 if (said.isEmpty() || Cards.demo(c)) return;
                 Tell.add(c, said);
@@ -81,7 +87,17 @@ final class TellCard {
                 return true;
             }
         });
-        FoodPage.keyboard(d, in);
+        if (!listen) {
+            FoodPage.keyboard(d, in);
+            return;
+        }
+        d.show();
+        ears.post(new Runnable() {
+            @Override
+            public void run() {
+                ears.start();
+            }
+        });
     }
 
     private static void back(Context c, Pages.Nav nav, String id) {
@@ -103,11 +119,11 @@ final class TellCard {
         card.addView(Ui.gap(a, 6));
         card.addView(Ui.body(a, "Say what you ate, drank, weighed or trained, or what should change in the app. Your Mac sorts it."));
         card.addView(Ui.gap(a, 12));
-        TextView say = Ui.button(a, "Say or write anything", COLOR, true);
+        TextView say = Ui.button(a, "Speak", Dictation.COLOR, true);
         say.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                open(a, nav);
+                open(a, nav, true);
             }
         });
         card.addView(say, Ui.matchWrap());

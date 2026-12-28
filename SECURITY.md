@@ -10,8 +10,10 @@
     program of your choice to carry to your computer. Anybody who can read that folder can read them
   * the watch you picked in Settings, over the encrypted Bluetooth link of two paired devices
 * **The ring key** is stored encrypted with a key from the Android Keystore. A backup you save contains it, so keep backups private.
-* **Camera and microphone:** the phone app has no permission for either. The camera app takes food photos, and the copy that leaves the app
-  has no location. Dictation is done by your keyboard, or on the watch by its speech service, under their own privacy rules.
+* **Camera:** the phone app has no permission for it. The camera app takes food photos, and the copy that leaves the app has no location.
+* **Microphone:** asked for at the first tap on the round microphone, and only on while that button is red. No sound is stored. On Android 12
+  and later the phone turns speech into words itself where it can. Otherwise, and on the watch, the speech service of the device does it,
+  under its own privacy rules, and that may use the internet. Typing always works without it.
 * **Permissions asked for only when you use the feature:** calendar (morning appointments, read only), usage access (screen time),
   notifications, and on the watch the heart rate sensor.
 * **Location** is only requested on Android 11 and older, where Android requires it for Bluetooth scans; the app never reads it.
@@ -21,6 +23,8 @@ Healthbase on the Mac is not in this repository, but it receives what the sync f
 (to read the watch's data), Steam and the Hue Bridge if you connect them, and the AI you choose. That AI gets the food note, its photo and names from the
 food library, or the Tell Healthbase note with the exercise, session and drink names. It gets no ring data. You can choose a
 model that runs on the Mac, or none.
+
+Dictation on the Mac uses Apple's speech recognition on the Mac itself. The recording is deleted as soon as it was read, and no sound leaves the Mac.
 
 ## Checking a download
 Every release is built by GitHub Actions from the public source, after the tests and the privacy

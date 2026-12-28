@@ -1200,9 +1200,6 @@ final class Cards {
         return out;
     }
 
-    /** Speech goes through the keyboard, so the field stays in sight and nothing stops the speaker half way. */
-    static final String MIC = "To speak, tap the microphone on your keyboard. Pause and tap it again as often as you like.";
-
     /** A reading said, typed as a sentence or typed as numbers, and when it was taken, now unless another time is said or picked. */
     static void logPressure(final Context c, final Pages.Nav nav) {
         LinearLayout box = Ui.vbox(c);
@@ -1213,8 +1210,11 @@ final class Cards {
         final EditText words = TrainPage.field(c, "120 over 80, pulse 62, at 7 am", "", InputType.TYPE_CLASS_TEXT);
         words.setContentDescription("Your reading in words");
         box.addView(words, Ui.matchWrap());
+        box.addView(Ui.gap(c, 12));
+        box.addView(new Dictation(c, words), Ui.matchWrap());
         box.addView(Ui.gap(c, 6));
-        final TextView heard = Ui.text(c, MIC, 12, Ui.TEXT_3, Ui.REGULAR);
+        final String hint = "Both numbers, and the pulse if you like.";
+        final TextView heard = Ui.text(c, hint, 12, Ui.TEXT_3, Ui.REGULAR);
         box.addView(heard);
         box.addView(Ui.gap(c, 14));
         String[] names = {"Upper", "Lower", "Pulse"}, hints = {"120", "80", "62"}, spoken = {"Upper number, systolic", "Lower number, diastolic", "Pulse, optional"};
@@ -1271,7 +1271,7 @@ final class Cards {
             @Override
             public void afterTextChanged(android.text.Editable s) {
                 double[] r = BloodPressure.inWords(s.toString(), java.time.ZonedDateTime.now());
-                heard.setText(r != null ? "Filled in below. Check it, then save." : s.length() == 0 ? MIC : "No reading in that yet. Say both numbers, like 120 over 80.");
+                heard.setText(r != null ? "Filled in below. Check it, then save." : s.length() == 0 ? hint : "No reading in that yet. Say both numbers, like 120 over 80.");
                 if (r == null) return;
                 for (int i = 0; i < 3; i++) in[i].setText(Double.isNaN(r[i]) ? "" : Ui.fmt(r[i], 0));
                 at[0] = (long) r[3];
