@@ -418,7 +418,7 @@ final class Dictation extends LinearLayout implements RecognitionListener {
         if (on) quit();
     }
 
-    private static Activity activity(Context c) {
+    static Activity activity(Context c) {
         while (c instanceof ContextWrapper) {
             if (c instanceof Activity) return (Activity) c;
             c = ((ContextWrapper) c).getBaseContext();

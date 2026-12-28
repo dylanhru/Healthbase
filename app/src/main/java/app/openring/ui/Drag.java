@@ -97,8 +97,16 @@ final class Drag extends FrameLayout {
             move(Math.max(0, dy)); // where the finger left, not where it was last seen moving
             speed.computeCurrentVelocity(1000);
             float v = speed.getYVelocity();
-            if (v > Ui.dp(getContext(), 700) || v > -Ui.dp(getContext(), 300) && sheet.getTranslationY() > sheet.getHeight() / 3f) close(v);
-            else settle();
+            if (v > Ui.dp(getContext(), 700) || v > -Ui.dp(getContext(), 300) && sheet.getTranslationY() > sheet.getHeight() / 3f) {
+                if (dialog instanceof Sheet.Held && ((Sheet.Held) dialog).asks()) {
+                    settle(); // it stays while the question is open
+                    dialog.cancel();
+                } else {
+                    close(v);
+                }
+            } else {
+                settle();
+            }
         } else if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
             settle();
         }

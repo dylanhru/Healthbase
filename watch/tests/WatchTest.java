@@ -159,14 +159,50 @@ public class WatchTest {
         assertEquals("food", last().optString("op"));
     }
 
-    @Test public void touchingStopsTheCountdownAndDiscardKeepsNothing() {
+    @Test public void touchingStopsTheCountdownAndDiscardKeepsNothing() throws Exception {
         Talk t = spoken("tell", "Something").get();
         t.dispatchTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 1, 1, 0));
         ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.SECONDS);
         assertEquals(0, Box.queue(c).length());
         tap(t, "Discard");
+        assertFalse("asks first", t.isFinishing());
+        picture(t, "discard");
+        tap(t, "Keep");
+        ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.SECONDS);
         assertEquals(0, Box.queue(c).length());
+        assertNotNull(Box.sp(c).getString("draft", null));
+        tap(t, "Discard");
+        ViewGroup page = (ViewGroup) find(t.findViewById(android.R.id.content), "Keep").getParent();
+        page.getChildAt(page.indexOfChild(find(page, "Keep")) + 1).performClick(); // the title starts with the same word
+        assertEquals(0, Box.queue(c).length());
+        assertNull(Box.sp(c).getString("draft", null));
         assertTrue(t.isFinishing());
+    }
+
+    @Test public void askingToDiscardSendsNothingAndLeavingKeepsTheWords() {
+        ActivityController<Talk> t = spoken("tell", "Something");
+        tap(t.get(), "Discard");
+        t.pause().stop();
+        ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.SECONDS);
+        assertEquals(0, Box.queue(c).length());
+        assertEquals("Something", Queue.parse(Box.sp(c).getString("draft", null)).optString("said"));
+    }
+
+    @Test public void typedWordsStayWhenThePageIsLeft() {
+        ActivityController<Talk> t = spoken("tell", "Two eggs");
+        tap(t.get(), "Edit");
+        typed(t.get().findViewById(android.R.id.content)).setText("Three eggs");
+        t.pause().stop();
+        assertEquals("Three eggs", Queue.parse(Box.sp(c).getString("draft", null)).optString("said"));
+    }
+
+    private static android.widget.EditText typed(View v) {
+        if (v instanceof android.widget.EditText) return (android.widget.EditText) v;
+        if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) {
+            android.widget.EditText e = typed(((android.view.ViewGroup) v).getChildAt(i));
+            if (e != null) return e;
+        }
+        return null;
     }
 
     @Test public void oneTapLogging() {

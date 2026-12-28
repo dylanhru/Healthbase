@@ -64,6 +64,10 @@ final class HoldTimer extends LinearLayout {
         addView(note);
     }
 
+    boolean running() {
+        return start != 0;
+    }
+
     /** Ready for the next set; {@code aim} in seconds, 0 for none. */
     void next(String label, int aim) {
         this.label = label;

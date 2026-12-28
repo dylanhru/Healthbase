@@ -286,11 +286,21 @@ public final class SetupActivity extends Activity {
             startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
             finish();
         } else if (step > 0) {
-            step--;
-            show();
+            if (SettingsActivity.changed(scroll) || sexPicked >= 0 && sexPicked != Prefs.of(this).sex()) Sheet.discard(this, new Runnable() {
+                @Override
+                public void run() {
+                    back();
+                }
+            });
+            else back();
         } else {
             finishAffinity();
         }
+    }
+
+    private void back() {
+        step--;
+        show();
     }
 
     LinearLayout page(String title, String body) {
@@ -328,6 +338,7 @@ public final class SetupActivity extends Activity {
         parent.addView(Ui.caption(this, label));
         EditText e = new EditText(this);
         e.setText(value);
+        SettingsActivity.kept(e);
         e.setTextColor(Ui.TEXT);
         e.setHintTextColor(Ui.TEXT_3);
         e.setBackground(Ui.input(this));
@@ -340,7 +351,11 @@ public final class SetupActivity extends Activity {
         return e;
     }
 
+    /** What was tapped on the page that is open, -1 for nothing. */
+    private int sexPicked = -1;
+
     void show() {
+        sexPicked = -1;
         switch (step) {
             case 0:
                 welcome();
@@ -440,7 +455,7 @@ public final class SetupActivity extends Activity {
             buttons[i].setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    sex[0] = k;
+                    sex[0] = sexPicked = k;
                     for (int j = 0; j < 3; j++) {
                         TextView nb = Ui.button(SetupActivity.this, names[j], j == k ? Ui.GOOD : Ui.TEXT_3, false);
                         buttons[j].setBackground(nb.getBackground());
@@ -497,6 +512,7 @@ public final class SetupActivity extends Activity {
         int kp = Ui.dp(this, 14);
         key.setPadding(kp, kp, kp, kp);
         key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        SettingsActivity.kept(key);
         key.setHint("32 characters, 0 to 9 and a to f");
         keyRow.addView(key, Ui.weight(1));
         TextView paste = Ui.button(this, "Paste", Ui.SLEEP, false);

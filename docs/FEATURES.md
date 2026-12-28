@@ -47,6 +47,7 @@ One note about anything, for example "coffee and two eggs at 8, weighed 74 kilos
 * What you say about the app itself is kept as [feedback](#feedback).
 * One tap on the round microphone listens at once, on every page of the phone, the watch and the Mac. It is red only while it really hears you. The words appear while you
   talk, a pause never ends the note, and it can be corrected or typed instead. On the Mac, the D key does the same.
+* Nothing you typed, said or chose is thrown away without asking: closing a form with something in it asks Keep editing or Discard, on the phone, the watch and the Mac.
 * Outside the app: *Speak* on the app icon (press and hold, then drag it onto the home screen), in the quick settings panel and on
   the watch notification.
 * Speech becomes words on the device itself: with Apple's recognition on the Mac, and on the phone where Android has it for your

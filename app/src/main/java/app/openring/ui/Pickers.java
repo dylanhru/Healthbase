@@ -41,7 +41,7 @@ final class Pickers {
         bar.addView(end(c, "Close", Ui.TEXT_2, Gravity.START, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                s.dismiss();
+                s.cancel();
             }
         }), Ui.sized(c, 72, 48));
         TextView t = Ui.text(c, title, 16, Ui.TEXT, Ui.MEDIUM);
@@ -344,6 +344,7 @@ final class Pickers {
                 then.picked(w.value());
             }
         });
+        Sheet.guard(s, w);
         if (other != null) {
             TextView b = Ui.button(c, otherLabel, color, false);
             b.setOnClickListener(new View.OnClickListener() {

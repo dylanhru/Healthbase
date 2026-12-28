@@ -146,6 +146,7 @@ final class FoodPage {
                     row.addView(v);
                 }
                 TextView b = Ui.smallButton(a, have ? "Remove photo" : "Add a photo", COLOR);
+                b.setTag(Sheet.CHOICE);
                 b.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
@@ -174,6 +175,7 @@ final class FoodPage {
             }
         });
         open.setOwnerActivity(a);
+        if (!words.isEmpty() || app.openring.data.FoodPhotos.taken(a) != null) ((Sheet.Held) open).unsaved(); // back from the camera
     }
 
     private static android.widget.ImageView picture(Context c, android.graphics.Bitmap pic, int dp) {
@@ -479,7 +481,7 @@ final class FoodPage {
                 LinearLayout box = Ui.vbox(a);
                 calories(a, box, Food.eaten(a, all, false));
                 if (facts != null) fibreWeeks(a, box, all, facts);
-                Sheet.form(a, box);
+                Sheet.form(a, box).show();
             }
         });
         root.addView(weeks, Ui.matchWrap());

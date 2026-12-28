@@ -119,7 +119,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         back.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                finish();
+                leave();
             }
         });
         top.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
@@ -256,6 +256,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
                 if (kg != p.weightKg() && !p.demo()) app.openring.data.Weights.add(SettingsActivity.this, java.time.LocalDate.now(), kg); // so the Mac knows too
                 p.setProfile(SetupActivity.num(age, 35, 10, 100), sexChoice, kg,
                         SetupActivity.num(height, 175, 100, 230), SetupActivity.num(target, 0, 0, 3000));
+                kept(age, weight, height, target);
                 reanalyse();
             }
         });
@@ -652,8 +653,35 @@ public final class SettingsActivity extends Activity implements RingManager.List
 
     @Override
     public void onBackPressed() {
-        if (typed.isEmpty()) super.onBackPressed();
+        if (typed.isEmpty()) leave();
         else search.setText("");
+    }
+
+    /** Back to the app, after a question when a number here is changed but not saved. */
+    private void leave() {
+        if (sexChoice < 0 || sexChoice == Prefs.of(this).sex()) {
+            if (!changed(root)) {
+                finish();
+                return;
+            }
+        }
+        Sheet.discard(this, new Runnable() {
+            @Override
+            public void run() {
+                finish();
+            }
+        });
+    }
+
+    static boolean changed(View v) {
+        if (v instanceof EditText && v.getTag() instanceof String) return !v.getTag().equals(((EditText) v).getText().toString().trim());
+        if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) if (changed(((android.view.ViewGroup) v).getChildAt(i))) return true;
+        return false;
+    }
+
+    /** These fields are saved as they stand. */
+    static void kept(EditText... fields) {
+        for (EditText e : fields) e.setTag(e.getText().toString().trim());
     }
 
     private void addPressure(LinearLayout card, final Prefs p) {
@@ -714,6 +742,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
             @Override
             public void run() {
                 p.setScreenGoalMin(SetupActivity.num(goal, 180, 0, 1440));
+                kept(goal);
                 say("Goal saved");
             }
         });
@@ -1171,6 +1200,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         parent.addView(Ui.text(this, label, 12, Ui.TEXT_3, Ui.REGULAR));
         EditText e = new EditText(this);
         e.setText(String.valueOf(value));
+        kept(e);
         e.setTextColor(Ui.TEXT);
         e.setInputType(InputType.TYPE_CLASS_NUMBER);
         e.setBackground(Ui.input(this));

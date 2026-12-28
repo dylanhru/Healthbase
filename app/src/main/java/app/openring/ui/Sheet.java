@@ -52,6 +52,163 @@ final class Sheet {
         }
     }
 
+    /** What is entered in a sheet, as text to compare. */
+    interface Entered {
+        String now();
+    }
+
+    /** Mark for a button whose words are a choice, such as the day of a reading: another day is a change. */
+    static final String CHOICE = "choice";
+
+    /**
+     * A sheet that asks before it throws away what was typed, said or chosen. Every way out except its own
+     * buttons goes through {@link #cancel()}: back, a tap outside, the cross and pulling it down.
+     */
+    static final class Held extends Dialog {
+        private Entered entered;
+        private View form;
+        private String was;
+        private boolean kept, leaving;
+
+        Held(Context c) {
+            super(c);
+        }
+
+        /** Asks also when nothing changes from here on, because something not saved is already in it. */
+        void unsaved() {
+            kept = true;
+        }
+
+        private void guard(final View form) {
+            this.form = form;
+            entered = new Entered() {
+                @Override
+                public String now() {
+                    StringBuilder b = new StringBuilder();
+                    Sheet.entered(form, b);
+                    return b.toString();
+                }
+            };
+        }
+
+        @Override
+        public void show() {
+            super.show();
+            if (entered == null) return;
+            if (was == null) was = entered.now();
+            turning(false);
+        }
+
+        @Override
+        public void dismiss() {
+            if (entered != null) turning(true);
+            super.dismiss();
+        }
+
+        /** Turning the phone draws the page again and would take the form with it, so it waits until the form is closed. */
+        private void turning(boolean on) {
+            android.app.Activity a = Dictation.activity(getContext());
+            if (a != null) a.setRequestedOrientation(on ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED);
+        }
+
+        boolean asks() {
+            return entered != null && (kept || was != null && !was.equals(entered.now()) || ears(form) != null);
+        }
+
+        @Override
+        public void cancel() {
+            if (leaving) return;
+            Dictation d = ears(form);
+            if (d == null) {
+                left();
+                return;
+            }
+            leaving = true;
+            d.stop(new Runnable() { // the last words are still on their way
+                @Override
+                public void run() {
+                    leaving = false;
+                    if (isShowing()) left();
+                }
+            });
+        }
+
+        private void left() {
+            if (!asks()) {
+                dismiss();
+                return;
+            }
+            discard(getContext(), new Runnable() {
+                @Override
+                public void run() {
+                    dismiss();
+                }
+            });
+        }
+    }
+
+    /** The microphone that is on in this form, or null. */
+    private static Dictation ears(View v) {
+        if (v instanceof Dictation) return ((Dictation) v).listening() ? (Dictation) v : null;
+        if (v instanceof ViewGroup) {
+            for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+                Dictation d = ears(((ViewGroup) v).getChildAt(i));
+                if (d != null) return d;
+            }
+        }
+        return null;
+    }
+
+    private static void entered(View v, StringBuilder b) {
+        if (v instanceof EditText || v instanceof TextView && CHOICE.equals(v.getTag())) b.append(((TextView) v).getText().toString().trim()).append('\n');
+        else if (v instanceof android.widget.NumberPicker) b.append(((android.widget.NumberPicker) v).getValue()).append('\n');
+        else if (v instanceof HoldTimer) b.append(((HoldTimer) v).running()).append('\n');
+        else if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) entered(((ViewGroup) v).getChildAt(i), b);
+    }
+
+    /** The one question before something not saved is thrown away. Back or a tap beside it keeps it. */
+    static Dialog discard(Context c, final Runnable yes) {
+        final Dialog d = new Dialog(c);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout box = Ui.vbox(c);
+        int p = Ui.dp(c, 22);
+        box.setPadding(p, Ui.dp(c, 24), p, Ui.dp(c, 20));
+        android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.blend(Ui.CARD, 0xFFFFFFFF, 0.1f), Ui.dp(c, 26));
+        bg.setStroke(Ui.dp(c, 1), Ui.alpha(0xFFFFFFFF, 0.16f));
+        box.setBackground(bg);
+        TextView title = Ui.h2(c, "Discard your changes?"), sub = Ui.text(c, "What you entered is not saved yet.", 15, Ui.TEXT_2, Ui.REGULAR);
+        title.setGravity(Gravity.CENTER);
+        sub.setGravity(Gravity.CENTER);
+        box.addView(title, Ui.matchWrap());
+        box.addView(Ui.gap(c, 6));
+        box.addView(sub, Ui.matchWrap());
+        box.addView(Ui.gap(c, 20));
+        TextView keep = Ui.button(c, "Keep editing", Ui.GOOD, true), drop = Ui.button(c, "Discard", Ui.HEART, false);
+        keep.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                d.dismiss();
+            }
+        });
+        drop.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                d.dismiss();
+                yes.run();
+            }
+        });
+        box.addView(keep, Ui.matchWrap());
+        box.addView(Ui.gap(c, 10));
+        box.addView(drop, Ui.matchWrap());
+        d.setContentView(box);
+        d.setCanceledOnTouchOutside(true);
+        Window w = d.getWindow();
+        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        w.setLayout(Math.min(c.getResources().getDisplayMetrics().widthPixels - Ui.dp(c, 48), Ui.dp(c, 340)), ViewGroup.LayoutParams.WRAP_CONTENT);
+        d.show();
+        return d;
+    }
+
     /** Actions or a list. With {@code search} the sheet is tall and the field stays above the list. */
     static void pick(Context c, String title, String sub, List<Item> items, boolean search) {
         list(c, title, sub, items, search, null);
@@ -63,12 +220,14 @@ final class Sheet {
     }
 
     /** A small form that is as tall as it needs to be. */
-    static Dialog form(Context c, View content) {
+    static Held form(Context c, View content) {
         ScrollView sv = new ScrollView(c);
         int p = Ui.dp(c, 22);
         content.setPadding(p, Ui.dp(c, 8), p, p);
         sv.addView(content);
-        return frame(c, sv, false);
+        Held s = frame(c, sv, false);
+        s.guard(content);
+        return s;
     }
 
     /** Makes a field for writing or dictating 40 % of the screen's height; longer words scroll inside it. */
@@ -100,8 +259,13 @@ final class Sheet {
         return row;
     }
 
-    static Dialog frame(Context c, View body, boolean tall) {
-        final Dialog s = new Dialog(c);
+    /** Asks before it closes with something else on the wheels or in the fields of this view than when it opened. */
+    static void guard(Dialog s, View form) {
+        ((Held) s).guard(form);
+    }
+
+    static Held frame(Context c, View body, boolean tall) {
+        final Held s = new Held(c);
         s.requestWindowFeature(Window.FEATURE_NO_TITLE);
         android.graphics.drawable.GradientDrawable bg = Ui.rounded(Ui.blend(Ui.CARD, 0xFFFFFFFF, 0.07f), Ui.dp(c, 28));
         bg.setStroke(Ui.dp(c, 1), Ui.alpha(0xFFFFFFFF, 0.16f));
@@ -119,7 +283,7 @@ final class Sheet {
         around.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                s.dismiss();
+                s.cancel();
             }
         });
         Snack.over(s);
@@ -136,7 +300,15 @@ final class Sheet {
 
     private static void list(final Context c, String title, String sub, final List<Item> items, boolean search, final Runnable save) {
         LinearLayout box = Ui.vbox(c);
-        final Dialog s = frame(c, box, search);
+        final Held s = frame(c, box, search);
+        if (save != null) s.entered = new Entered() {
+            @Override
+            public String now() {
+                StringBuilder b = new StringBuilder();
+                for (Item it : items) b.append(it.on ? '1' : '0');
+                return b.toString();
+            }
+        };
         int p = Ui.dp(c, 22);
         LinearLayout head = Ui.hbox(c);
         head.setPadding(p, Ui.dp(c, 4), Ui.dp(c, 10), 0);
@@ -147,7 +319,7 @@ final class Sheet {
         head.addView(icon(c, R.drawable.ic_close, Ui.TEXT_2, "Close", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                s.dismiss();
+                s.cancel();
             }
         }), Ui.sized(c, 48, 48));
         box.addView(head, Ui.matchWrap());

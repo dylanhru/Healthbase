@@ -747,6 +747,7 @@ final class Cards {
     private static TextView pill(Context c, String text, String label) {
         TextView t = Ui.smallButton(c, text, Ui.TEXT);
         t.setContentDescription(label + ", " + text);
+        t.setTag(Sheet.CHOICE);
         return t;
     }
 
@@ -1012,6 +1013,7 @@ final class Cards {
     // ------------------------------------------------------------------ weight
 
     private static LocalDate weightDay;
+    private static String weightTyped = "";
 
     static View weight(final Context c, final Pages.Nav nav, List<double[]> log) {
         LinearLayout card = Ui.card(c);
@@ -1072,21 +1074,37 @@ final class Cards {
     /** Weight, day and Save; {@code after} runs once it is accepted, to close a sheet. */
     private static LinearLayout weightForm(final Context c, final Pages.Nav nav, final Runnable after) {
         final LocalDate today = LocalDate.now();
-        if (weightDay == null || weightDay.isAfter(today)) weightDay = today;
+        final boolean card = after == null; // on the page itself: what is typed there stays until it is saved
+        if (weightDay != null && weightDay.isAfter(today)) weightDay = null;
+        final LocalDate[] picked = {card && weightDay != null ? weightDay : today};
         LinearLayout row = Ui.hbox(c);
-        final EditText kg = TrainPage.field(c, "75.0", "", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        final EditText kg = TrainPage.field(c, "75.0", card ? weightTyped : "", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        if (card) kg.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                weightTyped = s.toString();
+            }
+        });
         kg.setContentDescription("Weight in kg");
         row.addView(kg, Ui.weight(1));
         row.addView(Ui.text(c, "  kg  ", 14, Ui.TEXT_2, Ui.REGULAR));
-        final TextView day = Ui.smallButton(c, name(weightDay, today), Ui.TEXT_2);
+        final TextView day = Ui.smallButton(c, name(picked[0], today), Ui.TEXT_2);
+        day.setTag(Sheet.CHOICE);
         day.setContentDescription("Day of this weight");
         day.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Pickers.day(c, "Day of this weight", weightDay == null ? today : weightDay, today, Ui.OXY, new Pickers.Day() {
+                Pickers.day(c, "Day of this weight", picked[0], today, Ui.OXY, new Pickers.Day() {
                     @Override
                     public void picked(LocalDate d) {
-                        weightDay = d;
+                        picked[0] = d;
+                        if (card) weightDay = d;
                         day.setText(name(d, today));
                     }
                 });
@@ -1106,8 +1124,11 @@ final class Cards {
                     Snack.show(c, Snack.WARN, "Weight must be between 30 and 250 kg.");
                     return;
                 }
-                final LocalDate on = weightDay;
-                weightDay = null;
+                final LocalDate on = picked[0];
+                if (card) {
+                    weightDay = null;
+                    weightTyped = "";
+                }
                 if (after != null) after.run();
                 store(c, nav, v, new Runnable() {
                     @Override
@@ -1246,6 +1267,7 @@ final class Cards {
         final long[] at = {0}; // 0 is now
         final TextView when = Ui.smallButton(c, "Measured now", Ui.TEXT_2);
         when.setContentDescription("When you measured, now");
+        when.setTag(Sheet.CHOICE);
         when.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

@@ -25,6 +25,7 @@ public final class Talk extends Activity {
     private boolean listening, over;
     private int left;
     private TextView send;
+    private EditText typing;
     private final Runnable tick = this::tick;
 
     @Override
@@ -51,6 +52,7 @@ public final class Talk extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
+        if (typing != null && !over) said = typing.getText().toString().trim();
         b.putString("kind", kind);
         b.putString("said", said);
         b.putBoolean("listening", listening);
@@ -108,15 +110,29 @@ public final class Talk extends Activity {
         LinearLayout two = Look.pair(p);
         Look.button(two, "Say more", Look.TEXT, false, this::listen);
         Look.button(two, "Edit", Look.TEXT, false, this::type);
+        Look.button(p, "Discard", Look.WARN, false, this::discard);
+        left = Box.set(this, "w_send");
+        h.removeCallbacks(tick);
+        if (left > 0) tick();
+    }
+
+    /** Nothing said is thrown away by one tap: the countdown waits for the answer, and swiping the page away keeps the words. */
+    private void discard() {
+        h.removeCallbacks(tick);
+        send = null;
+        LinearLayout p = Look.page(this);
+        Look.title(p, "Discard this?");
+        Look.text(p, said, 13, Look.SOFT, false);
+        Look.button(p, "Keep", Look.MINT, true, () -> {
+            heard();
+            hold();
+        });
         Look.button(p, "Discard", Look.WARN, false, () -> {
             said = "";
             over = true;
             keep();
             finish();
         });
-        left = Box.set(this, "w_send");
-        h.removeCallbacks(tick);
-        if (left > 0) tick();
     }
 
     private void tick() {
@@ -160,8 +176,10 @@ public final class Talk extends Activity {
         e.setTextSize(16);
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         e.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        typing = e;
         p.addView(e, new LinearLayout.LayoutParams(-1, -2));
         Runnable done = () -> {
+            typing = null;
             said = e.getText().toString().trim();
             keep();
             if (said.isEmpty()) nothing();
@@ -210,6 +228,10 @@ public final class Talk extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        if (typing != null && !over) { // left without Done: the words wait here for the next time
+            said = typing.getText().toString().trim();
+            keep();
+        }
         // the wrist went down before the countdown ended: it is sent all the same, unless sending waits for a tap
         if (!listening && !over && send != null && !said.isEmpty() && Box.set(this, "w_send") > 0 && !isChangingConfigurations()) {
             over = true;

@@ -199,5 +199,6 @@ final class WatchCard {
             }
         });
         d[0] = Sheet.form(a, box);
+        d[0].show();
     }
 }
