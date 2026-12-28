@@ -237,6 +237,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         scroll.getViewTreeObserver().addOnScrollChangedListener(new android.view.ViewTreeObserver.OnScrollChangedListener() {
             @Override
             public void onScrollChanged() {
+                movedAt = android.os.SystemClock.uptimeMillis();
                 narrow();
             }
         });
@@ -585,8 +586,13 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private final Runnable refreshLive = new Runnable() {
         @Override
         public void run() {
-            if ((tab == Pages.LIVE || tab == Pages.FOOD) && !preparingDemo) load();
-            scroll.postDelayed(this, 60000);
+            // never under a finger or while the page still glides
+            boolean still = !touching && android.os.SystemClock.uptimeMillis() - movedAt > 2000;
+            if (still && (tab == Pages.LIVE || tab == Pages.FOOD) && !preparingDemo) {
+                load();
+                quiet = true;
+            }
+            scroll.postDelayed(this, still ? 60000 : 3000);
         }
     };
 
@@ -603,7 +609,21 @@ public final class MainActivity extends Activity implements RingManager.Listener
         load();
     }
 
+    /** The running load only looks for news, nobody asked for it. */
+    private boolean quiet;
+    private boolean touching;
+    private long movedAt;
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        int a = e.getActionMasked();
+        touching = a != android.view.MotionEvent.ACTION_UP && a != android.view.MotionEvent.ACTION_CANCEL;
+        movedAt = android.os.SystemClock.uptimeMillis();
+        return super.dispatchTouchEvent(e);
+    }
+
     void load() {
+        quiet = false;
         header();
         final int token = ++loadToken;
         final LocalDate d = date;
@@ -667,6 +687,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 }
                 data = result;
                 render();
+                quiet = false;
                 cameIn(result);
             }
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
@@ -765,13 +786,15 @@ public final class MainActivity extends Activity implements RingManager.Listener
         // keep the reading position when stepping through days (issue #6); the new content has no
         // height yet, so scroll after layout. A short day (no data) does not lose the position.
         final int y = wantedY >= 0 ? wantedY : scroll.getScrollY();
+        // looked for news and found none: the page is left alone
+        if (quiet && tab == Pages.FOOD && coming == 0 && wantedY < 0 && scroll.getChildCount() > 0 && Place.words(content).equals(Place.words(scroll.getChildAt(0)))) return;
+        Place place = new Place(scroll, y);
         scroll.removeAllViews();
         scroll.addView(content);
         arrive(content);
-        scroll.post(new Runnable() {
+        place.keep(scroll, (ViewGroup) content, new Runnable() {
             @Override
             public void run() {
-                scroll.scrollTo(0, y);
                 if (scroll.getScrollY() >= y) wantedY = -1;
             }
         });
