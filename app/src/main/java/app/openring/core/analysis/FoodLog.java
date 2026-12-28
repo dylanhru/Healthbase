@@ -41,8 +41,12 @@ public final class FoodLog {
     static final int MAX_SAID = 2000;
 
     public static String clean(String said) {
+        return clean(said, MAX_SAID);
+    }
+
+    static String clean(String said, int most) {
         String s = said == null ? "" : said.replace('|', ' ').replaceAll("\\s+", " ").trim();
-        return s.length() > MAX_SAID ? s.substring(0, MAX_SAID) : s;
+        return s.length() > most ? s.substring(0, most) : s;
     }
 
     /** Adds a note; lines Healthbase has had for long are dropped here. */

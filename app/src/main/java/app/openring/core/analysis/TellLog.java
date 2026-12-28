@@ -8,13 +8,19 @@ import java.util.Map;
 
 /**
  * Notes about anything, sorted into the logs by Healthbase on the Mac. The phone keeps lines "id|time|words", no words means
- * taken back. Healthbase answers with "id|state|logged|not logged". The other half is Healthbase's tell.py.
+ * taken back. What is said about the app itself is kept there as feedback. Healthbase answers with "id|state|logged|not logged". The other half is Healthbase's tell.py.
  */
 public final class TellLog {
     private TellLog() {}
 
     public static final String HEAD = "healthbase told 1";
     static final int KEEP_DAYS = 14;
+    /** Characters of one note, the same as in Healthbase; feedback on the app can be long. */
+    static final int MAX_SAID = 6000;
+
+    public static String clean(String said) {
+        return FoodLog.clean(said, MAX_SAID);
+    }
 
     public static final class Note {
         public String id, said, did = "", missed = "";
@@ -32,7 +38,7 @@ public final class TellLog {
 
     /** Adds a note; what is older than two weeks was sorted long ago and is dropped here. */
     public static String add(String own, long millis, String said) {
-        String s = FoodLog.clean(said);
+        String s = clean(said);
         if (s.isEmpty()) return own;
         StringBuilder sb = new StringBuilder();
         long id = millis, oldest = millis / 1000 - KEEP_DAYS * 86400L;

@@ -2210,6 +2210,7 @@ public class CoreTest {
         training();
         weeklyReview();
         tellHealthbase();
+        trail();
         receipts();
         starsByDay();
         foodDay();
@@ -2420,6 +2421,58 @@ public class CoreTest {
         check("all five goals can be shared", app.openring.core.SharedSettings.parse("{\"goal\": [4, 50]}").get("goal")[0] == 4 && !app.openring.core.SharedSettings.parse("{\"goal\": [5, 50]}").containsKey("goal"));
     }
 
+    static Trail.Stop stop(int tab, int day, boolean auto, String inside, long at) {
+        Trail.Stop s = new Trail.Stop();
+        s.tab = tab;
+        s.date = java.time.LocalDate.of(2026, 12, day);
+        s.auto = auto;
+        s.inside = inside;
+        s.at = at;
+        return s;
+    }
+
+    static String at(Trail.Stop s) {
+        return s == null ? "none" : s.tab + "/" + s.date.getDayOfMonth() + (s.auto ? " auto" : "") + (s.inside == null ? "" : " " + s.inside);
+    }
+
+    static void trail() {
+        Trail t = new Trail();
+        t.arrived(stop(0, 27, true, null, 0));
+        t.arrived(stop(0, 28, true, null, 5000)); // the newest day came in by itself
+        check("trail: following the newest day is no step", !t.older());
+        t.arrived(stop(1, 28, true, null, 10000));
+        t.arrived(stop(1, 27, false, null, 20000));
+        t.read(300);
+        t.arrived(stop(1, 25, false, null, 30000));
+        t.arrived(stop(10, 25, false, null, 40000));
+        eq("trail: back to the page with its day", at(t.go(-1)), "1/25");
+        Trail.Stop s = t.go(-1);
+        eq("trail: back to the day before that, where it was left", at(s) + " " + s.y, "1/27 300");
+        eq("trail: back to the newest day", at(t.go(-1)), "1/28 auto");
+        eq("trail: back to the first page", at(t.go(-1)), "0/28 auto");
+        eq("trail: nothing before it", at(t.go(-1)), "none");
+        eq("trail: forward", at(t.go(1)) + ", " + at(t.go(1)), "1/28 auto, 1/27");
+        t.arrived(stop(1, 27, false, null, 50000));
+        check("trail: drawn again, forward is kept", t.newer());
+        t.arrived(stop(1, 26, false, null, 60000));
+        t.arrived(stop(1, 25, false, null, 60400));
+        t.arrived(stop(1, 24, false, null, 60800));
+        check("trail: a new day ends forward", !t.newer());
+        eq("trail: days only passed do not count", at(t.go(-1)), "1/27");
+        t.arrived(stop(9, 27, false, "goal", 70000));
+        t.arrived(stop(9, 20, false, "goal", 71000));
+        eq("trail: a page inside has no day of its own", at(t.go(-1)), "1/27");
+        Trail u = new Trail();
+        u.arrived(stop(1, 28, true, null, 0));
+        u.arrived(stop(1, 27, false, null, 9000));
+        u.arrived(stop(1, 28, false, null, 9500));
+        check("trail: a day forth and back leaves nothing behind", !u.older());
+        for (int i = 0; i < 200; i++) u.arrived(stop(i % 2, 20, false, null, 10000 + i * 5000));
+        int n = 0;
+        while (u.go(-1) != null) n++;
+        check("trail: fifty at most", n == 49);
+    }
+
     static void tellHealthbase() {
         String own = TellLog.add(TellLog.add("", 1000000000L, "Eggs, 75 kilos | and\ndips"), 1000000000L, "Soup"), none = TellLog.add(own, 1000000001L, "  ");
         eq("told: sent to the Mac", TellLog.toCsv(own), "id,logged,said\nt1000000000,1000000,Eggs, 75 kilos and dips\nt1000000001,1000000,Soup\n");
@@ -2429,6 +2482,8 @@ public class CoreTest {
         n = TellLog.notes(own, TellLog.HEAD + "\nt1000000000|done|Eggs, 8:00 AM; Weight 75 kg|Dip: say the sets\nt1000000001|wait||Claude took too long\nbroken|line\n");
         eq("told: what was logged and what not", n.get(1).state(), "Logged: Eggs, 8:00 AM; Weight 75 kg\nNot logged: Dip: say the sets");
         eq("told: a problem", n.get(0).state(), "Not sorted yet: Claude took too long");
+        String page = new String(new char[700]).replace("\0", "feedback ");
+        check("told: long feedback is kept, as long as on the Mac", TellLog.clean(page.substring(0, 5999)).length() == 5999 && TellLog.clean(page + page).length() == 6000 && FoodLog.clean(page).length() == 2000);
         String back = TellLog.takeBack(own, "t1000000000");
         check("told: taken back here", TellLog.toCsv(back).contains("\nt1000000000,1000000,\n") && TellLog.notes(back, null).size() == 1);
         check("told: taken back on the Mac", TellLog.notes(own, TellLog.HEAD + "\nt1000000001|gone||").size() == 1);

@@ -382,7 +382,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         // ---- sync folder (healthbase) ----
         LinearLayout sync = Ui.card(this);
         sync.addView(Ui.caption(this, "Sync folder"));
-        sync.addView(Ui.body(this, "After every ring sync the daily CSV and the database are written into this folder. Share it with your computer (for example with Syncthing) and put the dashboard.html it builds back in the same folder: the All page shows it. Profile, goals and the screen time switches are kept the same in Healthbase on your Mac, and the newest change wins."));
+        sync.addView(Ui.body(this, "After every ring sync the daily CSV and the database are written into this folder. Share it with your computer (for example with Syncthing) and put the dashboard.html it builds back in the same folder: the All page shows it. Profile, goals and the screen time switches are kept the same in Healthbase on your Mac, and the newest change wins. Syncing also wakes Syncthing, once Service Control by Broadcast is on in its settings, under Experimental."));
         final String dir = Prefs.of(this).syncDir();
         sync.addView(Ui.text(this, dir == null ? "No folder chosen" : "Folder: " + android.net.Uri.parse(dir).getLastPathSegment(), 12, Ui.TEXT_3, Ui.REGULAR));
         if (dir != null && !Prefs.of(this).demo()) {

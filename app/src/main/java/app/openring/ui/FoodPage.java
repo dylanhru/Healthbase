@@ -562,7 +562,7 @@ final class FoodPage {
         }
         card.addView(Ui.gap(a, 10));
         LinearLayout row = Ui.hbox(a);
-        TextView check = Ui.smallButton(a, "Check now", COLOR), more = Ui.smallButton(a, how ? "Hide how it works" : "How it works", Ui.TEXT_2);
+        TextView check = Ui.smallButton(a, f.safe() ? "Check now" : "Send now", COLOR), more = Ui.smallButton(a, how ? "Hide how it works" : "How it works", Ui.TEXT_2);
         check.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -580,6 +580,21 @@ final class FoodPage {
         row.addView(Ui.gap(a, 0), new LinearLayout.LayoutParams(Ui.dp(a, 8), 1));
         row.addView(more);
         card.addView(row);
+        boolean demo = Prefs.of(a).demo();
+        if (!f.safe() && !demo) app.openring.data.Syncthing.waiting(a);
+        if (!f.safe() && !demo && f.since < System.currentTimeMillis() / 1000 - 180 && app.openring.data.Syncthing.installed(a)) {
+            card.addView(Ui.gap(a, 12));
+            card.addView(Ui.text(a, "Still waiting? Syncthing on this phone is probably asleep. Opening it sends everything. So that Healthbase can wake it by itself, turn on Service Control by Broadcast there once, under Settings, Experimental.", 13, Ui.TEXT_2, Ui.REGULAR));
+            card.addView(Ui.gap(a, 8));
+            TextView wake = Ui.smallButton(a, "Open Syncthing", COLOR);
+            wake.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    app.openring.data.Syncthing.open(a);
+                }
+            });
+            card.addView(wake, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
         if (!f.safe()) card.postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -600,7 +615,7 @@ final class FoodPage {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final String err = asked ? AutoExport.runLogs(a) : null;
+                final String err = asked ? AutoExport.send(a) : null;
                 Food.take(a);
                 final Receipts.Food f = Food.received(a);
                 a.runOnUiThread(new Runnable() {
@@ -608,7 +623,7 @@ final class FoodPage {
                     public void run() {
                         if (a.isDestroyed()) return;
                         if (err != null) Snack.show(a, Snack.ERROR, "The sync folder could not be written. Choose it again in Settings.");
-                        else if (asked) Snack.show(a, f.safe() ? Snack.OK : Snack.INFO, f.safe() ? "Everything is on your computer." : "Not confirmed yet. This page keeps looking.");
+                        else if (asked) Snack.show(a, f.safe() ? Snack.OK : Snack.INFO, f.safe() ? "Everything is on your computer." : "Sent. This page keeps looking for the answer.");
                         if (asked || f.safe() || f.waiting.size() != before) nav.reload();
                     }
                 });

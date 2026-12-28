@@ -44,6 +44,7 @@ public final class AutoExport {
             write(c, tree, Workouts.WARM, "text/csv", 8);
             write(c, tree, Workouts.EDITS, "text/csv", 9);
             write(c, tree, DB, "application/octet-stream", 1);
+            Syncthing.wake(c);
             return null;
         } catch (Exception e) {
             return "sync folder export failed: " + e;
@@ -56,6 +57,7 @@ public final class AutoExport {
         if (dir == null) return null;
         try {
             write(c, Uri.parse(dir), Caffeine.CSV, "text/csv", 2);
+            Syncthing.wake(c);
             return null;
         } catch (Exception e) {
             return "caffeine export failed: " + e;
@@ -69,6 +71,7 @@ public final class AutoExport {
         try {
             write(c, Uri.parse(dir), Food.CSV, "text/csv", 10);
             FoodPhotos.send(c);
+            Syncthing.wake(c);
             return null;
         } catch (Exception e) {
             return "food export failed: " + e;
@@ -81,24 +84,45 @@ public final class AutoExport {
         if (dir == null) return null;
         try {
             Uri tree = Uri.parse(dir);
-            changed(c, tree, Caffeine.CSV, "text/csv", 2);
-            changed(c, tree, Food.CSV, "text/csv", 10);
-            changed(c, tree, Tell.CSV, "text/csv", 13);
+            boolean sent = false;
+            sent |= changed(c, tree, Caffeine.CSV, "text/csv", 2);
+            sent |= changed(c, tree, Food.CSV, "text/csv", 10);
+            sent |= changed(c, tree, Tell.CSV, "text/csv", 13);
             FoodPhotos.send(c);
-            changed(c, tree, Workouts.CSV, "text/csv", 3);
-            changed(c, tree, Weights.CSV, "text/csv", 4);
-            changed(c, tree, Pressures.CSV, "text/csv", 11);
-            if (Mornings.on(c)) changed(c, tree, Mornings.CSV, "text/csv", 12);
+            sent |= changed(c, tree, Workouts.CSV, "text/csv", 3);
+            sent |= changed(c, tree, Weights.CSV, "text/csv", 4);
+            sent |= changed(c, tree, Pressures.CSV, "text/csv", 11);
+            if (Mornings.on(c)) sent |= changed(c, tree, Mornings.CSV, "text/csv", 12);
             else clear(c, tree, Mornings.CSV);
-            changed(c, tree, Screens.GAMES, "text/csv", 5);
-            changed(c, tree, StressLog.CSV, "text/csv", 6);
-            changed(c, tree, Shared.FILE, "application/json", 7);
-            changed(c, tree, Workouts.WARM, "text/csv", 8);
-            changed(c, tree, Workouts.EDITS, "text/csv", 9);
+            sent |= changed(c, tree, Screens.GAMES, "text/csv", 5);
+            sent |= changed(c, tree, StressLog.CSV, "text/csv", 6);
+            sent |= changed(c, tree, Shared.FILE, "application/json", 7);
+            sent |= changed(c, tree, Workouts.WARM, "text/csv", 8);
+            sent |= changed(c, tree, Workouts.EDITS, "text/csv", 9);
+            if (sent) Syncthing.wake(c);
             return null;
         } catch (Exception e) {
             return "log export failed: " + e;
         }
+    }
+
+    /** Writes what is new and asks Syncthing to carry it over, also when it was written before. Returns null on success. */
+    public static String send(Context c) {
+        String err = runLogs(c);
+        if (err == null && Prefs.of(c).syncDir() != null) Syncthing.wake(c);
+        return err;
+    }
+
+    /** {@link #send} on its own thread, for every sync that was asked for. */
+    public static void sendSoon(Context c) {
+        final Context app = c.getApplicationContext();
+        if (Prefs.of(app).syncDir() == null || Prefs.of(app).demo()) return;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                send(app);
+            }
+        }).start();
     }
 
     /** Runs {@link #runLogs} on its own thread, for example when a screen closes. */
@@ -113,10 +137,12 @@ public final class AutoExport {
         }).start();
     }
 
-    private static void changed(Context c, Uri tree, String name, String mime, int kind) throws Exception {
+    private static boolean changed(Context c, Uri tree, String name, String mime, int kind) throws Exception {
         ByteArrayOutputStream now = new ByteArrayOutputStream();
         content(c, now, kind);
-        if (!new String(now.toByteArray(), StandardCharsets.UTF_8).equals(read(c, name))) write(c, tree, name, mime, kind);
+        if (new String(now.toByteArray(), StandardCharsets.UTF_8).equals(read(c, name))) return false;
+        write(c, tree, name, mime, kind);
+        return true;
     }
 
     /** Takes a file of this app out of the folder again, once its switch is off. */

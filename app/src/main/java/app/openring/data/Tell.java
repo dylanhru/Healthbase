@@ -45,7 +45,8 @@ public final class Tell {
         if (Prefs.of(c).demo()) {
             long now = System.currentTimeMillis();
             String own = TellLog.add("", now - 3600000, "Coffee and two eggs at 8, weighed 74 kilos, 3 sets of 8 dips");
-            return TellLog.notes(own, TellLog.HEAD + "\n" + own.substring(0, own.indexOf('|')) + "|done|Coffee and two eggs, 8:00 AM; Weight 74 kg, 8:00 AM; Dip: 8, 8, 8|");
+            String both = TellLog.add(own, now - 1800000, "Make the sleep page shorter, I only want to see last night and when to go to bed");
+            return TellLog.notes(both, TellLog.HEAD + "\n" + both.substring(both.lastIndexOf('\n') + 1).split("\\|")[0] + "|done|Feedback on the app: Make the sleep page shorter|\n" + own.substring(0, own.indexOf('|')) + "|done|Coffee and two eggs, 8:00 AM; Weight 74 kg, 8:00 AM; Dip: 8, 8, 8|");
         }
         return TellLog.notes(sp(c).getString(KEY, ""), sp(c).getString(MAC_KEY, null));
     }

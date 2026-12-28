@@ -57,8 +57,8 @@ public final class MainActivity extends Activity implements RingManager.Listener
             R.drawable.ic_caffeine, R.drawable.ic_live, R.drawable.ic_train, R.drawable.ic_food};
     private static final String[] LABELS = {"Overview", "Sleep", "Ready", "Activity", "Body", "Screen Time", "All", "Caffeine", "Live data", "Train", "Food"};
     private static final int[] COLORS = {Ui.TEXT, Ui.SLEEP, Ui.READY, Ui.ACTIVE, Ui.HEART, Ui.OXY, Ui.TEXT, Pages.CAFFEINE_COLOR, Ui.HEART, TrainPage.COLOR, FoodPage.COLOR};
-    /** The order they are shown in, the same as in Healthbase; the numbers stay because the screen test opens tabs by them. */
-    private static final int[] ORDER = {Pages.TODAY, Pages.TRAIN, Pages.FOOD, Pages.CAFFEINE, Pages.LIVE, Pages.SLEEP, Pages.READINESS, Pages.ACTIVITY, Pages.BODY, Pages.SCREEN, Pages.COMBINED};
+    /** The order they are shown in: the footer first, then the More sheet; the numbers stay because the screen test opens tabs by them. */
+    private static final int[] ORDER = {Pages.TODAY, Pages.TRAIN, Pages.FOOD, Pages.SLEEP, Pages.LIVE, Pages.CAFFEINE, Pages.READINESS, Pages.ACTIVITY, Pages.BODY, Pages.SCREEN, Pages.COMBINED};
     /** How many of them have their own place in the footer; the rest are listed in the More sheet. */
     private static final int FOOTER_TABS = 4;
 
@@ -97,7 +97,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         hops.addView(back = (ImageView) iconButton(R.drawable.ic_back, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (hop > 0) hop(-1);
+                if (trail.older()) hop(-1);
                 else TrainPage.back(MainActivity.this);
             }
         }));
@@ -122,17 +122,38 @@ public final class MainActivity extends Activity implements RingManager.Listener
         pageLabel.setGravity(Gravity.CENTER);
         pageLabel.setSingleLine(true);
         titles.addView(pageLabel, Ui.matchWrap());
+        LinearLayout days = Ui.hbox(this);
+        days.setGravity(Gravity.CENTER);
         dateLabel = Ui.text(this, "", 13, Ui.TEXT_2, Ui.REGULAR);
-        dateLabel.setGravity(Gravity.CENTER);
+        dateLabel.setSingleLine(true);
+        dateLabel.setPadding(Ui.dp(this, 8), Ui.dp(this, 5), Ui.dp(this, 8), Ui.dp(this, 5));
+        dateLabel.setBackground(Ui.touch(this, 10));
         dateLabel.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (subPage() != null) return;
-                autoDate = true;
-                setDate(LocalDate.now());
+                Pickers.day(MainActivity.this, "Go to a day", date.isAfter(LocalDate.now()) ? LocalDate.now() : date, LocalDate.now(), tab == Pages.TODAY || tab == Pages.COMBINED ? Ui.OXY : COLORS[tab], new Pickers.Day() {
+                    @Override
+                    public void picked(LocalDate d) {
+                        if (d.equals(LocalDate.now())) toToday();
+                        else if (!d.equals(date)) stepDay(d);
+                    }
+                });
             }
         });
-        titles.addView(dateLabel, Ui.matchWrap());
+        days.addView(dateLabel);
+        toToday = Ui.text(this, "Today", 12, Ui.OXY, Ui.MEDIUM);
+        toToday.setPadding(Ui.dp(this, 10), Ui.dp(this, 5), Ui.dp(this, 10), Ui.dp(this, 5));
+        toToday.setBackground(Ui.rounded(Ui.alpha(Ui.OXY, 0.16f), Ui.dp(this, 13)));
+        toToday.setContentDescription("Go to today");
+        toToday.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toToday();
+            }
+        });
+        days.addView(toToday);
+        titles.addView(days, Ui.matchWrap());
         header.addView(titles, Ui.weight(1));
         header.addView(after = (ImageView) iconButton(R.drawable.ic_chevron_right, new View.OnClickListener() {
             @Override
@@ -264,7 +285,19 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private int trainY;
     private boolean insideTab;
 
+    /** Only there on another day. */
+    private TextView toToday;
+    /** The newest day with data, as text. */
+    private String newestDay;
+
+    private void toToday() {
+        LocalDate now = LocalDate.now();
+        stepDay(now);
+        if (now.toString().equals(newestDay)) autoDate = true; // then the page may follow the newest day again
+    }
+
     void stepDay(LocalDate d) {
+        leaving();
         if (wantedY < 0) wantedY = scroll.getScrollY();
         autoDate = false;
         if (!d.equals(date)) changing(d.isAfter(date) ? 1 : -1);
@@ -598,6 +631,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
 
             void show(DayData result) {
                 if (token != loadToken || isFinishing()) return;
+                newestDay = latest;
                 // until the person picks a date, follow the newest day with data: today if it has
                 // any, else the last one. A morning sync then moves the screen to last night.
                 if (autoDate && tab != Pages.FOOD && latest != null && !latest.equals(d.toString())) {
@@ -624,11 +658,13 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private void header() {
         String sub = subPage();
         pageLabel.setText(sub == null ? LABELS[tab] : sub);
-        dateLabel.setText(dateTitle(date));
+        dateLabel.setText(dateTitle(date) + " \u25be");
+        dateLabel.setContentDescription(dateTitle(date) + ", choose a day");
         dateLabel.setVisibility(sub == null ? View.VISIBLE : View.GONE);
+        toToday.setVisibility(sub == null && !date.equals(LocalDate.now()) ? View.VISIBLE : View.GONE);
         before.setContentDescription("Day before");
         before.setVisibility(sub == null ? View.VISIBLE : View.GONE);
-        boolean older = hop > 0 || sub != null, newer = hop + 1 < stops.size();
+        boolean older = trail.older() || sub != null, newer = trail.newer();
         back.setAlpha(older ? 1 : 0.3f);
         back.setEnabled(older);
         forward.setAlpha(newer ? 1 : 0.3f);
@@ -899,7 +935,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     private void logSheet() {
         final Pages.Nav me = this;
         java.util.List<Sheet.Item> items = new java.util.ArrayList<Sheet.Item>();
-        items.add(new Sheet.Item(R.drawable.ic_edit, TellCard.COLOR, "Tell Healthbase", "Anything, in your own words", null, new Runnable() {
+        items.add(new Sheet.Item(R.drawable.ic_edit, TellCard.COLOR, "Tell Healthbase", "Your day, or feedback on the app", null, new Runnable() {
             @Override
             public void run() {
                 TellCard.open(MainActivity.this, me);
@@ -1031,55 +1067,49 @@ public final class MainActivity extends Activity implements RingManager.Listener
 
     @Override
     public void onBackPressed() {
-        if (hop > 0) hop(-1);
+        if (trail.older()) hop(-1);
         else if (tab != Pages.TRAIN || !TrainPage.back(this)) super.onBackPressed();
     }
 
     // ---- the pages opened one after another, for the arrows at the top left
 
-    private static final class Stop {
-        int tab, y;
-        Object[] train;
+    private final app.openring.core.analysis.Trail trail = new app.openring.core.analysis.Trail();
 
-        boolean same(Stop o) {
-            return o != null && tab == o.tab && (tab != Pages.TRAIN || train[0].equals(o.train[0]) && (train[0].equals(TrainPage.MAIN) || java.util.Arrays.equals(train, o.train)));
-        }
-    }
-
-    private final java.util.List<Stop> stops = new java.util.ArrayList<Stop>();
-    private int hop;
-
-    private Stop here() {
-        Stop s = new Stop();
-        s.tab = tab;
-        s.train = TrainPage.state();
-        return s;
-    }
-
-    /** Notes the page that is open now behind the one it was opened from. */
+    /** Notes the page and the day that are open now behind what they were opened from. */
     private void arrived() {
-        Stop now = here();
-        if (stops.isEmpty()) stops.add(now);
-        if (now.same(stops.get(hop))) return;
-        while (stops.size() > hop + 1) stops.remove(stops.size() - 1);
-        stops.add(now);
-        hop++;
-        if (stops.size() > 50) {
-            stops.remove(0);
-            hop--;
-        }
+        app.openring.core.analysis.Trail.Stop now = new app.openring.core.analysis.Trail.Stop();
+        Object[] train = TrainPage.state();
+        now.tab = tab;
+        now.date = date;
+        now.auto = autoDate;
+        now.inside = subPage() == null ? null : java.util.Arrays.asList(train);
+        now.state = train;
+        now.at = android.os.SystemClock.uptimeMillis();
+        trail.arrived(now);
     }
 
+    /** Remembers how far down this page was read; a page that is still being drawn has its place waiting. */
+    private void leaving() {
+        trail.read(wantedY >= 0 ? wantedY : scroll.getScrollY());
+    }
+
+    /** Back or forward to the very page, day and place that were open. */
     private void hop(int by) {
-        if (hop + by < 0 || hop + by >= stops.size()) return;
-        stops.get(hop).y = scroll.getScrollY();
-        hop += by;
-        Stop to = stops.get(hop);
+        leaving();
+        app.openring.core.analysis.Trail.Stop to = trail.go(by);
+        if (to == null) return;
         tab = to.tab;
-        TrainPage.restore(to.train);
+        TrainPage.restore((Object[]) to.state);
         insideTab = subPage() != null;
         wantedY = to.y;
-        render();
+        autoDate = to.auto;
+        LocalDate day = to.auto && tab == Pages.FOOD ? LocalDate.now() : to.date;
+        if (day.equals(date)) {
+            render();
+            return;
+        }
+        changing(day.isAfter(date) ? 1 : -1);
+        setDate(day);
     }
 
     String syncLine() {
@@ -1136,7 +1166,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
                 version.setPadding(Ui.dp(this, 24), Ui.dp(this, 10), Ui.dp(this, 24), Ui.dp(this, 4));
                 list.addView(version, Ui.matchWrap());
             }
-            if (t == Pages.LIVE || t == Pages.SLEEP) {
+            if (t == Pages.LIVE || t == Pages.READINESS) {
                 TextView group = Ui.caption(this, t == Pages.LIVE ? "Every day" : "Insights");
                 group.setPadding(Ui.dp(this, 24), Ui.dp(this, 12), Ui.dp(this, 24), Ui.dp(this, 4));
                 list.addView(group, Ui.matchWrap());
@@ -1283,7 +1313,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
     // ---- Pages.Nav ----
     @Override
     public void go(int t) {
-        if (!stops.isEmpty()) stops.get(hop).y = scroll.getScrollY();
+        leaving();
         // back from a workout or the library: the Train page as it was left
         boolean inside = tab == Pages.TRAIN && t == Pages.TRAIN;
         if (inside && !insideTab) trainY = scroll.getScrollY();
@@ -1331,6 +1361,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
             Cards.demo(this);
             return;
         }
+        app.openring.data.AutoExport.sendSoon(this); // what waits for the computer goes first, also when the ring is out of reach
         if (!Permissions.granted(this)) {
             Permissions.request(this);
             return;

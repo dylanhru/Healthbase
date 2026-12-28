@@ -20,13 +20,12 @@ import java.util.List;
 import java.util.Locale;
 
 import app.openring.R;
-import app.openring.core.analysis.FoodLog;
 import app.openring.core.analysis.TellLog;
 import app.openring.data.AutoExport;
 import app.openring.data.Prefs;
 import app.openring.data.Tell;
 
-/** Say anything in one note: Healthbase on the Mac sorts it into the food, caffeine, weight and workout logs. */
+/** Say anything in one note: Healthbase on the Mac sorts it into the food, caffeine, weight and workout logs, and keeps feedback on the app. */
 final class TellCard {
     private TellCard() {}
 
@@ -41,9 +40,9 @@ final class TellCard {
         }
         LinearLayout box = Ui.vbox(c);
         box.addView(Ui.h2(c, "Tell Healthbase"));
-        box.addView(Ui.text(c, "Food, caffeine, weight and workouts in one go. Counted from now, unless you say a time.", 13, Ui.TEXT_2, Ui.REGULAR));
+        box.addView(Ui.text(c, "Log your day in one go, or say what should change in the app.", 13, Ui.TEXT_2, Ui.REGULAR));
         box.addView(Ui.gap(c, 14));
-        final EditText in = TrainPage.field(c, "Coffee and two eggs at 8, weighed 74 kilos, 3 sets of 8 dips", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        final EditText in = TrainPage.field(c, "Coffee and two eggs at 8, weighed 74 kilos. Or: make the sleep page shorter", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         in.setContentDescription("Tell Healthbase");
         in.setImeOptions(EditorInfo.IME_ACTION_DONE);
         in.setHorizontallyScrolling(false); // a long note wraps, the keyboard keeps its Done key
@@ -54,19 +53,19 @@ final class TellCard {
         box.addView(Ui.gap(c, 6));
         box.addView(Ui.text(c, Cards.MIC, 12, Ui.TEXT_3, Ui.REGULAR));
         box.addView(Ui.gap(c, 12));
-        TextView save = Ui.button(c, "Log it", COLOR, true);
+        TextView save = Ui.button(c, "Send", COLOR, true);
         box.addView(save, Ui.matchWrap());
         final Dialog d = Sheet.form(c, box);
         final Runnable go = new Runnable() {
             @Override
             public void run() {
-                String said = FoodLog.clean(in.getText().toString());
+                String said = TellLog.clean(in.getText().toString());
                 if (said.isEmpty() || Cards.demo(c)) return;
                 Tell.add(c, said);
                 d.dismiss();
                 final String id = Tell.notes(c).get(0).id;
                 send(c, nav);
-                Snack.saved(c, nav, "Saved. Your Mac sorts it into your logs.", new Runnable() {
+                Snack.saved(c, nav, "Saved. Your Mac sorts it.", new Runnable() {
                     @Override
                     public void run() {
                         back(c, nav, id);
@@ -108,7 +107,7 @@ final class TellCard {
         final LinearLayout card = Ui.card(a);
         card.addView(Ui.caption(a, "Tell Healthbase"));
         card.addView(Ui.gap(a, 6));
-        card.addView(Ui.body(a, "Say what you ate, drank, weighed or trained in one note. Your Mac sorts it into the right logs."));
+        card.addView(Ui.body(a, "Say what you ate, drank, weighed or trained, or what should change in the app. Your Mac sorts it."));
         card.addView(Ui.gap(a, 12));
         TextView say = Ui.button(a, "Say or write anything", COLOR, true);
         say.setOnClickListener(new View.OnClickListener() {
@@ -137,6 +136,7 @@ final class TellCard {
             });
             card.addView(row, Ui.matchWrap());
         }
+        if (waits && !Prefs.of(a).demo()) app.openring.data.Syncthing.waiting(a);
         if (waits && !Prefs.of(a).demo()) card.postDelayed(new Runnable() {
             @Override
             public void run() {

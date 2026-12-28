@@ -130,6 +130,11 @@ tap_text() {
   set -- "$1" $(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep "text=\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
   if [ $# -eq 5 ]; then adb shell input tap $(( ($2 + $4) / 2 )) $(( ($3 + $5) / 2 )); else echo "::error::no '$1' on screen"; exit 1; fi
 }
+tap_desc() {   # an icon by its description
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  set -- "$1" $(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep "content-desc=\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+  if [ $# -eq 5 ]; then adb shell input tap $(( ($2 + $4) / 2 )) $(( ($3 + $5) / 2 )); else echo "::error::no '$1' on screen"; exit 1; fi
+}
 # scrolls down until something with this text or description is on screen, then taps it
 spot="540 1200"
 TALL=$(adb shell wm size | tr -d '\r' | grep -o '[0-9]*$' | tail -1)
@@ -190,7 +195,7 @@ adb shell input swipe 540 700 540 1500 4000 & sleep 3; shot pull 0; wait $!; sle
 tap_text Log;                             shot log-sheet 2
 tap_text "Tell Healthbase";               shot log-tell 3
 adb shell input keyevent KEYCODE_BACK; sleep 1
-if on_screen "Log it"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
+if on_screen "Send"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
 tap_text Log; sleep 2
 tap_text "Food or drink";                 shot log-food 3
 adb shell input keyevent KEYCODE_BACK; sleep 1
@@ -212,9 +217,18 @@ adb shell input keyevent KEYCODE_BACK
 # a swipe to the right goes a day back and to the left forward again; the calendar turns its month
 launch --ei tab 0; sleep 2
 adb shell input swipe 200 900 900 900 250; sleep 3
-shot today-swiped 1; tap_text Yesterday; sleep 2
+shot today-swiped 1
+tap_text "Yesterday[^\"]*";                 shot day-picker 2
+adb shell input keyevent KEYCODE_BACK; sleep 1
+# back returns to the day before this one, forward to this one, and Today is one tap away
+tap_desc "Back to the page before"; sleep 3
+on_screen "Today .*" || { echo "::error::back did not return to today"; exit 1; }
+tap_desc "Forward to the next page"; sleep 3
+on_screen "Yesterday .*" || { echo "::error::forward did not return to yesterday"; exit 1; }
+tap_text Today; sleep 3
+on_screen "Today .*" || { echo "::error::Today did not lead to today"; exit 1; }
 adb shell input swipe 200 900 900 900 250; sleep 3; adb shell input swipe 900 900 200 900 250; sleep 3
-tap_text Today
+on_screen "Today .*" || { echo "::error::the swipe did not return to today"; exit 1; }
 launch --ei tab 9; sleep 2; swipe_up
 next=$(date -d "$(date +%Y-%m-15) 1 month" '+%B %Y')
 adb shell input swipe 900 1100 200 1100 250; sleep 2
