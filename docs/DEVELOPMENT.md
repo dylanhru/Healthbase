@@ -21,7 +21,6 @@ Everything you need to build, test, change and release Healthbase for the phone 
 | `.github/scripts/screens.sh`, `.github/scripts/badge.sh` | The emulator script that opens every screen with demo data; the README badge publisher |
 | `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | Templates for issues (bug, idea) and pull requests |
 | `docs/` | Features, architecture and this guide |
-| `tools/make_icon.py` | Draws the icon (launcher, themed, notification, `docs/images/icon.svg` and `.png`) from one shape; run it after changing the icon |
 | `tools/make_training_plan.py`, `tools/watch_settings.py` | Write `TrainingPlan.java` and `WatchSettings.java`; change their sources, not the results |
 | `changes/` | One note per user visible change; they count the version and become the release notes (see `changes/README.md`) |
 | `CHANGELOG.md` | Changes up to 1.28, from before Healthbase. `build.yml` reads it, so it stays |
