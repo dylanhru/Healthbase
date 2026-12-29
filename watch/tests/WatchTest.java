@@ -109,6 +109,23 @@ public class WatchTest {
         }
     }
 
+    /** The first row of Settings says whether the watch app is as new as the phone app. */
+    @Test public void settingsStartWithTheUpdateCheck() throws Exception {
+        String mine = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+        Activity a = page("settings");
+        ViewGroup in = (ViewGroup) ((ScrollView) ((ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0)).getChildAt(0);
+        assertNotNull("an older phone app says no version", find(in.getChildAt(1), "Check for updates"));
+        JSONObject d = Box.day(c);
+        d.put("app", mine);
+        Box.day(c, d);
+        assertNotNull(find(page("settings").findViewById(android.R.id.content), "Up to date"));
+        d.put("app", "99.1");
+        Box.day(c, d);
+        a = page("settings");
+        assertNotNull(find(a.findViewById(android.R.id.content), "Update your watch"));
+        picture(a, "settings-update");
+    }
+
     @Test public void pagesDrawWithoutAnyData() {
         Box.sp(c).edit().clear().commit();
         for (String p : "home notes day goals food coffee weight pressure stress train session:push move:push:dip live settings".split(" ")) assertNotNull(page(p));

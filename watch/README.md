@@ -7,5 +7,6 @@ What it does is in [docs/FEATURES.md](../docs/FEATURES.md#on-the-watch), how it 
 * `./build.sh 1.76` builds and signs `build/Healthbase-watch.apk` on a Mac without the Android SDK, with the version of the phone app
 * `tests/screens.sh` tests it and saves pictures of every page (after a build)
 * `adb install -r build/Healthbase-watch.apk` installs it, over wireless debugging
+* Settings on the watch starts with Check for updates: it compares this version with the phone app's, so build with the phone's number
 * The settings both apps and the Mac share are in `../tools/watch_settings.py`
 * The signing key stays on the Mac in `~/Library/Application Support/Healthbase Signing` and is never committed

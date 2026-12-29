@@ -48,6 +48,7 @@ public final class WatchDay {
         JSONObject o = new JSONObject();
         put(o, "at", now.toEpochSecond());
         put(o, "demo", Prefs.of(c).demo());
+        put(o, "app", version(c)); // the watch compares its own version with this one
         Facts f = d.facts;
         Training.Goal goal = Workouts.goal(c);
         Training.Plan plan = Training.recommend(d.workouts, today, goal, f != null && f.tired, f == null ? null : f.gym, minute, z, Facts.rests(c));
@@ -109,6 +110,14 @@ public final class WatchDay {
         JSONObject out = new JSONObject();
         put(out, "day", o);
         return out;
+    }
+
+    private static String version(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return "";
+        }
     }
 
     private static void put(JSONObject o, String k, Object v) {

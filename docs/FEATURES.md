@@ -214,6 +214,8 @@ A Wear OS app that talks to the phone over encrypted Bluetooth.
   before each one, so nothing is asked that is already logged. Quiet hours apply.
 * **My notes** shows what became of each note, and takes it back.
 * What you log out of reach waits on the watch and goes over later, never twice.
+* **Check for updates** is the first row of Settings on the watch. The watch has no internet, so it asks the phone for its version and
+  says whether the watch app is as new, or which of the two to update.
 
 How to build and install it: [watch/README.md](../watch/README.md).
 

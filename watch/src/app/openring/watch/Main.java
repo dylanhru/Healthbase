@@ -23,6 +23,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import app.openring.core.WatchSettings;
+import app.openring.core.WatchUpdate;
 
 /** All pages. Each one opens as its own screen, so a swipe to the right goes back. */
 public final class Main extends Activity {
@@ -31,6 +32,7 @@ public final class Main extends Activity {
     private JSONObject day;
     private LinearLayout p;
     private long holdFrom;
+    private boolean checking;
     private Look.Dial dial, load;
     private TextView clock;
     private final Runnable redraw = this::again, each = this::second, poll = this::poll;
@@ -481,6 +483,9 @@ public final class Main extends Activity {
 
     private void settings() {
         Look.title(p, "Settings");
+        String[] u = WatchUpdate.text(version(), day.optString("app"));
+        boolean behind = WatchUpdate.behind(version(), day.optString("app"));
+        Look.row(p, 0, behind ? Look.COFFEE : Look.TEXT, checking ? "Asking your phone\u2026" : u[0], u[1], this::update);
         long met = Box.sp(this).getLong("met", 0);
         String why = Box.sp(this).getString("why", null);
         Look.row(p, R.drawable.ic_sync, why == null && met > 0 ? Look.GOOD : Look.COFFEE, Link.busy ? "Connecting\u2026" : why != null ? why : met == 0 ? "Not connected yet" : "Connected",
@@ -498,11 +503,32 @@ public final class Main extends Activity {
             Look.row(p, 0, Look.TEXT, WatchSettings.GROUPS[g], null, () -> open("group:" + k));
         }
         Look.text(p, "Change them in Healthbase on your phone or Mac, under Settings.", 12, Look.SOFT, false);
+        Look.text(p, "Version " + version(), 12, Look.SOFT, false);
+    }
+
+    private String version() {
         try {
-            Look.text(p, "Version " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName, 12, Look.SOFT, false);
-        } catch (PackageManager.NameNotFoundException ignored) {
-            // it is this app
+            String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return v == null ? "" : v;
+        } catch (PackageManager.NameNotFoundException e) {
+            return ""; // it is this app
         }
+    }
+
+    /** Asks the phone for its version now, and says what came of it. The watch has no internet, so the phone is the one to ask. */
+    private void update() {
+        if (checking) return;
+        checking = true;
+        draw();
+        Link.run(this, Link.DAY, () -> runOnUiThread(() -> {
+            checking = false;
+            if (isDestroyed()) return;
+            String why = Box.sp(this).getString("why", null), phone = Box.day(this).optString("app");
+            if (page.equals("settings")) again();
+            if (why != null) say(why);
+            else if (phone.isEmpty()) say("Your phone did not say its version. Update Healthbase on your phone first.");
+            else say(WatchUpdate.text(version(), phone)[0]);
+        }));
     }
 
     private void group(int g) {

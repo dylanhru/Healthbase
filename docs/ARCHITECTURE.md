@@ -94,6 +94,9 @@ watch picked in Settings. One line of JSON comes in; two go back: what was logge
 Every entry carries its own id and the time it was made. It can wait on the watch until the phone is near, and `WatchLedger` makes sure an entry
 that is sent again is not logged twice. The phone decides which reminders are due (`WatchReminders`), because it knows what is logged.
 
+The day carries the phone app's version (`app`). Both apps are built with the same number, so `WatchUpdate` can tell the watch whether it is
+behind without going online.
+
 ## Talking to the ring
 
 * GATT service `98ed0001-a541-11e4-b6a0-0002a5d5c51b`; requests are written to `98ed0002`, replies

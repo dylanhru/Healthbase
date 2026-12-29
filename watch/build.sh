@@ -13,7 +13,7 @@ KEY="$HOME/Library/Application Support/Healthbase Signing"
 "$T/aapt2" link -I "$T/android-all.jar" --manifest AndroidManifest.xml --java "$B/gen" --min-sdk-version 30 --target-sdk-version 34 --version-code "$CODE" --version-name "$VERSION" -o "$B/res.apk" "$B/res.zip"
 if "$T/aapt2" dump permissions "$B/res.apk" | grep -q 'INTERNET\|NETWORK'; then echo "The app must not ask for internet access" >&2; exit 1; fi
 P=../app/src/main/java/app/openring/core
-javac -nowarn -Xlint:-options --release 17 -encoding UTF-8 -cp "$T/android-all.jar:$W/*" -d "$B/classes" $(find src "$B/gen" -name '*.java') $P/WatchSettings.java $P/WatchLedger.java
+javac -nowarn -Xlint:-options --release 17 -encoding UTF-8 -cp "$T/android-all.jar:$W/*" -d "$B/classes" $(find src "$B/gen" -name '*.java') $P/WatchSettings.java $P/WatchLedger.java $P/WatchUpdate.java
 jar cf "$B/classes.jar" -C "$B/classes" .
 java -cp "$T/r8-9.6.3.jar" com.android.tools.r8.R8 --release --min-api 30 --pg-conf tools/keep.pro --lib "$(java -XshowSettings:properties -version 2>&1 | awk '/java.home/{print $3}')" --lib "$T/android-all.jar" --output "$B" "$B/classes.jar" "$W"/*.jar 2>&1 | grep -v "^Warning\|^Info\|^Missing" || true
 [ -f "$B/classes.dex" ] && [ ! -f "$B/classes2.dex" ]

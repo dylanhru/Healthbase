@@ -3150,6 +3150,19 @@ public class CoreTest {
 
     /** The watch: entries once only, heart rates, and which reminders are still due. */
     static void watchApp() {
+        eq("watch update: the same version", app.openring.core.WatchUpdate.compare("1.86", "1.86"), 0);
+        check("watch update: 1.9 is older than 1.86, numbers are not read as decimals", app.openring.core.WatchUpdate.compare("1.9", "1.86") < 0);
+        check("watch update: a higher first number wins", app.openring.core.WatchUpdate.compare("2.0", "1.99") > 0);
+        eq("watch update: a missing part counts as 0", app.openring.core.WatchUpdate.compare("1.86", "1.86.0"), 0);
+        eq("watch update: letters after a number are left out", app.openring.core.WatchUpdate.compare("1.86-test", " 1.86 "), 0);
+        check("watch update: an older watch is behind", app.openring.core.WatchUpdate.behind("1.85", "1.86"));
+        check("watch update: a newer or equal watch is not behind", !app.openring.core.WatchUpdate.behind("1.86", "1.86") && !app.openring.core.WatchUpdate.behind("1.87", "1.86"));
+        check("watch update: nothing is claimed before the phone has said its version", !app.openring.core.WatchUpdate.behind("1.85", "") && !app.openring.core.WatchUpdate.behind("1.85", null));
+        eq("watch update: before the phone answered", app.openring.core.WatchUpdate.text("1.85", "")[0], "Check for updates");
+        eq("watch update: the watch is older", app.openring.core.WatchUpdate.text("1.85", "1.86")[0], "Update your watch");
+        check("watch update: both versions are named", app.openring.core.WatchUpdate.text("1.85", "1.86")[1].contains("1.85") && app.openring.core.WatchUpdate.text("1.85", "1.86")[1].contains("1.86"));
+        eq("watch update: the phone is older", app.openring.core.WatchUpdate.text("1.87", "1.86")[0], "Update your phone");
+        eq("watch update: the same", app.openring.core.WatchUpdate.text("1.86", "1.86")[0], "Up to date");
         String log = app.openring.core.WatchLedger.add("", "w1766700000001", "tell", "t5");
         log = app.openring.core.WatchLedger.add(log, "w1766700000002", "caffeine", "1766700000|126|Double espresso");
         eq("watch: an entry is known by its id", app.openring.core.WatchLedger.find(log, "w1766700000001")[1], "t5");
