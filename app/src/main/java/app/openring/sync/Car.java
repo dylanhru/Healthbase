@@ -1,5 +1,6 @@
 package app.openring.sync;
 
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -11,6 +12,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
@@ -18,14 +20,16 @@ import android.os.Build;
 import android.os.Bundle;
 
 import app.openring.R;
+import java.time.ZonedDateTime;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import app.openring.core.CarAsk;
 import app.openring.core.CarNote;
-import app.openring.data.AutoExport;
+import app.openring.core.CarQuick;
+import app.openring.data.CarLog;
 import app.openring.data.Prefs;
-import app.openring.data.Tell;
 import app.openring.ui.MainActivity;
 import app.openring.ui.WatchDay;
 
@@ -36,7 +40,12 @@ import app.openring.ui.WatchDay;
  */
 public final class Car extends BroadcastReceiver {
     public static final String CHANNEL = "car";
-    private static final String REPLY = "app.openring.car.REPLY", READ = "app.openring.car.READ", SAID = "said";
+    private static final String REPLY = "app.openring.car.REPLY", READ = "app.openring.car.READ", TICK = "app.openring.car.TICK", SAID = "said";
+    private static final String NEXT_AT = "next_at", NEXT_ABOUT = "next_about";
+    /** A reminder is checked this many seconds before its time, and dropped when the alarm came this much too late. */
+    private static final long EARLY = 120, LATE = 600;
+    /** The hours in which a drive counts as the morning drive. */
+    private static final int[] MORNING = {4, 11};
     /** How Android Auto tells other apps that a car is connected. */
     private static final String CHANGED = "androidx.car.app.connection.action.CAR_CONNECTION_UPDATED", STATE = "CarConnectionState";
     private static final Uri HOST = Uri.parse("content://androidx.car.app.connection");
@@ -73,26 +82,33 @@ public final class Car extends BroadcastReceiver {
             Bundle b = RemoteInput.getResultsFromIntent(i);
             CharSequence heard = b == null ? null : b.getCharSequence(SAID);
             final String said = heard == null ? "" : heard.toString().trim();
-            final String topic = CarAsk.topic(said);
             if (!possible()) return;
-            if (topic == null || !on(c)) { // a note
-                boolean saved = on(c) && Tell.addAt(c, System.currentTimeMillis(), said) != null;
-                if (saved) AutoExport.logsSoon(c);
-                show(c, saved ? said : "", CarNote.answer(saved ? said : ""));
-                return;
-            }
-            final PendingResult r = goAsync(); // the numbers come from the database
+            final PendingResult r = goAsync(); // the logs and the numbers are read from storage
             new Thread(new Runnable() {
                 @Override
                 public void run() {
                     String answer;
                     try {
-                        answer = answer(c, topic);
+                        answer = reply(c, said);
                     } catch (RuntimeException e) {
-                        answer = "Your numbers could not be read just now. Nothing was saved.";
+                        answer = "That did not work just now. Nothing was saved.";
                     }
                     try {
                         show(c, said, answer);
+                    } finally {
+                        r.finish();
+                    }
+                }
+            }, "car").start();
+        } else if (TICK.equals(a)) {
+            final PendingResult r = goAsync();
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        remind(c);
+                    } catch (RuntimeException e) {
+                        // the next drive plans them again
                     } finally {
                         r.finish();
                     }
@@ -104,7 +120,7 @@ public final class Car extends BroadcastReceiver {
     }
 
     /** The answer to a question, from the same numbers the watch shows. Reads the database, so call it from a worker thread. */
-    static String answer(Context c, String topic) {
+    static String answer(Context c, String topic, boolean week) {
         if (CarAsk.UNKNOWN.equals(topic)) return CarAsk.HELP;
         JSONObject day = WatchDay.json(c).optJSONObject("day");
         if (day == null) return CarAsk.number(topic, null, null);
@@ -120,9 +136,98 @@ public final class Car extends BroadcastReceiver {
         JSONArray tiles = day.optJSONArray("tiles");
         for (int k = 0; tiles != null && k < tiles.length(); k++) {
             JSONObject t = tiles.optJSONObject(k);
-            if (topic.equals(t.optString("name"))) return CarAsk.number(topic, t.optString("value"), t.optString("sub"));
+            if (!topic.equals(t.optString("name"))) continue;
+            if (!week) return CarAsk.number(topic, t.optString("value"), t.optString("sub"));
+            JSONArray w = t.optJSONArray("week");
+            double[] days = w != null ? new double[w.length()] : CarAsk.byDay(topic) ? new double[0] : null; // no array means that no day of the week has a number
+            for (int d = 0; w != null && d < w.length(); d++) days[d] = w.isNull(d) ? Double.NaN : w.optDouble(d, Double.NaN);
+            return CarAsk.week(topic, days);
         }
-        return CarAsk.number(topic, null, null);
+        return week ? CarAsk.week(topic, CarAsk.byDay(topic) ? new double[0] : null) : CarAsk.number(topic, null, null);
+    }
+
+    /**
+     * What a sentence from the car leads to. Taking back comes first, then a question, then what the phone can log at once;
+     * everything else is a note for the Mac. Reads storage, so call it from a worker thread.
+     */
+    static String reply(Context c, String said) {
+        if (!on(c)) return CarNote.answer("");
+        CarQuick.Log quick = CarQuick.read(said);
+        if (quick != null && quick.kind.equals(CarQuick.BACK)) return CarLog.quick(c, quick);
+        String topic = CarAsk.topic(said);
+        if (topic != null) return answer(c, topic, CarAsk.week(said));
+        if (quick != null) return CarLog.quick(c, quick);
+        return CarNote.answer(CarLog.note(c, said) ? said : "");
+    }
+
+    /** The first message of a drive: the morning briefing once a day when it is switched on, or only the question. */
+    private static String first(Context c) {
+        Prefs p = Prefs.of(c);
+        ZonedDateTime now = ZonedDateTime.now();
+        int day = (int) now.toLocalDate().toEpochDay();
+        if (!p.carBrief() || now.getHour() < MORNING[0] || now.getHour() >= MORNING[1] || p.carBriefDay() == day) return CarNote.ASK;
+        try {
+            JSONObject d = WatchDay.json(c).optJSONObject("day");
+            JSONObject sleep = null, star = d.optJSONArray("stars") == null ? null : d.optJSONArray("stars").optJSONObject(0), train = d.optJSONObject("train");
+            JSONArray tiles = d.optJSONArray("tiles");
+            for (int k = 0; tiles != null && k < tiles.length(); k++) if (CarAsk.SLEEP.equals(tiles.optJSONObject(k).optString("name"))) sleep = tiles.optJSONObject(k);
+            String brief = CarAsk.brief(sleep == null ? null : sleep.optString("value"), sleep == null ? null : sleep.optString("sub"), star == null ? null : star.optString("goal"), train == null ? null : train.optString("goal"));
+            if (brief == null) return CarNote.ASK;
+            p.setCarBriefDay(day);
+            return brief + " " + CarNote.ASK;
+        } catch (RuntimeException e) {
+            return CarNote.ASK;
+        }
+    }
+
+    /**
+     * Sets the alarm for the next reminder of this drive, a little early, so that it can be checked against what is logged by
+     * then. The reminders and their times are the watch's, with its quiet hours. Reads the database.
+     */
+    private static void plan(Context c, long after) {
+        JSONObject next = null;
+        if (Prefs.of(c).carReminders()) {
+            JSONObject d = WatchDay.json(c).optJSONObject("day");
+            JSONArray all = d == null ? null : d.optJSONArray("reminders");
+            for (int k = 0; all != null && k < all.length(); k++) {
+                JSONObject x = all.optJSONObject(k);
+                if (x.optLong("at") > after && (next == null || x.optLong("at") < next.optLong("at"))) next = x;
+            }
+        }
+        sp(c).edit().putLong(NEXT_AT, next == null ? 0 : next.optLong("at")).putString(NEXT_ABOUT, next == null ? "" : next.optString("about")).apply();
+        alarm(c, next == null ? 0 : Math.max(System.currentTimeMillis() + 1000, (next.optLong("at") - EARLY) * 1000));
+    }
+
+    /** The alarm rang: shows the reminder if the car is still there and it still holds, and plans the one after it. */
+    static void remind(Context c) {
+        long at = sp(c).getLong(NEXT_AT, 0), now = System.currentTimeMillis() / 1000;
+        String about = sp(c).getString(NEXT_ABOUT, "");
+        if (at == 0 || !on(c) || !Prefs.of(c).carReminders() || !CarNote.driving(state(c))) {
+            alarm(c, 0);
+            return;
+        }
+        JSONObject d = WatchDay.json(c).optJSONObject("day");
+        JSONArray all = d == null ? null : d.optJSONArray("reminders");
+        for (int k = 0; all != null && k < all.length(); k++) {
+            JSONObject x = all.optJSONObject(k);
+            // still on the list means that it was not logged in the meantime; one that is long past is not brought up late
+            if (x.optString("about").equals(about) && x.optLong("at") == at && now <= at + LATE) show(c, null, CarNote.reminder(x.optString("title"), x.optString("text")));
+        }
+        plan(c, Math.max(at, now));
+    }
+
+    private static SharedPreferences sp(Context c) {
+        return c.getSharedPreferences("openring_car_plan", Context.MODE_PRIVATE);
+    }
+
+    private static void alarm(Context c, long at) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        for (int k = 0; k < 2; k++) { // two loose ones, as for the bedtime reminder: one is on time while the phone is used, one also comes while it lies still
+            PendingIntent pi = PendingIntent.getBroadcast(c, ID * 10 + 2 + k, new Intent(c, Car.class).setAction(TICK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            if (at == 0) am.cancel(pi);
+            else if (k == 0) am.setWindow(AlarmManager.RTC_WAKEUP, at, 60000, pi);
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        }
     }
 
     /** A Bluetooth device connected that is not a ring or a watch: it may be the car. */
@@ -159,8 +264,14 @@ public final class Car extends BroadcastReceiver {
     /** Shows or removes the message to fit the car. True when a car is there. */
     static boolean look(Context c) {
         boolean car = on(c) && CarNote.driving(state(c));
-        if (car && !shown) show(c, null, CarNote.ASK);
-        else if (!car) hide(c);
+        if (car && !shown) {
+            show(c, null, first(c));
+            try {
+                plan(c, System.currentTimeMillis() / 1000);
+            } catch (RuntimeException e) {
+                // no reminders on this drive, the message is there
+            }
+        } else if (!car) hide(c);
         return car;
     }
 
@@ -177,6 +288,7 @@ public final class Car extends BroadcastReceiver {
 
     public static void hide(Context c) {
         shown = false;
+        alarm(c, 0);
         ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(ID);
     }
 

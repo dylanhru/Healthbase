@@ -14,6 +14,13 @@ public final class CarNote {
         return state == PROJECTED;
     }
 
+    /** A reminder as one message: what it is about, then what to do. */
+    public static String reminder(String title, String text) {
+        String t = title == null ? "" : title.trim(), x = text == null ? "" : text.trim();
+        if (t.isEmpty()) return x;
+        return t + (t.endsWith("?") || t.endsWith(".") || t.endsWith("!") ? "" : ".") + (x.isEmpty() ? "" : " " + x);
+    }
+
     /** The answer to what was said. Nothing is claimed when nothing was heard. */
     public static String answer(String said) {
         String s = said == null ? "" : said.trim().replaceAll("\\s+", " ");

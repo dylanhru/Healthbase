@@ -63,6 +63,15 @@ public final class Prefs {
     /** Tell Healthbase on the car's screen, through Android Auto. */
     public boolean car() { return sp.getBoolean("car", true); }
     public void setCar(boolean b) { sp.edit().putBoolean("car", b).apply(); }
+    /** The watch's reminders also as a message in the car. */
+    public boolean carReminders() { return sp.getBoolean("car_reminders", true); }
+    public void setCarReminders(boolean b) { sp.edit().putBoolean("car_reminders", b).apply(); }
+    /** Sleep, the goal of the day and the workout at the start of the morning drive. Off until switched on, because it is read out. */
+    public boolean carBrief() { return sp.getBoolean("car_brief", false); }
+    public void setCarBrief(boolean b) { sp.edit().putBoolean("car_brief", b).apply(); }
+    /** The day the briefing was last given, counted from 1970. */
+    public int carBriefDay() { return sp.getInt("car_brief_day", 0); }
+    public void setCarBriefDay(int day) { sp.edit().putInt("car_brief_day", day).apply(); }
     /** Minutes from the bedtime reminder to the bedtime goal, 0 for no reminder. */
     public int bedLead() { return sp.getInt("bed_lead", 30); }
     public void setBedLead(int m) { sp.edit().putInt("bed_lead", m).apply(); }

@@ -224,10 +224,20 @@ How to build and install it: [watch/README.md](../watch/README.md).
 With Android Auto, Healthbase sends one message while your phone is on the car's screen. Tap it there and answer by voice.
 
 * **Log by voice:** say what you ate, drank or did. It is saved as a note, as with Tell Healthbase, and the answer tells you what was saved.
+* **Logged at once:** a double espresso, a pre-workout, your weight, a blood pressure, your last coffee, and *same breakfast*, *same lunch*,
+  *same dinner* or *the usual* (the meal you had most often at that time of day in the last 30 days). These do not wait for the Mac. A sentence
+  with anything else in it stays a note, so nothing is guessed.
+* **Take that back** (or *undo*, *scratch that*) removes the last thing you logged on this drive.
 * **Ask about your day:** your score, sleep, steps, fibre, food, caffeine, weight, resting heart rate, HRV, blood pressure, workout or next
   goal. The answer comes from the numbers on your phone and is read out. A question starts with words like what, how or did I; anything else is a note.
   A question it cannot answer says what can be asked and saves nothing.
-* Nothing is read out that you did not ask for.
+* **Ask about the week:** with *this week* or *on average*, sleep, steps, caffeine, resting heart rate and HRV are answered for the last 7
+  days: the average, the lowest and highest day, and how many days have a number.
+* **Reminders in the car:** the reminders of the watch (meals, fibre, the last coffee, training, steps, weight, blood pressure, stress) also come
+  as a message while you drive, at the same times and with the same quiet hours. Each is checked right before, so nothing is asked that is logged.
+* **Morning briefing:** once a day, when a drive starts before 11 am: last night's sleep, the goal of the day and your workout. Off until you
+  switch it on, because it shows on the car's screen.
+* Apart from the reminders and the briefing, nothing is shown or read out that you did not ask for.
 
 * Android Auto only lets an app like this one in as a message that can be answered, so there is no Healthbase page on the car's screen.
 * Healthbase does not come from the Play Store, so Android Auto needs *Unknown sources* switched on once, in its developer settings.

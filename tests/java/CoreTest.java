@@ -3150,6 +3150,37 @@ public class CoreTest {
 
     /** The watch: entries once only, heart rates, and which reminders are still due. */
     static void watchApp() {
+        app.openring.core.CarQuick.Log q = app.openring.core.CarQuick.read("A double espresso, please");
+        check("car quick: a known drink", q != null && q.kind.equals("caffeine") && q.a == 126);
+        q = app.openring.core.CarQuick.read("I just had a pre-workout");
+        check("car quick: pre-workout", q != null && q.kind.equals("caffeine") && q.a == 272);
+        check("car quick: a drink with anything else stays a note", app.openring.core.CarQuick.read("Double espresso and two eggs") == null && app.openring.core.CarQuick.read("Two double espressos") == null && app.openring.core.CarQuick.read("Coffee") == null);
+        q = app.openring.core.CarQuick.read("I weigh 74 point 2 kilos");
+        check("car quick: a weight as it is spoken", q != null && q.kind.equals("weight") && q.a == 74.2);
+        q = app.openring.core.CarQuick.read("Weight 75");
+        check("car quick: a weight without a unit", q != null && q.a == 75);
+        check("car quick: a bare number or an impossible weight is not a weight", app.openring.core.CarQuick.read("74") == null && app.openring.core.CarQuick.read("weight 740 kilos") == null && app.openring.core.CarQuick.read("I lifted 80 kilos three times") == null);
+        q = app.openring.core.CarQuick.read("Blood pressure 112 over 71, pulse 58");
+        check("car quick: a blood pressure", q != null && q.kind.equals("pressure") && q.a == 112 && q.b == 71 && q.c == 58);
+        q = app.openring.core.CarQuick.read("blood pressure 112/71");
+        check("car quick: with a slash", q != null && q.a == 112 && q.b == 71 && q.c == 0);
+        check("car quick: an upper number below the lower one is not logged", app.openring.core.CarQuick.read("blood pressure 70 over 110") == null);
+        q = app.openring.core.CarQuick.read("Same breakfast");
+        check("car quick: the same breakfast", q != null && q.kind.equals("food") && q.a == 240 && q.b == 660 && q.name.equals("breakfast"));
+        q = app.openring.core.CarQuick.read("the usual");
+        check("car quick: the usual, by the clock", q != null && q.kind.equals("food") && q.a == -1);
+        check("car quick: the last coffee", app.openring.core.CarQuick.read("That was my last coffee").kind.equals("mark") && app.openring.core.CarQuick.read("no more caffeine today").kind.equals("mark"));
+        check("car quick: take that back", app.openring.core.CarQuick.read("Take that back").kind.equals("back") && app.openring.core.CarQuick.read("undo").kind.equals("back") && app.openring.core.CarQuick.read("Scratch that.").kind.equals("back"));
+        check("car quick: a sentence about taking something back is a note", app.openring.core.CarQuick.read("I had to take the bike back to the shop") == null);
+        check("car quick: nothing said", app.openring.core.CarQuick.read("") == null && app.openring.core.CarQuick.read(null) == null);
+        String[] meals = {"Oats with berries", "Chicken and rice", "oats with berries!", "Two eggs on toast", "Chicken and rice"};
+        int[] mins = {450, 780, 460, 440, 1150};
+        eq("car quick: the breakfast eaten most often", app.openring.core.CarQuick.usual(meals, mins, 240, 660, 0), "Oats with berries");
+        eq("car quick: the usual around now", app.openring.core.CarQuick.usual(meals, mins, -1, -1, 800), "Chicken and rice");
+        check("car quick: no usual dinner at lunch time is not made up", app.openring.core.CarQuick.usual(meals, mins, 900, 1000, 0) == null);
+        eq("car quick: said back", app.openring.core.CarQuick.done(app.openring.core.CarQuick.read("double espresso"), null), "Logged: Double espresso, 126 mg of caffeine. Say take that back to undo.");
+        eq("car quick: no usual meal", app.openring.core.CarQuick.done(app.openring.core.CarQuick.read("same lunch"), null), "No usual lunch found yet, so nothing is logged. Say what you had.");
+        eq("car quick: nothing to take back", app.openring.core.CarQuick.back(null), "There is nothing from this drive to take back.");
         check("car ask: what was eaten is a note", app.openring.core.CarAsk.topic("Two eggs and a coffee at 8") == null && app.openring.core.CarAsk.topic("I slept badly and my weight is 74 kilos") == null && app.openring.core.CarAsk.topic("") == null && app.openring.core.CarAsk.topic(null) == null);
         eq("car ask: sleep", app.openring.core.CarAsk.topic("How did I sleep last night?"), "Sleep");
         eq("car ask: fibre, either spelling", app.openring.core.CarAsk.topic("how much fiber have I had"), "Fibre");
@@ -3169,6 +3200,20 @@ public class CoreTest {
         eq("car ask: the score", app.openring.core.CarAsk.score(74), "Your score today is 74 of 100.");
         eq("car ask: no score yet", app.openring.core.CarAsk.score(-1), "There is no score yet today.");
         eq("car ask: a goal and why", app.openring.core.CarAsk.goal("Reach 30 g of fibre today", "You have 18 g."), "Reach 30 g of fibre today. You have 18 g.");
+        check("car ask: a week is asked for", app.openring.core.CarAsk.week("How was my sleep this week") && app.openring.core.CarAsk.week("What is my average heart rate") && !app.openring.core.CarAsk.week("How did I sleep"));
+        double nan = Double.NaN;
+        eq("car ask: sleep over a week", app.openring.core.CarAsk.week("Sleep", new double[] {400, 380, nan, 450, 470, 410, 444}), "Sleep in the last 7 days: 7 h 6 min a night on average, from 6 h 20 min to 7 h 50 min, over 6 days.");
+        eq("car ask: steps over a week", app.openring.core.CarAsk.week("Steps", new double[] {8000, 10000, nan, nan, nan, nan, nan}), "Steps in the last 7 days: 9,000 steps a day on average, from 8,000 steps to 10,000 steps, over 2 days.");
+        eq("car ask: a day without caffeine counts as a day", app.openring.core.CarAsk.week("Caffeine", new double[] {0, 126, 126, 0, 252, 126, 126}), "Caffeine in the last 7 days: 108 mg a day on average, from 0 mg to 252 mg, over 7 days.");
+        eq("car ask: an empty week", app.openring.core.CarAsk.week("HRV", new double[] {nan, nan, nan, nan, nan, nan, nan}), "There are no numbers for hrv in the last 7 days.");
+        check("car ask: a number that is not kept by the day says so", app.openring.core.CarAsk.week("Fibre", null).contains("only there for today"));
+        check("car ask: which numbers have a week", app.openring.core.CarAsk.byDay("Sleep") && app.openring.core.CarAsk.byDay("Resting HR") && !app.openring.core.CarAsk.byDay("Fibre") && !app.openring.core.CarAsk.byDay("Weight"));
+        eq("car ask: no day at all", app.openring.core.CarAsk.week("Sleep", new double[0]), "There are no numbers for sleep in the last 7 days.");
+        eq("car: a reminder as one message", app.openring.core.CarNote.reminder("Lunch?", "Say what you had"), "Lunch? Say what you had");
+        eq("car: a reminder with a plain title", app.openring.core.CarNote.reminder("Fibre", "About 12 g to go."), "Fibre. About 12 g to go.");
+        eq("car brief: what is known", app.openring.core.CarAsk.brief("7 h 24 min", "last night", "Reach 30 g of fibre today", "Push today at 5:30 pm"), "Good morning. You slept 7 h 24 min. Today: Reach 30 g of fibre today. Push today at 5:30 pm.");
+        eq("car brief: no sleep number is left out", app.openring.core.CarAsk.brief("--", "", "Wear your ring to bed tonight.", ""), "Good morning. Today: Wear your ring to bed tonight.");
+        check("car brief: nothing known, nothing said", app.openring.core.CarAsk.brief("--", null, "", null) == null);
         check("car: only a phone on the car's screen counts", app.openring.core.CarNote.driving(2) && !app.openring.core.CarNote.driving(0) && !app.openring.core.CarNote.driving(1) && !app.openring.core.CarNote.driving(7));
         eq("car: the answer says what was saved", app.openring.core.CarNote.answer("  two eggs \n and a coffee "), "Saved: two eggs and a coffee. Answer again for another note.");
         check("car: nothing heard is not called saved", !app.openring.core.CarNote.answer("  ").startsWith("Saved") && !app.openring.core.CarNote.answer(null).startsWith("Saved"));

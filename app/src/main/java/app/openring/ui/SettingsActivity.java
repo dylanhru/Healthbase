@@ -864,7 +864,9 @@ public final class SettingsActivity extends Activity implements RingManager.List
             card.addView(Ui.body(this, "Android Auto needs Android 9 or newer for this."));
             return;
         }
-        card.addView(Ui.body(this, "While your phone is on the car's screen with Android Auto, Healthbase sends one message. Tap it there and answer by voice. Say what you ate, drank or did and it is saved as a note, like Tell Healthbase. Or ask about your score, sleep, steps, fibre, food, caffeine, weight, heart rate, blood pressure, workout or next goal, and the answer is read out. Nothing is read out that you did not ask for."));
+        card.addView(Ui.body(this, "While your phone is on the car's screen with Android Auto, Healthbase sends one message. Tap it there and answer by voice."));
+        card.addView(Ui.text(this, "Say what you ate, drank or did: it is saved as a note. A double espresso, a pre-workout, your weight, a blood pressure, the same breakfast, lunch or dinner as usual, and your last coffee are logged at once. "
+                + "Say take that back to undo the last one.\n\nAsk about your score, sleep, steps, fibre, food, caffeine, weight, heart rate, blood pressure, workout or next goal, for today or for the week, and the answer is read out.", 12, Ui.TEXT_3, Ui.REGULAR));
         Switch sw = new Switch(this);
         sw.setText("Tell Healthbase in Android Auto");
         sw.setTextColor(Ui.TEXT);
@@ -881,6 +883,32 @@ public final class SettingsActivity extends Activity implements RingManager.List
         l.setMargins(0, Ui.dp(this, 10), 0, Ui.dp(this, 6));
         card.addView(sw, l);
         if (!p.car()) return;
+        Switch rem = new Switch(this);
+        rem.setText("Reminders in the car (the ones of your watch, at the same times)");
+        rem.setTextColor(Ui.TEXT);
+        rem.setChecked(p.carReminders());
+        rem.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
+                p.setCarReminders(on);
+            }
+        });
+        card.addView(rem, Ui.matchWrap());
+        Switch brief = new Switch(this);
+        brief.setText("Morning briefing: last night's sleep, today's goal and your workout, once when you start driving before 11 am");
+        brief.setTextColor(Ui.TEXT);
+        brief.setChecked(p.carBrief());
+        brief.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
+                p.setCarBrief(on);
+                p.setCarBriefDay(0);
+            }
+        });
+        LinearLayout.LayoutParams bl = Ui.matchWrap();
+        bl.setMargins(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        card.addView(brief, bl);
+        card.addView(Ui.text(this, "The briefing is off until you switch it on, because it shows on the car's screen for everyone in the car.", 12, Ui.TEXT_3, Ui.REGULAR));
         if (!app.openring.sync.Car.allowed(this)) {
             card.addView(line("Notifications", "blocked by Android"));
             action(card, "Allow notifications", Dictation.COLOR, new Runnable() {

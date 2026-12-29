@@ -106,6 +106,11 @@ from Android Auto's broadcast while the app or `WatchService` runs, and from `Ca
 closed. No library is used and no permission was added. The texts are in `core/CarNote`. `core/CarAsk` tells a question from a note
 and words the answer, from the same day that `WatchDay` puts together for the watch.
 
+A sentence goes through `Car.reply` in this order: taking back, a question (`CarAsk`), what the phone can log at once (`core/CarQuick`, done by
+`data/CarLog` with the same log functions and keys as the watch link, which is also how the last entry is taken back), and else a note.
+Reminders are the watch's list from `WatchDay`: `Car` sets an alarm two minutes before the next one and shows it only if it is still on a
+freshly made list. The morning briefing is worded by `CarAsk.brief`.
+
 ## Talking to the ring
 
 * GATT service `98ed0001-a541-11e4-b6a0-0002a5d5c51b`; requests are written to `98ed0002`, replies

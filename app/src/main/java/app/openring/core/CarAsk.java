@@ -46,6 +46,57 @@ public final class CarAsk {
         return what + ": " + value.trim() + tail + ".";
     }
 
+    /** True when a question is about the last days and not about today. */
+    public static boolean week(String said) {
+        String s = " " + plain(said) + " ";
+        return s.contains(" week") || s.contains(" 7 days ") || s.contains(" seven days ") || s.contains(" lately ") || s.contains(" recently ") || s.contains(" average ") || s.contains(" on average ");
+    }
+
+    /** The numbers that are kept day by day, so a week of them can be told. */
+    public static boolean byDay(String name) {
+        return SLEEP.equals(name) || STEPS.equals(name) || CAFFEINE.equals(name) || RESTING.equals(name) || HRV.equals(name);
+    }
+
+    private static String amount(String name, double v) {
+        if (SLEEP.equals(name)) return (int) (Math.round(v) / 60) + " h " + (int) (Math.round(v) % 60) + " min";
+        if (STEPS.equals(name)) return String.format(Locale.US, "%,d steps", Math.round(v));
+        if (CAFFEINE.equals(name)) return Math.round(v) + " mg";
+        if (HRV.equals(name)) return Math.round(v) + " ms";
+        return Math.round(v) + " beats per minute";
+    }
+
+    /**
+     * The last seven days of one number: the average, the lowest and the highest, and how many days have a number.
+     * {@code days} holds NaN where a day is missing, or is null when this number is not kept by the day.
+     */
+    public static String week(String name, double[] days) {
+        String what = RESTING.equals(name) ? "Resting heart rate" : name;
+        if (days == null) return "For the week I have sleep, steps, caffeine, resting heart rate and HRV. " + what + " is only there for today.";
+        double sum = 0, low = Double.NaN, high = Double.NaN;
+        int n = 0;
+        for (double d : days) {
+            if (Double.isNaN(d) || d <= 0 && !CAFFEINE.equals(name)) continue;
+            sum += d;
+            n++;
+            if (Double.isNaN(low) || d < low) low = d;
+            if (Double.isNaN(high) || d > high) high = d;
+        }
+        if (n == 0) return "There are no numbers for " + what.toLowerCase(Locale.US) + " in the last 7 days.";
+        String per = SLEEP.equals(name) ? " a night" : STEPS.equals(name) || CAFFEINE.equals(name) ? " a day" : "";
+        String days7 = n + (n == 1 ? " day" : " days");
+        if (n == 1) return what + " in the last 7 days: " + amount(name, sum) + ", from 1 day only.";
+        return what + " in the last 7 days: " + amount(name, sum / n) + per + " on average, from " + amount(name, low) + " to " + amount(name, high) + ", over " + days7 + ".";
+    }
+
+    /** The few sentences for the start of a morning drive. Parts that are not known are left out; null when nothing is known. */
+    public static String brief(String sleep, String sleepSub, String goal, String workout) {
+        StringBuilder b = new StringBuilder();
+        if (sleep != null && !sleep.trim().isEmpty() && !sleep.contains("--")) b.append("You slept ").append(sleep.trim()).append(". ");
+        if (goal != null && !goal.trim().isEmpty()) b.append("Today: ").append(goal.trim()).append(goal.trim().endsWith(".") ? " " : ". ");
+        if (workout != null && !workout.trim().isEmpty()) b.append(workout.trim()).append(workout.trim().endsWith(".") ? " " : ". ");
+        return b.length() == 0 ? null : "Good morning. " + b.toString().trim();
+    }
+
     /** The score of the day, from 0 to 100, or that there is none yet. */
     public static String score(int score) {
         return score < 0 ? "There is no score yet today." : "Your score today is " + score + " of 100.";

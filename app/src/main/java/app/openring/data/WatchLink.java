@@ -140,7 +140,7 @@ public final class WatchLink {
     }
 
     /** Takes one entry back. What is gone already needs nothing. */
-    private static void back(Context c, String[] was) {
+    static void back(Context c, String[] was) {
         if (was == null) return;
         String kind = was[0], key = was[1];
         if (kind.equals("tell")) Tell.takeBack(c, key);
