@@ -18,9 +18,16 @@ public final class WorkoutEdits {
         /** Null when the exercise was deleted. */
         public final int[] sets;
         public final double kg;
+        /** The weight of every set when they differ, else null. */
+        public final double[] kgs;
         public final long at;
 
         public Edit(String day, String session, String exercise, int[] sets, double kg, long at) {
+            this(day, session, exercise, sets, kg, null, at);
+        }
+
+        public Edit(String day, String session, String exercise, int[] sets, double kg, double[] kgs, long at) {
+            this.kgs = kgs;
             this.day = day;
             this.session = session;
             this.exercise = exercise;
@@ -52,7 +59,7 @@ public final class WorkoutEdits {
             int[] sets = Training.parseSets(p[3]);
             double kg = Training.parseKg(p[4]);
             if (!p[0].matches("\\d{4}-\\d\\d-\\d\\d") || Training.exercise(p[2]) == null || (sets == null && !p[3].isEmpty()) || Double.isNaN(kg)) continue;
-            out.edits.add(new Edit(p[0], p[1], p[2], sets, kg, at));
+            out.edits.add(new Edit(p[0], p[1], p[2], sets, kg, Training.parseKgs(p[3], kg), at));
         }
         return out;
     }
@@ -61,7 +68,7 @@ public final class WorkoutEdits {
         StringBuilder sb = new StringBuilder(HEAD).append("applied,,,,,").append(applied).append('\n');
         for (Edit e : edits) {
             sb.append(e.day).append(',').append(e.session).append(',').append(e.exercise).append(',');
-            if (e.sets != null) for (int i = 0; i < e.sets.length; i++) sb.append(i == 0 ? "" : " ").append(e.sets[i]);
+            if (e.sets != null) sb.append(Training.setsText(e.sets, e.kg, e.kgs));
             sb.append(',').append(Training.kg(e.kg)).append(',').append(e.at).append('\n');
         }
         return sb.toString();
@@ -69,12 +76,16 @@ public final class WorkoutEdits {
 
     /** Notes a change; it replaces an older one of the same exercise and is always newer than what the other side took. */
     public void put(Training.Entry about, int[] sets, double kg, long now, long theyApplied, ZoneId z) {
+        put(about, sets, kg, null, now, theyApplied, z);
+    }
+
+    public void put(Training.Entry about, int[] sets, double kg, double[] kgs, long now, long theyApplied, ZoneId z) {
         long at = Math.max(now, theyApplied + 1);
         for (int i = edits.size() - 1; i >= 0; i--) {
             at = Math.max(at, edits.get(i).at + 1);
             if (edits.get(i).about(about, z)) edits.remove(i);
         }
-        edits.add(new Edit(Training.day(about, z).toString(), about.session, about.exercise, sets, sets == null ? 0 : kg, at));
+        edits.add(new Edit(Training.day(about, z).toString(), about.session, about.exercise, sets, sets == null ? 0 : kg, sets == null ? null : kgs, at));
     }
 
     /** Drops what the other device has taken over. */
@@ -90,7 +101,7 @@ public final class WorkoutEdits {
                 Training.Entry e = log.get(i);
                 if (!d.about(e, z)) continue;
                 if (d.sets == null) log.remove(i);
-                else log.set(i, new Training.Entry(e.at, e.session, e.exercise, d.sets, d.kg, e.mac));
+                else log.set(i, new Training.Entry(e.at, e.session, e.exercise, d.sets, d.kg, d.kgs, e.mac));
             }
         }
     }

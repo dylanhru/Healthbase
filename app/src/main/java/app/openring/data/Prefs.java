@@ -78,6 +78,9 @@ public final class Prefs {
     public boolean lowBp() { return sp.getBoolean("low_bp", false); }
     public void setLowBp(boolean b) { sp.edit().putBoolean("low_bp", b).apply(); }
     /** The day (since 1970) marked as without training, or without more caffeine; 0 when none is. */
+    /** The rest between two timed holds. */
+    public int restSeconds() { return sp.getInt("rest_seconds", 180); }
+    public void setRestSeconds(int s) { sp.edit().putInt("rest_seconds", s).apply(); }
     public int restDay() { return sp.getInt("rest_day", 0); }
     public void setRestDay(int day) { sp.edit().putInt("rest_day", day).apply(); }
     public int napped() { return sp.getInt("napped", 0); }

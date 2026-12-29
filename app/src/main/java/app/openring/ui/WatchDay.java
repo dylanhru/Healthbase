@@ -101,7 +101,7 @@ public final class WatchDay {
         put(o, "drinks", drinks);
         food(o, Food.eaten(c, d.notes, false), z);
         put(o, "notes", WatchLink.notes(c));
-        put(o, "train", train(d.workouts, goal, plan, today, z));
+        put(o, "train", train(c, d.workouts, goal, plan, today, z));
         reminders(o, c, d, plan, now, minute);
         JSONObject set = new JSONObject();
         for (String[] s : WatchSettings.ALL) put(set, s[0], Prefs.of(c).watchSet(s[0]));
@@ -199,7 +199,7 @@ public final class WatchDay {
     }
 
     /** Every session with today's targets and what is done, the suggested one named. The same numbers as on the Train page. */
-    private static JSONObject train(List<Training.Entry> log, Training.Goal g, Training.Plan plan, LocalDate today, ZoneId z) {
+    private static JSONObject train(Context c, List<Training.Entry> log, Training.Goal g, Training.Plan plan, LocalDate today, ZoneId z) {
         JSONObject o = new JSONObject(), moves = new JSONObject();
         put(o, "session", plan.session);
         put(o, "state", plan.state);
@@ -211,7 +211,10 @@ public final class WatchDay {
         Training.Review rev = Training.review(log, today, z);
         for (String[] s : Training.sessions()) {
             JSONArray rows = new JSONArray();
-            for (String[] it : Training.items(s[0])) {
+            String[][] items = Training.items(s[0]);
+            String[] ids = Training.rows(log, s[0], app.openring.data.Workouts.picks(c), z);
+            for (int k = 0; k < items.length; k++) {
+                String[] it = items[k];
                 Training.Exercise x;
                 Training.Target t;
                 if ("skill".equals(it[0])) {
@@ -220,7 +223,7 @@ public final class WatchDay {
                     Training.Entry last = Training.last(log, x.id, midnight);
                     t = new Training.Target(Training.skillSets(step, Training.best(Training.bests(log, midnight), x.id), last == null ? null : last.sets, easy, Training.stepOf(log, today, rev, x.id, z)), 0, false);
                 } else {
-                    x = Training.exercise(it[0]);
+                    x = Training.exercise(ids[k]);
                     t = Training.targets(x, Integer.parseInt(it[1]), Integer.parseInt(it[2]), Integer.parseInt(it[3]), Training.last(log, x.id, midnight), easy, Training.stepOf(log, today, rev, x.id, z));
                 }
                 Training.Entry done = null;
@@ -228,7 +231,7 @@ public final class WatchDay {
                 JSONObject row = new JSONObject();
                 put(row, "x", x.id);
                 put(row, "sets", ints(t.sets));
-                put(row, "kg", done != null ? done.kg : t.kg);
+                put(row, "kg", done == null ? t.kgAt(0) : done.sets.length < t.sets.length && t.kgs != null ? t.kgAt(done.sets.length) : done.kgAt(done.sets.length - 1));
                 put(row, "done", ints(done == null ? new int[0] : done.sets));
                 rows.put(row);
                 if (moves.has(x.id)) continue;

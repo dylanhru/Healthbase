@@ -28,6 +28,7 @@ focus = ",\n".join("        {" + ", ".join(row(f) for f in g["focus"]) + "}" for
 drills = ",\n".join("        " + row([d["id"], d["name"], d["amount"], d["video"], d["start"], d["by"], d["cue"], d["group"], d.get("fig", "")]) for d in p["drills"])
 groups = ",\n".join("        " + row([g["id"], g["name"], g["area"]]) for g in p["warmup_groups"])
 areas = ",\n".join("        " + row([a["id"], a["name"]]) for a in p["areas"])
+ladders = ",\n".join("        " + row(l) for l in p["ladders"])
 warm = ",\n".join("        " + row(s["warmup"]) for s in p["sessions"])
 OUT.write_text(f'''package app.openring.core.training;
 
@@ -63,6 +64,11 @@ final class TrainingPlan {{
     /** Drills done together in one place: id, name, area. */
     static final String[][] GROUPS = {{
 {groups}
+    }};
+
+    /** Versions of one movement, easier first. */
+    static final String[][] LADDERS = {{
+{ladders}
     }};
 
     /** Per session: its warm-up drills in order. */

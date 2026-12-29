@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp" android:height="48dp" android:viewportWidth="60" android:viewportHeight="60">
+    <!-- the app icon without its empty edge, in its own colours for the watch face -->
+    <group android:translateX="-24" android:translateY="-24">
+    <path android:pathData="M54,29 A25,25 0 1,1 53.99,29 Z" android:strokeWidth="6.5" android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="31" android:startY="31" android:endX="77" android:endY="77"
+                android:startColor="#FF3EF0C4" android:centerColor="#FF3AA8FF" android:endColor="#FF8B6CFF" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M38,54 L46,54 L50.5,44 L57.5,64 L62,54 L70,54" android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

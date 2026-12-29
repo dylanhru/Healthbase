@@ -49,6 +49,8 @@ final class Dictation extends LinearLayout implements RecognitionListener {
     private final TextView say;
     private final Heard heard = new Heard();
     private SpeechRecognizer ears;
+    /** Pauses music and podcasts of other apps while the microphone is on; they go on by themselves afterwards. */
+    private android.media.AudioFocusRequest quiet;
     private boolean on, ready, ending, writing, plain;
     private int failed;
     private long spoke;
@@ -202,6 +204,7 @@ final class Dictation extends LinearLayout implements RecognitionListener {
         ((android.view.inputmethod.InputMethodManager) c.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(in.getWindowToken(), 0);
         say.setText("Starting\u2026");
         face();
+        hush(true);
         listen();
     }
 
@@ -240,7 +243,19 @@ final class Dictation extends LinearLayout implements RecognitionListener {
         if (r != null) r.run();
     }
 
+    private void hush(boolean now) {
+        android.media.AudioManager m = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        if (m == null) return;
+        if (quiet != null) m.abandonAudioFocusRequest(quiet);
+        quiet = null;
+        if (!now) return;
+        quiet = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+                .setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANT).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build()).build();
+        m.requestAudioFocus(quiet);
+    }
+
     private void quit() {
+        hush(false);
         on = ready = ending = false;
         removeCallbacks(mute);
         removeCallbacks(again);

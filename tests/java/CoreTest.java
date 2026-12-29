@@ -2328,7 +2328,67 @@ public class CoreTest {
         eq("csv leaves the Mac's rows out", csv, "ts,session,exercise,sets,kg\n2026-12-21T18:00:00,a,dip,8 7,7.5\n2026-12-21T18:00:00,a,lean,20 22,0\n");
         List<Training.Entry> back = Training.fromCsv(csv + "broken\n2026-99-01T00:00:00,a,dip,8,0\n2026-12-21T18:00:00,a,nope,8,0\n", z, false);
         check("csv read back without the damaged rows", back.size() == 2 && back.get(0).at == t && back.get(0).kg == 7.5 && back.get(1).best() == 22);
+        ownWeights(z, mon, t);
+        versions(z, mon, t);
         check("the Mac's CSV with 60.0 kg", Training.fromCsv("ts,session,exercise,sets,kg\n2026-12-22T18:00:00,b,squat,8 6,60.0\n", z, true).get(0).text().equals("8, 6 with 60 kg"));
+    }
+
+    /** The same examples as Healthbase's test_every_set_has_its_own_weight. */
+    private static void ownWeights(java.time.ZoneId z, java.time.LocalDate mon, long t) {
+        Training.Entry e = new Training.Entry(t, "b", "squat", new int[] {8, 8, 6}, 0, new double[] {50, 50, 55}, false);
+        check("the heaviest set stands for the exercise", e.kg == 55 && e.kgAt(0) == 50 && e.kgAt(2) == 55 && e.top() == 2);
+        eq("every set with its weight", e.text(), "8 x 50, 8 x 50, 6 x 55 kg");
+        eq("one weight for all reads as before", new Training.Entry(t, "b", "squat", new int[] {8, 6}, 0, new double[] {50, 50}, false).text(), "8, 6 with 50 kg");
+        String csv = Training.toCsv(java.util.Collections.singletonList(e), z);
+        eq("stored in the sets", csv, "ts,session,exercise,sets,kg\n2026-12-21T18:00:00,b,squat,8@50 8@50 6,55\n");
+        Training.Entry back = Training.fromCsv(csv, z, false).get(0);
+        check("read back", back.text().equals(e.text()) && back.kg == 55);
+        for (String bad : new String[] {"8@", "8@x", "@50", "8@501", "8@-1"}) check("bad weight: " + bad, Training.parseSets(bad) == null);
+        Training.Target n = Training.targets(Training.exercise("squat"), 3, 6, 10, e, false);
+        check("next time the weights stay with their sets", Training.join(n.sets, " ").equals("8 8 7") && n.kgAt(0) == 50 && n.kgAt(2) == 55);
+        Training.Entry full = new Training.Entry(t, "b", "squat", new int[] {10, 10, 10}, 0, new double[] {50, 50, 55}, false);
+        n = Training.targets(Training.exercise("squat"), 3, 6, 10, full, false);
+        check("at the top every weight goes up", Training.join(n.sets, " ").equals("6 6 6") && n.kgAt(0) == 52.5 && n.kgAt(2) == 57.5);
+        n = Training.targets(Training.exercise("squat"), 3, 6, 10, full, false, -1);
+        check("a lighter week takes a tenth off each", n.kgAt(0) == 45 && n.kgAt(2) == 47.5);
+        double[] w = Training.weigh(e, 4, 60);
+        check("a set from the watch adds its own weight", w[0] == 50 && w[2] == 55 && w[3] == 60 && Training.weigh(e, 1, 60)[0] == 50 && Training.weigh(null, 1, 40)[0] == 40);
+        app.openring.core.training.WorkoutEdits ed = new app.openring.core.training.WorkoutEdits();
+        ed.put(e, new int[] {8, 6}, 60, new double[] {50, 60}, 5, 0, z);
+        check("a change for the Mac keeps the weights", ed.toCsv().contains("b,squat,8@50 6,60,5\n") && app.openring.core.training.WorkoutEdits.parse(ed.toCsv()).edits.get(0).kgs[0] == 50);
+    }
+
+    /** The same examples as Healthbase's test_easier_and_harder_versions. */
+    private static void versions(java.time.ZoneId z, java.time.LocalDate mon, long t) {
+        for (Training.Exercise x : Training.all()) {
+            List<Training.Exercise> l = Training.ladder(x.id);
+            if (l != null) {
+                check("versions of " + x.name, l.contains(x) && l.size() > 1);
+                for (Training.Exercise o : l) check("counted alike: " + o.name, o != null && o.hold == x.hold && o.min == x.min);
+            }
+        }
+        List<Training.Entry> log = new ArrayList<Training.Entry>();
+        java.util.Map<String, String> picks = new java.util.HashMap<String, String>();
+        eq("the plan's own", String.join(" ", Training.rows(log, "b", picks, z)), "skill pike pseudo hollow squat chinup");
+        picks.put("b.pike", "pikebox 2026-12-21");
+        eq("a picked version", Training.rows(log, "b", picks, z)[1], "pikebox");
+        picks.put("b.pike", "dip 2026-12-21");
+        eq("not one of another movement", Training.rows(log, "b", picks, z)[1], "pike");
+        picks.put("b.pike", "pikebox 2026-12-21");
+        log.add(new Training.Entry(t + 2 * 86400, "b", "pikeeasy", new int[] {8}, 0, false));
+        eq("what was done later counts more", Training.rows(log, "b", picks, z)[1], "pikeeasy");
+        eq("other workouts keep theirs", Training.rows(log, "away", picks, z)[2], "pike");
+        List<Training.Entry> row = new ArrayList<Training.Entry>();
+        row.add(new Training.Entry(t, "ra", "ringrow", new int[] {8}, 0, false));
+        String[] ra = Training.rows(row, "ra", null, z);
+        check("one logged exercise fills one row", ra[1].equals("ringrow") && ra[2].equals("archerrow"));
+        for (Training.Exercise x : Training.versions("ra", 1, ra)) check("the other row's exercise is no choice", !x.id.equals("archerrow"));
+        java.util.Set<String> did = new java.util.HashSet<String>(java.util.Arrays.asList("ringrow"));
+        check("an easier version finishes its row once", Training.doneItems("ra", Training.goal("ringmu"), did) == 1 && Training.doneItems("b", Training.goal("planche"), new java.util.HashSet<String>(java.util.Arrays.asList("pikebox"))) == 1);
+        check("rings or not", Training.rings("ra", ra) && Training.rings("a", Training.rows(log, "a", null, z)) && !Training.rings("b", Training.rows(log, "b", null, z)));
+        picks.put("a.row", "barrow 2026-12-21");
+        check("without rings once the row is done on a bar", !Training.rings("a", Training.rows(log, "a", picks, z)));
+        check("away from the ring is no error", app.openring.core.SyncError.away("No ring found. Put it on") && !app.openring.core.SyncError.away("Bluetooth is off") && !app.openring.core.SyncError.away(null));
     }
 
     private static void week(List<Training.Entry> log, long start, int dip, int pull, java.time.ZoneId z) {

@@ -1294,7 +1294,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
             statusBar.setVisibility(View.VISIBLE);
             statusBar.setIndeterminate(pr < 0);
             if (pr >= 0) statusBar.setProgress((int) (pr * 1000));
-        } else if (err != null) {
+        } else if (err != null && !app.openring.core.SyncError.away(err)) { // away from the ring is no error; a sync you ask for still says so
             statusStrip.setVisibility(View.VISIBLE);
             statusText.setText(app.openring.core.SyncError.plain(err)); // raw text stays in the data check (issue #47)
             statusText.setTextColor(Ui.WARN);
