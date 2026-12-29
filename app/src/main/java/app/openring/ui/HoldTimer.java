@@ -73,6 +73,7 @@ final class HoldTimer extends LinearLayout {
         addView(time, Ui.matchWrap());
         length = Ui.hbox(c);
         length.setGravity(Gravity.CENTER);
+        length.setPadding(0, 0, 0, Ui.dp(c, 12)); // a margin on one side would push the centred buttons out of the row
         for (final int by : new int[] {-30, 30}) {
             TextView b = Ui.smallButton(c, by < 0 ? "30 s less" : "30 s more", Ui.TEXT_2);
             b.setOnClickListener(new OnClickListener() {
@@ -85,7 +86,7 @@ final class HoldTimer extends LinearLayout {
                 }
             });
             LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-            lp.setMargins(Ui.dp(c, 4), 0, Ui.dp(c, 4), Ui.dp(c, 12));
+            lp.setMargins(Ui.dp(c, 4), 0, Ui.dp(c, 4), 0);
             length.addView(b, lp);
         }
         length.setVisibility(GONE);
