@@ -343,7 +343,13 @@ final class TrainPage {
             return root;
         }
         Training.Plan p = plan(c, d);
-        root.addView(star(c, nav, log, p));
+        root.addView(star(c, nav, p));
+        // on the page itself, not under the goal's Why and how
+        TextView other = Ui.button(c, "Choose another workout", COLOR, false);
+        other.setOnClickListener(chooser(c, nav, log, p.session));
+        LinearLayout.LayoutParams below = Ui.matchWrap();
+        below.bottomMargin = Ui.dp(c, 12);
+        root.addView(other, below);
         root.addView(review(c, nav, log));
         root.addView(link(c, nav, g, best));
         root.addView(history(c, nav, log, g, p, d.facts == null ? null : d.facts.gym));
@@ -465,7 +471,7 @@ final class TrainPage {
         open(nav, LocalDate.now(), session);
     }
 
-    private static View star(Context c, final Pages.Nav nav, List<Training.Entry> log, final Training.Plan p) {
+    private static View star(Context c, final Pages.Nav nav, final Training.Plan p) {
         String name = Training.sessionName(p.session);
         TextView go = Ui.button(c, p.state == Training.Plan.GO ? "Start " + name : p.state == Training.Plan.LIGHT ? "Do " + name + " instead" : "See today's workout", COLOR, p.state == Training.Plan.GO);
         go.setOnClickListener(new View.OnClickListener() {
@@ -476,10 +482,6 @@ final class TrainPage {
         });
         LinearLayout both = Ui.vbox(c);
         both.addView(go, Ui.matchWrap());
-        TextView other = Ui.button(c, "Choose another workout", COLOR, false);
-        other.setOnClickListener(chooser(c, nav, log, p.session));
-        both.addView(Ui.gap(c, 10));
-        both.addView(other, Ui.matchWrap());
         if (p.state == Training.Plan.GO || p.skipped) {
             both.addView(Ui.gap(c, 10));
             both.addView(Cards.markButton(c, nav, true), Ui.matchWrap());

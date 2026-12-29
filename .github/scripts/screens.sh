@@ -159,6 +159,8 @@ find_tap() {   # find_tap text [sheet]: a sheet covers the footer, and a swipe b
 }
 find_tap "Set 1 of [^\"]*, change";        shot train-wheel 2
 adb shell input keyevent KEYCODE_BACK
+find_tap "Set 1 of Back squat[^\"]*, change"; shot train-weight 2
+adb shell input keyevent KEYCODE_BACK
 launch --ei tab 9 --ei train_view 1 --ei train_page 2; sleep 2
 find_tap "Version [0-9][^\"]*";           shot train-versions 2
 find_tap "Harder version" sheet;          shot train-versions-next 2
@@ -174,6 +176,7 @@ swipe_up; swipe_up;                       shot train-sets 1
 launch --ei tab 9 --ei train_view 1 --ei train_page 2; sleep 2
 find_tap "Timer for [^\"]*";              shot train-timer 2
 find_tap "Start set [0-9]*" sheet; sleep 9; adb shell input tap $spot; shot train-timer-ask 1   # Stop is where Start was; a running clock cannot be searched
+find_tap "Save set 1 and rest" sheet;     shot train-rest 2
 adb shell input keyevent KEYCODE_BACK
 launch --ei tab 9 --ei train_view 3;       shot train-goal
 launch --ei tab 9; sleep 2
