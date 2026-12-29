@@ -60,6 +60,9 @@ public final class Prefs {
     public boolean mornings() { return sp.getBoolean("mornings", false); }
     public void setMornings(boolean b) { sp.edit().putBoolean("mornings", b).apply(); }
     /** Minutes between getting up and the first appointment. */
+    /** Tell Healthbase on the car's screen, through Android Auto. */
+    public boolean car() { return sp.getBoolean("car", true); }
+    public void setCar(boolean b) { sp.edit().putBoolean("car", b).apply(); }
     /** Minutes from the bedtime reminder to the bedtime goal, 0 for no reminder. */
     public int bedLead() { return sp.getInt("bed_lead", 30); }
     public void setBedLead(int m) { sp.edit().putInt("bed_lead", m).apply(); }

@@ -32,6 +32,8 @@
         </intent>
         <!-- Samsung's Auto Blocker, to open its page from the updates card -->
         <package android:name="com.samsung.android.rampart" />
+        <!-- Android Auto, to ask it whether the phone is on a car's screen -->
+        <package android:name="com.google.android.projection.gearhead" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -102,6 +104,14 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- In the car: Android Auto shows the Tell Healthbase message and sends back what was answered by voice -->
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <receiver android:name="app.openring.sync.Car" android:exported="false" />
+        <receiver android:name="app.openring.sync.CarNear" android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
             </intent-filter>
         </receiver>
     </application>

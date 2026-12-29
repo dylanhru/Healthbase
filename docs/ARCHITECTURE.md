@@ -47,7 +47,7 @@ Use Healthbase everywhere else. Numbers such as "issue #42" in the code and belo
 | `core/training/` | `Training` (goals, log, progress, what to train next, weekly review), `TrainingPlan` (generated from the Mac's `training.json`), `Ticks` (warm-up), `WorkoutEdits` (changes to workouts logged on the other device) |
 | `data/` | Ring data: `Db` (SQLite; real and demo files), `Analyzer`, `Json`, `RightNow`, `SleepHistory`, `DataCheck`, `Backup`, `Exporter`, `Demo`. Logs: `Food`, `FoodPhotos`, `CameraFile`, `Caffeine`, `Workouts`, `Weights`, `Pressures`, `StressLog`, `Tell`, `Undo`. Screens: `ScreenUse`, `ScreenDays`, `Screens`. Sync folder: `AutoExport` (writes and reads it), `Shared`, `Watch` (ring and watch days), `Photos`, `FromMac`, `Syncthing`, `Mornings` (calendar). `Facts` (the numbers the North Star rules read), `WatchLink`, `Prefs` (settings, encrypted ring key) |
 | `ble/` | `GattLink` (connection, MTU, bonding, notifications), `RingScanner`, `RingManager` (sync, live, motion, pairing; one worker thread and one lock so only one task uses the ring) |
-| `sync/` | `SyncService` (foreground sync), `SyncJob` (every 3 hours), `BedReminder`, `WatchService` (waits for the watch), `WatchBoot` |
+| `sync/` | `SyncService` (foreground sync), `SyncJob` (every 3 hours), `BedReminder`, `WatchService` (waits for the watch), `WatchBoot`, `Car` and `CarNear` (the message for Android Auto) |
 | `ui/` | `MainActivity` (pages, footer, More menu, day), `Pages` (ring pages, caffeine), `TrainPage`, `FoodPage`, `LivePage`, `FeedbackPage`, `Cards` (cards shared with the Mac), `TellCard`, `Devices` (ring next to watch), `Charts` (hand drawn views; `Scrub` adds touch readout), `Ui` (colors, cards, buttons, inputs), `Sheet`, `Drag`, `Pull`, `Swipe`, `Snack`, `GlassBar`, `Gallery`, `Pickers`, `HoldTimer`, `Explain` (texts), `DayData`, `FinderActivity`, `SettingsActivity`, `SetupActivity`, `LiveActivity`, `LogActivity`, `WatchCard`, `WatchDay` (today as JSON for the watch), `games/` |
 
 ## The sync folder
@@ -96,6 +96,14 @@ that is sent again is not logged twice. The phone decides which reminders are du
 
 The day carries the phone app's version (`app`). Both apps are built with the same number, so `WatchUpdate` can tell the watch whether it is
 behind without going online.
+
+## In the car
+
+Android Auto shows a messaging notification from any app that declares it (`res/xml/automotive_app_desc.xml`) and sends a spoken answer
+back through the notification's reply action. `Car` posts that one message while Android Auto says the phone is projected (it asks
+Android Auto's own content provider, `content://androidx.car.app.connection`), and saves the answer with `Tell`. It learns about the car
+from Android Auto's broadcast while the app or `WatchService` runs, and from `CarNear` when a Bluetooth device connects while the app is
+closed. No library is used and no permission was added. The texts are in `core/CarNote`.
 
 ## Talking to the ring
 

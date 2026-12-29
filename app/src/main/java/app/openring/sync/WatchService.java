@@ -68,6 +68,7 @@ public final class WatchService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        Car.watch(this); // this service runs all day, so it also hears the car connect
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         NotificationChannel ch = new NotificationChannel(CHANNEL, "Watch connection", NotificationManager.IMPORTANCE_MIN);
         ch.setDescription("Lets the Healthbase app on your watch reach this phone. You can hide this one.");

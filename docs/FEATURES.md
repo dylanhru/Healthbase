@@ -219,6 +219,16 @@ A Wear OS app that talks to the phone over encrypted Bluetooth.
 
 How to build and install it: [watch/README.md](../watch/README.md).
 
+## In the car
+
+With Android Auto, Healthbase sends one message while your phone is on the car's screen. Tap it there and answer by voice: what you say is
+saved as a note, as with Tell Healthbase, and the answer tells you what was saved. Nothing else is shown or read out in the car.
+
+* Android Auto only lets an app like this one in as a message that can be answered, so there is no Healthbase page on the car's screen.
+* Healthbase does not come from the Play Store, so Android Auto needs *Unknown sources* switched on once, in its developer settings.
+  Settings, *In the car* has the steps, a switch and a button that shows the message on the phone.
+* There is no CarPlay version: that needs an iPhone app.
+
 ## On the Mac
 
 Healthbase on the Mac reads the sync folder, adds what the phone cannot get without internet, and shows the same pages on a large

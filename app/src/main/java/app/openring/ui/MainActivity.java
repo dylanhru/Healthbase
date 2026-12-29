@@ -571,6 +571,7 @@ public final class MainActivity extends Activity implements RingManager.Listener
         }
         SyncJob.schedule(this);
         app.openring.sync.WatchService.start(this);
+        app.openring.sync.Car.watch(this);
         RingManager.get(this).addListener(this);
         wasBusy = RingManager.get(this).busy();
         toldSync = Prefs.of(this).lastSync();

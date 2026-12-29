@@ -155,6 +155,9 @@ public final class SettingsActivity extends Activity implements RingManager.List
             root.addView(demo);
             add(APP, updatesCard(), "version new release download");
             add(APP, speakCard(), "microphone dictate voice tile quick settings shortcut");
+            carCard = Ui.card(this);
+            fillCar(carCard);
+            add(APP, carCard, "car android auto drive driving voice message");
             stagesCard = stageDetailCard(p);
             add(SLEEP, stagesCard, "rem deep light stages night");
             morningsCard = Ui.card(this);
@@ -181,6 +184,9 @@ public final class SettingsActivity extends Activity implements RingManager.List
         LinearLayout updates = updatesCard();
         add(APP, updates, "version new release download");
         add(APP, speakCard(), "microphone dictate voice tile quick settings shortcut");
+        carCard = Ui.card(this);
+        fillCar(carCard);
+        add(APP, carCard, "car android auto drive driving voice message");
 
         // ---- ring ----
         LinearLayout ring = Ui.card(this);
@@ -847,6 +853,58 @@ public final class SettingsActivity extends Activity implements RingManager.List
     }
 
     /** The microphone without opening the app first. */
+    private LinearLayout carCard;
+
+    /** Tell Healthbase on the car's screen. Android Auto only lets an app like this one in as a message that can be answered. */
+    private void fillCar(final LinearLayout card) {
+        card.removeAllViews();
+        final Prefs p = Prefs.of(this);
+        card.addView(Ui.caption(this, "In the car"));
+        if (!app.openring.sync.Car.possible()) {
+            card.addView(Ui.body(this, "Android Auto needs Android 9 or newer for this."));
+            return;
+        }
+        card.addView(Ui.body(this, "While your phone is on the car's screen with Android Auto, Healthbase sends one message. Tap it there and answer by voice: what you say is saved as a note, like Tell Healthbase. Nothing else is shown or read out in the car."));
+        Switch sw = new Switch(this);
+        sw.setText("Tell Healthbase in Android Auto");
+        sw.setTextColor(Ui.TEXT);
+        sw.setChecked(p.car());
+        sw.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
+                p.setCar(on);
+                if (!on) app.openring.sync.Car.hide(SettingsActivity.this);
+                fillCar(card);
+            }
+        });
+        LinearLayout.LayoutParams l = Ui.matchWrap();
+        l.setMargins(0, Ui.dp(this, 10), 0, Ui.dp(this, 6));
+        card.addView(sw, l);
+        if (!p.car()) return;
+        if (!app.openring.sync.Car.allowed(this)) {
+            card.addView(line("Notifications", "blocked by Android"));
+            action(card, "Allow notifications", Dictation.COLOR, new Runnable() {
+                @Override
+                public void run() {
+                    startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                }
+            });
+        }
+        card.addView(Ui.text(this, "Once, because Healthbase does not come from the Play Store: open Android Auto's settings on this phone, tap Version at the bottom, then tap Version and permission info 10 times and say OK. "
+                + "Then open the menu with the three dots, Developer settings, and switch on Unknown sources.", 12, Ui.TEXT_3, Ui.REGULAR));
+        small(card, "Show me the message now", Ui.OXY, new Runnable() {
+            @Override
+            public void run() {
+                if (Cards.demo(SettingsActivity.this)) return;
+                if (!app.openring.sync.Car.allowed(SettingsActivity.this)) Snack.show(SettingsActivity.this, Snack.WARN, "Allow notifications first");
+                else {
+                    app.openring.sync.Car.show(SettingsActivity.this, null, app.openring.core.CarNote.ASK);
+                    Snack.show(SettingsActivity.this, Snack.OK, "Swipe down from the top and answer it");
+                }
+            }
+        });
+    }
+
     private LinearLayout speakCard() {
         LinearLayout card = Ui.card(this);
         card.addView(Ui.caption(this, "Speak from anywhere"));
@@ -948,6 +1006,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         super.onRestart();
         if (watchCard != null) WatchCard.link(this, watchCard);
         if (bedCard != null) fillBed(bedCard); // back from Android's page for notifications
+        if (carCard != null) fillCar(carCard);
     }
 
     private void fillBed(final LinearLayout card) {
@@ -1003,7 +1062,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
 
     void scrollToSection() {
         String section = getIntent().getStringExtra("section");
-        final View card = "stages".equals(section) ? stagesCard : "screen".equals(section) ? screenCard : "games".equals(section) ? gamesCard : "calendar".equals(section) ? morningsCard : "bed".equals(section) ? bedCard : "watch".equals(section) ? watchCard : null;
+        final View card = "stages".equals(section) ? stagesCard : "screen".equals(section) ? screenCard : "games".equals(section) ? gamesCard : "calendar".equals(section) ? morningsCard : "bed".equals(section) ? bedCard : "car".equals(section) ? carCard : "watch".equals(section) ? watchCard : null;
         if (card == null) return;
         for (Found f : cards) if (f.card == card) area = f.area;
         areaChips();

@@ -3150,6 +3150,11 @@ public class CoreTest {
 
     /** The watch: entries once only, heart rates, and which reminders are still due. */
     static void watchApp() {
+        check("car: only a phone on the car's screen counts", app.openring.core.CarNote.driving(2) && !app.openring.core.CarNote.driving(0) && !app.openring.core.CarNote.driving(1) && !app.openring.core.CarNote.driving(7));
+        eq("car: the answer says what was saved", app.openring.core.CarNote.answer("  two eggs \n and a coffee "), "Saved: two eggs and a coffee. Answer again for another note.");
+        check("car: nothing heard is not called saved", !app.openring.core.CarNote.answer("  ").startsWith("Saved") && !app.openring.core.CarNote.answer(null).startsWith("Saved"));
+        String longNote = app.openring.core.CarNote.answer(new String(new char[300]).replace('\0', 'a'));
+        check("car: a long note is read out short", longNote.length() < 130 && longNote.contains("\u2026"));
         eq("watch update: the same version", app.openring.core.WatchUpdate.compare("1.86", "1.86"), 0);
         check("watch update: 1.9 is older than 1.86, numbers are not read as decimals", app.openring.core.WatchUpdate.compare("1.9", "1.86") < 0);
         check("watch update: a higher first number wins", app.openring.core.WatchUpdate.compare("2.0", "1.99") > 0);

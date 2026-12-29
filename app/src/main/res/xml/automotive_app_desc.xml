@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto may show the Tell Healthbase message and take a spoken answer to it. Nothing else of the app runs in the car. -->
+<automotiveApp>
+    <uses name="notification" />
+</automotiveApp>
