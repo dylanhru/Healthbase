@@ -221,8 +221,13 @@ How to build and install it: [watch/README.md](../watch/README.md).
 
 ## In the car
 
-With Android Auto, Healthbase sends one message while your phone is on the car's screen. Tap it there and answer by voice: what you say is
-saved as a note, as with Tell Healthbase, and the answer tells you what was saved. Nothing else is shown or read out in the car.
+With Android Auto, Healthbase sends one message while your phone is on the car's screen. Tap it there and answer by voice.
+
+* **Log by voice:** say what you ate, drank or did. It is saved as a note, as with Tell Healthbase, and the answer tells you what was saved.
+* **Ask about your day:** your score, sleep, steps, fibre, food, caffeine, weight, resting heart rate, HRV, blood pressure, workout or next
+  goal. The answer comes from the numbers on your phone and is read out. A question starts with words like what, how or did I; anything else is a note.
+  A question it cannot answer says what can be asked and saves nothing.
+* Nothing is read out that you did not ask for.
 
 * Android Auto only lets an app like this one in as a message that can be answered, so there is no Healthbase page on the car's screen.
 * Healthbase does not come from the Play Store, so Android Auto needs *Unknown sources* switched on once, in its developer settings.

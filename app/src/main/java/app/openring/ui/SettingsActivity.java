@@ -864,7 +864,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
             card.addView(Ui.body(this, "Android Auto needs Android 9 or newer for this."));
             return;
         }
-        card.addView(Ui.body(this, "While your phone is on the car's screen with Android Auto, Healthbase sends one message. Tap it there and answer by voice: what you say is saved as a note, like Tell Healthbase. Nothing else is shown or read out in the car."));
+        card.addView(Ui.body(this, "While your phone is on the car's screen with Android Auto, Healthbase sends one message. Tap it there and answer by voice. Say what you ate, drank or did and it is saved as a note, like Tell Healthbase. Or ask about your score, sleep, steps, fibre, food, caffeine, weight, heart rate, blood pressure, workout or next goal, and the answer is read out. Nothing is read out that you did not ask for."));
         Switch sw = new Switch(this);
         sw.setText("Tell Healthbase in Android Auto");
         sw.setTextColor(Ui.TEXT);

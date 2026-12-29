@@ -6,7 +6,7 @@ public final class CarNote {
 
     /** The states Android Auto reports: nothing, a car that runs Android itself, a phone shown on the car's screen. */
     public static final int NONE = 0, BUILT_IN = 1, PROJECTED = 2;
-    public static final String ASK = "What did you eat, drink or do? Answer and it is saved as a note.";
+    public static final String ASK = "Tell me what you ate, drank or did, or ask about your day.";
     private static final int LONGEST = 80;
 
     /** Only a phone shown on the car's screen counts. Anything unknown is not a car. */

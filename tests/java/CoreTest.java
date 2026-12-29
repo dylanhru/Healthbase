@@ -3150,6 +3150,25 @@ public class CoreTest {
 
     /** The watch: entries once only, heart rates, and which reminders are still due. */
     static void watchApp() {
+        check("car ask: what was eaten is a note", app.openring.core.CarAsk.topic("Two eggs and a coffee at 8") == null && app.openring.core.CarAsk.topic("I slept badly and my weight is 74 kilos") == null && app.openring.core.CarAsk.topic("") == null && app.openring.core.CarAsk.topic(null) == null);
+        eq("car ask: sleep", app.openring.core.CarAsk.topic("How did I sleep last night?"), "Sleep");
+        eq("car ask: fibre, either spelling", app.openring.core.CarAsk.topic("how much fiber have I had"), "Fibre");
+        eq("car ask: steps", app.openring.core.CarAsk.topic("How many steps today"), "Steps");
+        eq("car ask: blood pressure before heart rate", app.openring.core.CarAsk.topic("What's my blood pressure"), "Blood pressure");
+        eq("car ask: heart rate", app.openring.core.CarAsk.topic("what is my resting heart rate"), "Resting HR");
+        eq("car ask: coffee", app.openring.core.CarAsk.topic("Can I have another coffee"), "Caffeine");
+        eq("car ask: score", app.openring.core.CarAsk.topic("What's my score"), "score");
+        eq("car ask: the workout", app.openring.core.CarAsk.topic("What is my workout today"), "workout");
+        eq("car ask: the next goal", app.openring.core.CarAsk.topic("What should I do next"), "goal");
+        eq("car ask: calories", app.openring.core.CarAsk.topic("How many calories have I eaten"), "Food");
+        eq("car ask: a question it cannot answer is said so, and not saved", app.openring.core.CarAsk.topic("What is the capital of France"), "unknown");
+        eq("car ask: a number with its line", app.openring.core.CarAsk.number("Sleep", "7 h 24 min", "last night"), "Sleep: 7 h 24 min, last night.");
+        eq("car ask: of a goal", app.openring.core.CarAsk.number("Fibre", "18 g", "of 30 g"), "Fibre: 18 g of 30 g.");
+        eq("car ask: resting heart rate in words", app.openring.core.CarAsk.number("Resting HR", "52", "beats per minute"), "Resting heart rate: 52 beats per minute.");
+        eq("car ask: no number is not made up", app.openring.core.CarAsk.number("Steps", "--", "today"), "There is no number for steps yet.");
+        eq("car ask: the score", app.openring.core.CarAsk.score(74), "Your score today is 74 of 100.");
+        eq("car ask: no score yet", app.openring.core.CarAsk.score(-1), "There is no score yet today.");
+        eq("car ask: a goal and why", app.openring.core.CarAsk.goal("Reach 30 g of fibre today", "You have 18 g."), "Reach 30 g of fibre today. You have 18 g.");
         check("car: only a phone on the car's screen counts", app.openring.core.CarNote.driving(2) && !app.openring.core.CarNote.driving(0) && !app.openring.core.CarNote.driving(1) && !app.openring.core.CarNote.driving(7));
         eq("car: the answer says what was saved", app.openring.core.CarNote.answer("  two eggs \n and a coffee "), "Saved: two eggs and a coffee. Answer again for another note.");
         check("car: nothing heard is not called saved", !app.openring.core.CarNote.answer("  ").startsWith("Saved") && !app.openring.core.CarNote.answer(null).startsWith("Saved"));

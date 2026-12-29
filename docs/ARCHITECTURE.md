@@ -103,7 +103,8 @@ Android Auto shows a messaging notification from any app that declares it (`res/
 back through the notification's reply action. `Car` posts that one message while Android Auto says the phone is projected (it asks
 Android Auto's own content provider, `content://androidx.car.app.connection`), and saves the answer with `Tell`. It learns about the car
 from Android Auto's broadcast while the app or `WatchService` runs, and from `CarNear` when a Bluetooth device connects while the app is
-closed. No library is used and no permission was added. The texts are in `core/CarNote`.
+closed. No library is used and no permission was added. The texts are in `core/CarNote`. `core/CarAsk` tells a question from a note
+and words the answer, from the same day that `WatchDay` puts together for the watch.
 
 ## Talking to the ring
 

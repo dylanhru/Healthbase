@@ -18,15 +18,20 @@ import android.os.Build;
 import android.os.Bundle;
 
 import app.openring.R;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import app.openring.core.CarAsk;
 import app.openring.core.CarNote;
 import app.openring.data.AutoExport;
 import app.openring.data.Prefs;
 import app.openring.data.Tell;
 import app.openring.ui.MainActivity;
+import app.openring.ui.WatchDay;
 
 /**
  * Tell Healthbase in the car. Android Auto shows messages and lets you answer them by voice, so while the phone is on the
- * car's screen Healthbase posts one message, and what you answer is saved as a note. Android Auto does the listening;
+ * car's screen Healthbase posts one message, and what you answer is saved as a note, or answered when it is a question about your numbers. Android Auto does the listening;
  * this app still has no internet access.
  */
 public final class Car extends BroadcastReceiver {
@@ -66,14 +71,58 @@ public final class Car extends BroadcastReceiver {
         String a = i.getAction();
         if (REPLY.equals(a)) {
             Bundle b = RemoteInput.getResultsFromIntent(i);
-            CharSequence said = b == null ? null : b.getCharSequence(SAID);
-            String text = said == null ? "" : said.toString();
-            if (on(c) && Tell.addAt(c, System.currentTimeMillis(), text) != null) AutoExport.logsSoon(c);
-            else text = "";
-            if (possible()) show(c, text, CarNote.answer(text));
+            CharSequence heard = b == null ? null : b.getCharSequence(SAID);
+            final String said = heard == null ? "" : heard.toString().trim();
+            final String topic = CarAsk.topic(said);
+            if (!possible()) return;
+            if (topic == null || !on(c)) { // a note
+                boolean saved = on(c) && Tell.addAt(c, System.currentTimeMillis(), said) != null;
+                if (saved) AutoExport.logsSoon(c);
+                show(c, saved ? said : "", CarNote.answer(saved ? said : ""));
+                return;
+            }
+            final PendingResult r = goAsync(); // the numbers come from the database
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    String answer;
+                    try {
+                        answer = answer(c, topic);
+                    } catch (RuntimeException e) {
+                        answer = "Your numbers could not be read just now. Nothing was saved.";
+                    }
+                    try {
+                        show(c, said, answer);
+                    } finally {
+                        r.finish();
+                    }
+                }
+            }, "car").start();
         } else if (READ.equals(a)) {
             // it stays, so that another note can be said later in the drive
         } else if (CHANGED.equals(a)) later(c, 1, null);
+    }
+
+    /** The answer to a question, from the same numbers the watch shows. Reads the database, so call it from a worker thread. */
+    static String answer(Context c, String topic) {
+        if (CarAsk.UNKNOWN.equals(topic)) return CarAsk.HELP;
+        JSONObject day = WatchDay.json(c).optJSONObject("day");
+        if (day == null) return CarAsk.number(topic, null, null);
+        if (CarAsk.SCORE.equals(topic)) return CarAsk.score(day.optInt("score", -1));
+        if (CarAsk.GOAL.equals(topic)) {
+            JSONObject first = day.optJSONArray("stars") == null ? null : day.optJSONArray("stars").optJSONObject(0);
+            return first == null ? CarAsk.goal(null, null) : CarAsk.goal(first.optString("goal"), first.optString("why"));
+        }
+        if (CarAsk.WORKOUT.equals(topic)) {
+            JSONObject t = day.optJSONObject("train");
+            return t == null ? "There is no workout planned yet." : CarAsk.goal(t.optString("goal"), t.optString("why"));
+        }
+        JSONArray tiles = day.optJSONArray("tiles");
+        for (int k = 0; tiles != null && k < tiles.length(); k++) {
+            JSONObject t = tiles.optJSONObject(k);
+            if (topic.equals(t.optString("name"))) return CarAsk.number(topic, t.optString("value"), t.optString("sub"));
+        }
+        return CarAsk.number(topic, null, null);
     }
 
     /** A Bluetooth device connected that is not a ring or a watch: it may be the car. */
@@ -146,7 +195,7 @@ public final class Car extends BroadcastReceiver {
         PendingIntent reply = PendingIntent.getBroadcast(c, ID * 10, new Intent(c, Car.class).setAction(REPLY), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
         PendingIntent read = PendingIntent.getBroadcast(c, ID * 10 + 1, new Intent(c, Car.class).setAction(READ), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Action answerIt = new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_mic), "Tell Healthbase", reply)
-                .addRemoteInput(new RemoteInput.Builder(SAID).setLabel("What did you eat, drink or do?").build())
+                .addRemoteInput(new RemoteInput.Builder(SAID).setLabel("Say a note or ask about your day").build())
                 .setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY).setAllowGeneratedReplies(false).addExtras(quiet).build();
         Notification.Action heard = new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_stat_ring), "Not now", read)
                 .setSemanticAction(Notification.Action.SEMANTIC_ACTION_MARK_AS_READ).addExtras(quiet).build();
