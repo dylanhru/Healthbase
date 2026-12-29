@@ -1,0 +1,1 @@
+* The Open Healthbase button on the watch face is now the logo itself, in full size and colour, without words. It needs the new watch app: then edit your watch face and choose Open Healthbase again, because the watch remembers the old look. It fits places on the face that take a picture.

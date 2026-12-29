@@ -2,8 +2,9 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="48dp" android:height="48dp" android:viewportWidth="60" android:viewportHeight="60">
-    <!-- the app icon without its empty edge, in its own colours for the watch face -->
+    <!-- the app icon without its empty edge, on its own dark disc and in its own colours for the watch face -->
     <group android:translateX="-24" android:translateY="-24">
+    <path android:pathData="M54,24 A30,30 0 1,1 53.99,24 Z" android:fillColor="#FF05070C" />
     <path android:pathData="M54,29 A25,25 0 1,1 53.99,29 Z" android:strokeWidth="6.5" android:fillColor="#00000000">
         <aapt:attr name="android:strokeColor">
             <gradient android:type="linear" android:startX="31" android:startY="31" android:endX="77" android:endY="77"

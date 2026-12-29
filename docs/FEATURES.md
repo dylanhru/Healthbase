@@ -206,7 +206,7 @@ The files are listed in [Architecture](ARCHITECTURE.md#the-sync-folder).
 
 A Wear OS app that talks to the phone over encrypted Bluetooth.
 
-* **Tell Healthbase** by voice, from every page of the app, its own icon, a tile or a button on the watch face. A second button for the watch face opens the app itself and shows its logo in colour on faces that take a picture.
+* **Tell Healthbase** by voice, from every page of the app, its own icon, a tile or a button on the watch face. A second button for the watch face opens the app itself and shows its logo in full size and colour, in places on the face that take a picture.
 * **One tap logging**: foods you had before, caffeine, weight, blood pressure and stress, with the crown for numbers.
 * **Workouts** with targets, a timer for holds, a rest timer and live heart rate.
 * **Today and Goals**: your score, numbers and North Stars.
