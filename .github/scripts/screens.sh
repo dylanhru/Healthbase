@@ -280,8 +280,8 @@ launch --es settings calendar; sleep 3
 tap_text "Get up in time for my calendar"; shot settings-calendars 3
 tap_text Save; sleep 2
 launch --es settings calendar;            shot settings-calendar
-launch --es settings car;                 shot settings-car
 on_screen "8:00 am Dentist" || { echo "::error::the first appointment of the morning was not found"; exit 1; }
+launch --es settings car;                 shot settings-car
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 launch --es settings bed;                   shot settings-bed
 tap_text "Save reminder";                 shot settings-saved 1
