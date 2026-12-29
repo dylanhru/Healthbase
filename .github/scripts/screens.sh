@@ -159,6 +159,13 @@ find_tap() {   # find_tap text [sheet]: a sheet covers the footer, and a swipe b
 }
 find_tap "Set 1 of [^\"]*, change";        shot train-wheel 2
 adb shell input keyevent KEYCODE_BACK
+launch --ei tab 9 --ei train_view 1 --ei train_page 2; sleep 2
+find_tap "Version [0-9][^\"]*";           shot train-versions 2
+find_tap "Harder version" sheet;          shot train-versions-next 2
+adb shell input keyevent KEYCODE_BACK
+launch --ei tab 9 --ei train_view 1 --ei train_page 2; sleep 2
+find_tap "Change to another workout";     shot train-change 2
+adb shell input keyevent KEYCODE_BACK
 # the workout of today: single sets, the wheel and the timer
 launch --ei tab 9 --ei train_view 1; sleep 2
 if on_screen "Back"; then echo "::error::the footer of a workout still has Back"; exit 1; fi

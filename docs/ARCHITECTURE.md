@@ -79,6 +79,10 @@ The Mac app has the same rules in Python so both show the same numbers. Change b
 Among them: `NorthStar`, `Goals`, `Eating`, `Bedtime`, `Sleeps`, `FoodWords`, `AllScreens`, `Stress`, `BodyWeight`, `BloodPressure`, `News`,
 `Receipts`, `SharedSettings`, `SettingsFind`, `Training`, `Ticks` and `WorkoutEdits`. The comment at the top of each class names its other half.
 
+A set can carry its own weight: `8@50 8@50 6` with 55 in the `kg` column means 50, 50 and 55 kg, so `kg` is always the heaviest. The watch
+knows one weight; the phone gives it to the newest set only. The version picked for an exercise stays on its own device; once it is logged, both
+devices show it from the log.
+
 Two files are generated, never edited: `TrainingPlan.java` (by `tools/make_training_plan.py`) and `WatchSettings.java`
 (by `tools/watch_settings.py`, which writes the Mac's copy too).
 

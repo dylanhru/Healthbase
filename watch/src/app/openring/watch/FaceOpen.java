@@ -16,6 +16,11 @@ public final class FaceOpen extends FaceButton {
     }
 
     @Override
+    int logo() {
+        return R.drawable.ic_logo;
+    }
+
+    @Override
     String says() {
         return "Open Healthbase";
     }

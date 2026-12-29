@@ -43,16 +43,16 @@ public final class Workouts {
         sp(c).edit().putString(KEY, Training.toCsv(log, ZoneId.systemDefault())).apply();
     }
 
-    public static synchronized void add(Context c, String session, String exercise, int[] sets, double kg) {
+    public static synchronized void add(Context c, String session, String exercise, int[] sets, double kg, double[] kgs) {
         List<Training.Entry> log = own(c);
-        Training.add(log, System.currentTimeMillis() / 1000, session, exercise, sets, kg, ZoneId.systemDefault());
+        Training.add(log, System.currentTimeMillis() / 1000, session, exercise, sets, kg, kgs, ZoneId.systemDefault());
         store(c, log);
     }
 
     /** Adds an exercise to a day that is over, at the time of that day's workout. */
-    public static synchronized void addOn(Context c, long at, String session, String exercise, int[] sets, double kg) {
+    public static synchronized void addOn(Context c, long at, String session, String exercise, int[] sets, double kg, double[] kgs) {
         List<Training.Entry> log = own(c);
-        Training.add(log, at, session, exercise, sets, kg, ZoneId.systemDefault());
+        Training.add(log, at, session, exercise, sets, kg, kgs, ZoneId.systemDefault());
         store(c, log);
     }
 
@@ -62,26 +62,28 @@ public final class Workouts {
         LocalDate day = java.time.Instant.ofEpochSecond(at).atZone(z).toLocalDate();
         for (Training.Entry e : load(c)) {
             if (!e.mac || !e.session.equals(session) || !e.exercise.equals(exercise) || !Training.day(e, z).equals(day)) continue;
-            change(c, e, sets, kg); // logged on the Mac first
+            change(c, e, sets, kg, sets == null ? null : Training.weigh(e, sets.length, kg)); // logged on the Mac first
             return;
         }
         List<Training.Entry> log = own(c);
+        Training.Entry was = null;
+        for (Training.Entry e : log) if (e.session.equals(session) && e.exercise.equals(exercise) && Training.day(e, z).equals(day)) was = e;
         if (sets == null) Training.remove(log, session, exercise, day, z);
-        else Training.add(log, at, session, exercise, sets, kg, z);
+        else Training.add(log, at, session, exercise, sets, kg, Training.exercise(exercise).min ? null : Training.weigh(was, sets.length, kg), z);
         store(c, log);
     }
 
     /** Changes a logged exercise of any day, or deletes it when {@code sets} is null. One from the Mac is changed there too. */
-    public static synchronized void change(Context c, Training.Entry e, int[] sets, double kg) {
+    public static synchronized void change(Context c, Training.Entry e, int[] sets, double kg, double[] kgs) {
         ZoneId z = ZoneId.systemDefault();
         if (e.mac) {
             WorkoutEdits mine = edits(c);
-            mine.put(e, sets, kg, System.currentTimeMillis(), sp(c).getLong("edits_theirs", 0), z);
+            mine.put(e, sets, kg, kgs, System.currentTimeMillis(), sp(c).getLong("edits_theirs", 0), z);
             keep(c, mine);
             return;
         }
         List<Training.Entry> log = own(c);
-        WorkoutEdits.apply(log, Collections.singletonList(new WorkoutEdits.Edit(Training.day(e, z).toString(), e.session, e.exercise, sets, kg, 1)), 0, z);
+        WorkoutEdits.apply(log, Collections.singletonList(new WorkoutEdits.Edit(Training.day(e, z).toString(), e.session, e.exercise, sets, kg, kgs, 1)), 0, z);
         store(c, log);
     }
 
@@ -123,6 +125,24 @@ public final class Workouts {
 
     public static void editsCsv(Context c, OutputStream os) throws IOException {
         os.write(edits(c).toCsv().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** The version of an exercise picked for a row of a session, see {@link Training#rows}. */
+    public static synchronized java.util.Map<String, String> picks(Context c) {
+        java.util.Map<String, String> out = new java.util.HashMap<String, String>();
+        for (String line : sp(c).getString("versions", "").split("\n")) {
+            int at = line.indexOf('=');
+            if (at > 0) out.put(line.substring(0, at), line.substring(at + 1));
+        }
+        return out;
+    }
+
+    public static synchronized void pick(Context c, String session, String planned, String version) {
+        java.util.Map<String, String> all = picks(c);
+        all.put(session + "." + planned, version + " " + LocalDate.now());
+        StringBuilder sb = new StringBuilder();
+        for (java.util.Map.Entry<String, String> e : all.entrySet()) sb.append(e.getKey()).append('=').append(e.getValue()).append('\n');
+        sp(c).edit().putString("versions", sb.toString()).apply();
     }
 
     /** The goal picked on the Train page. */

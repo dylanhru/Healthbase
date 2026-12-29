@@ -79,6 +79,28 @@ final class TrainingPlan {
         {"ring", "Rings, grip and shoulders", "rings"}
     };
 
+    /** Versions of one movement, easier first. */
+    static final String[][] LADDERS = {
+        {"pikeeasy", "pike", "pikebox", "wallneg", "wallhspu"},
+        {"kneepushup", "pushup", "diamond", "pseudo"},
+        {"assistpull", "negpull", "pullup", "archerpull"},
+        {"negchin", "chinup"},
+        {"negdip", "dip", "ringdip"},
+        {"barrow", "ringrow", "fgrow", "row", "archerrow"},
+        {"kneeraise", "legraise", "toesbar"},
+        {"frontlever", "advfl", "onelegfl"},
+        {"tucklsit", "onelsit", "lsit", "ringlsit"},
+        {"tuckhollow", "hollow"},
+        {"kneeplank", "plank", "plankfeet"},
+        {"twobridge", "bridge", "hipthrust"},
+        {"splitstatic", "lunge", "walklunge", "splitsquat", "pistol"},
+        {"airsquat", "goblet", "squat", "frontsquat"},
+        {"kneescap", "scap"},
+        {"highringpush", "ringpushup", "ringpushfeet"},
+        {"ringfly", "ringflyfull"},
+        {"tuckskin", "skincat"}
+    };
+
     /** Per session: its warm-up drills in order. */
     static final String[][] WARMUP = {
         {"u-hang", "u-scappull", "w-circles", "w-waves", "w-torsion", "w-leans", "w-thumbs", "w-sides", "w-knuckle", "w-pushup", "u-pullapart", "u-scappush", "u-tsquat"},
@@ -300,6 +322,32 @@ final class TrainingPlan {
         {"bandcross", "Iron cross with a band", "hold", "", "G_c62mhcDic", "sa\u0161a venos", "Stand or kneel in a strong band between the rings.", "Arms straight out, shoulders pushed down.", "Stop at any pain in your elbows.", "e 36 0 26 28;e 84 0 94 28;e 26 28 60 66 94 28;p 26 28 60 28 94 28;p 60 28 60 50 57 74;p 60 50 63 74;h 60 17", "1", "sa\u0161a venos", "0", "rings"},
         {"bandcrosspull", "Iron cross pull with a band", "reps", "", "G_c62mhcDic", "sa\u0161a venos", "Lower slowly to the cross.", "Press back up to support with straight arms.", "Stop at any pain in your elbows.", "e 36 0 26 28;e 84 0 94 28;e 26 28 60 66 94 28;p 26 28 60 28 94 28;p 60 28 60 50 57 74;p 60 50 63 74;h 60 17;g 40 44 60 20 80 44", "2", "sa\u0161a venos", "0", "rings"},
         {"negcross", "Slow iron cross lowering", "reps", "", "EvW5ohZD2vI", "Trainers Hate Him", "Start in support with the rings turned out.", "Open for at least three seconds.", "Leave two days before you do it again.", "e 36 0 26 28;e 84 0 94 28;p 26 28 60 28 94 28;p 60 28 60 50 57 74;p 60 50 63 74;h 60 17;g 44 40 60 14 76 40;j 60 4", "2", "Olympic Games", "0", "rings"},
-        {"cross", "Iron cross", "hold", "", "jwXZvgCKQjM", "Andrea Larosa Official", "Arms straight out, hands level with your shoulders.", "Push down and keep your chest hollow.", "Only for warm, pain free elbows.", "e 36 0 26 28;e 84 0 94 28;p 26 28 60 28 94 28;p 60 28 60 50 57 74;p 60 50 63 74;h 60 17", "1", "Andrea Larosa Official", "0", "rings"}
+        {"cross", "Iron cross", "hold", "", "jwXZvgCKQjM", "Andrea Larosa Official", "Arms straight out, hands level with your shoulders.", "Push down and keep your chest hollow.", "Only for warm, pain free elbows.", "e 36 0 26 28;e 84 0 94 28;p 26 28 60 28 94 28;p 60 28 60 50 57 74;p 60 50 63 74;h 60 17", "1", "Andrea Larosa Official", "0", "rings"},
+        {"pikeeasy", "Pike push-up, hands raised", "reps", "", "", "", "Hands on a bench or a low box, feet on the floor.", "Hips high, head towards the edge between your hands.", "Press back up and keep your hips high.", "e 5 74 115 74;e 62 58 98 58;e 66 58 66 74;e 94 58 94 74;p 78 58 86 46 74 42;p 74 42 48 24 26 73;h 82 52;g 78 58 72 36 48 24;j 78 46", "1", "", "0", "mat"},
+        {"pikebox", "Pike push-up, feet raised", "reps", "", "", "", "Feet on a box or bench, hips stacked over your shoulders.", "Lower your head to a point in front of your hands.", "The higher the box, the closer it is to a handstand push-up.", "e 5 72 115 72;e 14 44 44 44;e 18 44 18 72;e 40 44 40 72;p 78 72 88 62 74 54;p 74 54 62 20 30 43;h 83 64;g 78 72 72 44 62 20;j 77 54", "1", "", "0", "mat"},
+        {"wallneg", "Slow wall handstand push-up lowering", "reps", "", "", "", "Start in a handstand against the wall, elbows straight.", "Lower for five seconds until your head touches the floor lightly.", "Come down with your feet, then kick up again for the next one.", "e 5 72 115 72;e 40 4 40 72;p 62 72 74 60 58 52;p 58 52 54 30 43 10;h 66 62;g 62 72 57 46 51 26 43 5;j 65 56", "1", "", "0", "mat"},
+        {"wallhspu", "Wall handstand push-up", "reps", "", "", "", "Hands a little wider than your shoulders, body tight against the wall.", "Lower with control until your head is just above the floor.", "Press until your elbows are straight.", "e 5 72 115 72;e 40 4 40 72;p 60 72 56 48;p 56 48 50 28 43 5;h 63 57;g 60 72 74 60 58 53;j 66 63", "1", "", "0", "mat"},
+        {"kneepushup", "Push-up on your knees", "reps", "", "", "", "One straight line from head to knees.", "Lower until your chest is just above the floor.", "Keep your hips from sagging.", "e 5 72 115 72;p 78 72 66 60 80 60;p 80 60 58 64 40 71 26 60;h 90 57;g 78 72 80 46 58 60 40 71;j 90 42", "1", "", "0", "mat"},
+        {"diamond", "Diamond push-up", "reps", "", "", "", "Thumbs and index fingers touch under your chest.", "Keep your elbows close to your body.", "Lower your chest to your hands, then press up.", "e 5 72 115 72;p 70 72 60 62 78 60;p 78 60 46 66 14 70;h 88 57;g 70 72 78 46 46 58 14 69;j 88 42", "1", "", "0", "mat"},
+        {"negpull", "Slow pull-up lowering", "reps", "", "", "", "Step or jump up until your chin is over the bar.", "Lower for five seconds to a full hang.", "Step up again for the next one, no pulling needed.", "e 30 10 90 10;e 40 74 60 74;p 60 10 60 34;p 60 34 60 56 58 73;h 68 26;g 60 10 74 24 62 24 60 46;j 62 7", "1", "", "0", "bar"},
+        {"archerpull", "Archer pull-up", "reps", "", "", "", "Take a wide grip and pull towards one hand.", "The other arm stays almost straight.", "Change sides every rep and count both sides together.", "e 14 10 106 10;p 38 10 42 26 54 26;p 54 26 74 22 96 10;p 54 26 56 50 56 74;h 56 13;g 38 10 60 36 96 10", "1", "", "0", "bar"},
+        {"negchin", "Slow chin-up lowering", "reps", "", "", "", "Palms towards you, step or jump up over the bar.", "Lower for five seconds to a full hang.", "Stop when you can no longer slow it down.", "e 30 10 90 10;e 40 74 60 74;p 60 10 60 34;p 60 34 60 56 62 73;h 68 26;g 60 10 72 28 60 24 58 46;j 60 6", "1", "", "0", "bar"},
+        {"negdip", "Slow dip lowering", "reps", "", "", "", "Jump or step up until your elbows are straight.", "Lower for five seconds until your elbows are at a right angle.", "Put your feet down and step up for the next one.", "e 34 44 86 44;e 38 44 38 76;e 82 44 82 76;e 46 76 74 76;p 60 44 46 34 62 30;p 62 30 58 54 50 74;h 70 22;g 60 44 60 18;j 64 9", "1", "", "0", "dips"},
+        {"barrow", "Low bar row", "reps", "", "", "", "Set a bar at hip height and hang under it, body straight.", "Pull your chest to the bar, shoulder blades together.", "A higher bar makes it easier, feet further forward harder.", "e 5 74 115 74;e 62 34 62 74;e 54 34 70 34;p 62 34 50 44 56 30;p 56 30 78 50 104 73;h 47 25;g 62 34 54 58;g 54 58 78 64 104 73;j 45 54", "1", "", "0", "rack"},
+        {"toesbar", "Toes to bar", "reps", "", "", "", "Start from a still hang with tight shoulders.", "Lift straight legs until your toes touch the bar.", "Lower slowly, without swinging.", "e 30 8 100 8;p 54 8 50 30 44 50 84 12;h 61 27;g 50 30 52 52 52 78", "1", "", "0", "bar"},
+        {"advfl", "Advanced tuck front lever raise", "reps", "", "", "", "Like the tuck, but with a flat back and hips open to a right angle.", "Pull straight arms down until your body is level.", "Lower slowly. Go back to the tuck when your back rounds.", "e 40 10 100 10;p 70 10 78 40;p 78 40 46 40 46 20 26 22;h 88 38;g 70 10 70 36 68 60;j 77 28", "1", "", "0", "bar"},
+        {"onelegfl", "One leg front lever raise", "reps", "", "", "", "One leg straight, the other one tucked.", "Raise with straight arms until your body is level.", "Change legs every set.", "e 40 10 100 10;p 70 10 78 40;p 78 40 48 40 10 40;p 48 40 54 22 34 26;h 88 38;g 70 10 70 36 68 60;j 77 28", "1", "", "0", "bar"},
+        {"tucklsit", "Tuck L-sit", "hold", "", "", "", "Hands beside your hips, elbows locked.", "Push your shoulders down and lift your feet off the floor.", "Knees to your chest, back straight.", "e 5 72 115 72;e 36 66 54 66;p 45 66 45 32;p 45 32 43 58 66 42 64 62;h 46 22", "1", "", "0", "dips"},
+        {"onelsit", "One leg L-sit", "hold", "", "", "", "Lift as in the tuck, then straighten one leg.", "Keep both feet off the floor and elbows locked.", "Change legs every set.", "e 5 72 115 72;e 36 66 54 66;p 45 66 45 32;p 45 32 43 58 88 56;p 43 58 66 42 64 62;h 46 22", "1", "", "0", "dips"},
+        {"tuckhollow", "Tuck hollow hold", "hold", "", "", "", "Lie down and press your lower back into the floor.", "Lift your shoulders and bring your knees over your hips.", "Arms beside your knees. Straighten one leg to make it harder.", "e 5 72 115 72;p 80 60 58 69 46 69;p 46 69 38 48 20 52;p 78 60 48 54;h 88 52", "1", "", "0", "mat"},
+        {"kneeplank", "Plank on your knees", "hold", "", "", "", "Elbows under your shoulders, knees on the floor.", "One straight line from head to knees.", "Squeeze your glutes and breathe.", "e 5 72 115 72;p 94 71 80 71 80 54;p 80 54 58 62 38 71 24 62;h 90 49", "1", "", "0", "mat"},
+        {"plankfeet", "Plank, feet raised", "hold", "", "", "", "Elbows under your shoulders, feet on a box or bench.", "Keep your hips level with your shoulders.", "Stop when your lower back sags.", "e 5 72 115 72;e 6 52 30 52;e 10 52 10 72;e 26 52 26 72;p 94 71 80 71 80 54;p 80 54 48 52 18 50;h 90 49", "1", "", "0", "mat"},
+        {"twobridge", "Glute bridge", "reps", "", "", "", "Lie on your back, feet flat and close to your hips.", "Push through your heels and lift your hips.", "Squeeze at the top for a second.", "e 5 72 115 72;p 92 69 58 52 38 46 38 71;h 101 67;g 92 69 58 69 38 48", "1", "", "0", "mat"},
+        {"splitstatic", "Split squat", "reps", "", "", "", "One long step apart, both feet stay on the floor.", "Lower straight down until your back knee is just above the floor.", "Do all reps on one side, then change.", "e 5 74 115 74;p 60 18 58 46 80 50 78 73 88 73;p 58 46 44 70 28 72;h 61 8;g 58 46 60 14", "1", "", "0", "mat"},
+        {"pistol", "Pistol squat", "reps", "", "", "", "Stand on one leg, the other one straight in front.", "Sit down slowly, heel on the floor. Hold on to something at first.", "Stand up without pushing off with the other foot.", "e 5 74 115 74;p 50 34 42 58 66 54 58 73 68 73;p 42 58 92 58;p 52 36 80 40;h 55 24;g 58 73 58 14", "1", "", "0", "mat"},
+        {"kneescap", "Scapula push-up on your knees", "reps", "", "", "", "On hands and knees, or in a plank from the knees, elbows locked.", "Let your shoulder blades sink together.", "Push the floor away until your upper back rounds.", "e 5 72 115 72;p 80 72 80 44;p 80 44 58 58 40 71 24 62;h 90 41;g 80 50 58 61 40 71", "1", "", "0", "mat"},
+        {"highringpush", "Ring push-up, rings high", "reps", "", "", "", "Rings at hip height or higher, body straight.", "Lower your chest between the rings, elbows close.", "Lower the rings when it gets easy.", "e 5 74 115 74;e 78 0 78 46;p 78 46 80 30 66 28;p 66 28 46 48 22 73;h 75 19;g 78 46 60 22;j 68 13", "1", "", "0", "rings"},
+        {"ringpushfeet", "Ring push-up, feet raised", "reps", "", "", "", "Feet on a box as high as the rings or higher.", "Keep the rings close to your body and your body tight.", "Turn the rings out at the top.", "e 5 74 115 74;e 60 0 60 66;e 4 48 28 48;e 8 48 8 74;e 24 48 24 74;p 60 66 62 44;p 62 44 38 46 14 46;h 71 40;g 60 66 50 58 60 58;g 60 58 36 54 14 46", "1", "", "0", "rings"},
+        {"tuckskin", "Tuck skin the cat", "reps", "", "", "", "Hang, tuck your knees and roll backwards slowly.", "Go only as far as your shoulders feel good.", "Come back the same way, still tucked.", "e 60 0 60 12;p 60 12 58 36;p 58 36 46 22 62 24 56 12;h 64 42;g 60 12 60 34 60 54 74 52", "1", "", "0", "rings"}
     };
 }

@@ -328,6 +328,85 @@ final class Pickers {
         }
     }
 
+    interface Set {
+        /** {@code next}: the weight is also for the sets after this one that are still to do. */
+        void picked(int n, double kg, boolean next);
+    }
+
+    /** One set on wheels: its number, and with {@code kg} of 0 or more its weight. {@code follow}: sets still to do come after it. */
+    static void set(final Context c, String title, String note, int kind, int value, double kg, final int color, boolean follow, final Set then, String otherLabel, final Runnable other) {
+        LinearLayout box = Ui.vbox(c);
+        TextView n = Ui.text(c, note, 14, Ui.TEXT_2, Ui.REGULAR);
+        n.setGravity(Gravity.CENTER);
+        box.addView(n, Ui.matchWrap());
+        final Wheels w = new Wheels(c, kind, value), k = kg < 0 ? null : new Wheels(c, KG, kg);
+        box.addView(w, Ui.matchWrap());
+        final boolean[] next = {follow};
+        if (k != null) {
+            box.addView(Ui.gap(c, 8));
+            TextView t = Ui.text(c, "Weight, 0 for none", 14, Ui.TEXT_2, Ui.REGULAR);
+            t.setGravity(Gravity.CENTER);
+            box.addView(t, Ui.matchWrap());
+            box.addView(k, Ui.matchWrap());
+            if (follow) {
+                final TextView one = Ui.text(c, "Only this set", 14, Ui.TEXT, Ui.MEDIUM), more = Ui.text(c, "This and the next sets", 14, Ui.TEXT, Ui.MEDIUM);
+                final Runnable show = new Runnable() {
+                    @Override
+                    public void run() {
+                        for (TextView b : new TextView[] {one, more}) {
+                            boolean on = (b == more) == next[0];
+                            b.setTextColor(on ? Ui.BG : Ui.TEXT_2);
+                            b.setBackground(Ui.rounded(on ? color : Ui.alpha(0xFFFFFFFF, 0.08f), Ui.dp(c, 14)));
+                            b.setSelected(on);
+                        }
+                    }
+                };
+                LinearLayout row = Ui.hbox(c);
+                for (final TextView b : new TextView[] {one, more}) {
+                    b.setGravity(Gravity.CENTER);
+                    b.setMinHeight(Ui.dp(c, 48));
+                    b.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            next[0] = b == more;
+                            show.run();
+                        }
+                    });
+                    LinearLayout.LayoutParams lp = Ui.weight(1);
+                    lp.setMargins(Ui.dp(c, 3), 0, Ui.dp(c, 3), 0);
+                    row.addView(b, lp);
+                }
+                show.run();
+                box.addView(Ui.gap(c, 8));
+                box.addView(row, Ui.matchWrap());
+                box.addView(Ui.gap(c, 8));
+                TextView why = Ui.text(c, "This choice is for the weight. Sets you ticked keep theirs.", 12, Ui.TEXT_3, Ui.REGULAR);
+                why.setGravity(Gravity.CENTER);
+                box.addView(why, Ui.matchWrap());
+            }
+        }
+        final Dialog s = sheet(c, title, box, color, new Runnable() {
+            @Override
+            public void run() {
+                then.picked((int) w.value(), k == null ? 0 : k.value(), next[0]);
+            }
+        });
+        if (otherLabel != null) {
+            TextView b = Ui.button(c, otherLabel, color, false);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    s.dismiss();
+                    other.run();
+                }
+            });
+            box.addView(Ui.gap(c, 12));
+            box.addView(b, Ui.matchWrap());
+        }
+        Sheet.guard(s, box);
+        s.show();
+    }
+
     /** One number on wheels; {@code other} is a second way to enter it, or null. */
     static void amount(Context c, String title, String note, int kind, double value, int color, final Amount then, String otherLabel, final Runnable other) {
         LinearLayout box = Ui.vbox(c);

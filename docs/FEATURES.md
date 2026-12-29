@@ -59,13 +59,19 @@ One note about anything, for example "coffee and two eggs at 8, weighed 74 kilos
   page with an estimated percentage and the steps on the way. The next step is the first exercise of your workouts.
 * **15 kinds of session**, from Bent Arm Strength and Ring Pull Strength to Push Day, Leg Day, Cardio, a 15 minute skill
   practice, a circuit without equipment and a free workout.
-* **Over 160 exercises** in a library with search. Any of them can be added while you train.
+* **Over 180 exercises** in a library with search. Any of them can be added while you train.
+* **Easier and harder versions**: a pike push-up goes from hands raised to a full wall handstand push-up. Tap *Version* on an exercise,
+  swipe through its pictures and choose the one you do. The choice stays for that workout, and targets follow it.
+* **Another workout** with one tap, from the Train page or while you train. Those that need no gymnastic rings come first.
 * **Suggested sessions** in a calendar, placed around your sleep. Tap any day to open, plan, log or delete a workout.
 * **A workout has its own footer**: Summary, Warm-up and Exercises, one page at a time. Today opens on the warm-up until it is done or
   something is logged. The arrows at the top lead back.
 * **Warm-up** as a short checklist, ticked off on either device.
-* **Set by set**: each set has its own number and tick and is saved at once. Numbers are picked on wheels. The timer for holds counts you in,
-  beeps, asks how long you really held and moves on to the next set.
+* **Set by set**: each set has its own number, weight and tick and is saved at once. Numbers are picked on wheels, and a new weight counts for
+  only that set or also for the next ones. Sets you ticked keep theirs.
+* **The timer for holds** counts you in, beeps and asks how long you really held. Saving starts your rest (3 minutes, or what you choose), and one
+  tap on *I'm ready* starts the next set.
+* **Finish workout** closes it. With exercises left, today counts as done all the same. The screen stays on while a workout of today is open.
 * **Weekly review**: sets, reps and weights for this week come from how last week went.
 * **Progress** of your best sets, and photos and videos of the exercises. The photos come from the Mac **(Mac)**; without
   them the app shows its own drawings. Videos open in Brave, or in whatever opens links.
@@ -200,7 +206,7 @@ The files are listed in [Architecture](ARCHITECTURE.md#the-sync-folder).
 
 A Wear OS app that talks to the phone over encrypted Bluetooth.
 
-* **Tell Healthbase** by voice, from every page of the app, its own icon, a tile or a button on the watch face. A second button for the watch face opens the app itself.
+* **Tell Healthbase** by voice, from every page of the app, its own icon, a tile or a button on the watch face. A second button for the watch face opens the app itself and shows its logo in colour on faces that take a picture.
 * **One tap logging**: foods you had before, caffeine, weight, blood pressure and stress, with the crown for numbers.
 * **Workouts** with targets, a timer for holds, a rest timer and live heart rate.
 * **Today and Goals**: your score, numbers and North Stars.

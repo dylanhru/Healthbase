@@ -61,6 +61,12 @@ public final class SyncError {
         return Kind.UNKNOWN;
     }
 
+    /** The ring was simply not near the phone, as on any day it stays at home. */
+    public static boolean away(String raw) {
+        Kind k = kind(raw);
+        return k == Kind.NOT_FOUND || k == Kind.NOT_REACHED;
+    }
+
     /** The sentence for the screen after a failed sync. */
     public static String plain(String raw) {
         return plain(raw, Task.SYNC);

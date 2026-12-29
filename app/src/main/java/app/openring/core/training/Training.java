@@ -149,11 +149,22 @@ public final class Training {
         public final double kg;
         /** Every set is at the top of its range and no weight can be added. */
         public final boolean ready;
+        /** The weight of every set, null when all have {@link #kg}. */
+        public final double[] kgs;
 
         public Target(int[] sets, double kg, boolean ready) {
+            this(sets, kg, null, ready);
+        }
+
+        Target(int[] sets, double kg, double[] kgs, boolean ready) {
             this.sets = sets;
-            this.kg = kg;
+            this.kgs = differ(kgs) ? kgs : null;
+            this.kg = kgs == null || kgs.length == 0 ? kg : max(kgs);
             this.ready = ready;
+        }
+
+        public double kgAt(int i) {
+            return kgs == null ? kg : kgs[Math.min(i, kgs.length - 1)];
         }
     }
 
@@ -167,16 +178,40 @@ public final class Training {
         public final long at;
         public final String session, exercise;
         public final int[] sets;
+        /** The weight of every set, or the heaviest one when they differ. */
         public final double kg;
+        /** The weight of every set when they differ, else null. */
+        public final double[] kgs;
         public final boolean mac;
 
         public Entry(long at, String session, String exercise, int[] sets, double kg, boolean mac) {
+            this(at, session, exercise, sets, kg, null, mac);
+        }
+
+        public Entry(long at, String session, String exercise, int[] sets, double kg, double[] kgs, boolean mac) {
             this.at = at;
             this.session = session;
             this.exercise = exercise;
             this.sets = sets;
-            this.kg = kg;
+            this.kgs = differ(kgs) ? kgs : null;
+            this.kg = kgs == null || kgs.length == 0 ? kg : max(kgs);
             this.mac = mac;
+        }
+
+        public double kgAt(int i) {
+            return kgs == null ? kg : kgs[Math.min(i, kgs.length - 1)];
+        }
+
+        /** The strongest set: with weight by estimated one rep strength, else the longest. */
+        public int top() {
+            int t = 0;
+            for (int i = 1; i < sets.length; i++) if (power(i) > power(t)) t = i;
+            return t;
+        }
+
+        /** Estimated one rep strength of a set with weight, else its count. */
+        double power(int i) {
+            return kg > 0 ? kgAt(i) * (1 + sets[i] / 30.0) : sets[i];
         }
 
         public int best() {
@@ -186,7 +221,7 @@ public final class Training {
         }
 
         public String text() {
-            return amount(exercise(exercise), sets, kg);
+            return amount(exercise(exercise), sets, kg, kgs);
         }
     }
 
@@ -199,6 +234,25 @@ public final class Training {
         if (x == null) return join(sets, ", ");
         if (x.done) return "Done";
         return join(sets, ", ") + (x.reps() ? "" : " " + unit(x, 2)) + (kg <= 0 ? "" : x.min ? ", " + kg(kg) + " km" : " with " + kg(kg) + " kg");
+    }
+
+    /** Sets with different weights: "8 x 50, 6 x 55 kg". */
+    public static String amount(Exercise x, int[] sets, double kg, double[] kgs) {
+        if (kgs == null || x == null || !x.load) return amount(x, sets, kg);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < sets.length; i++) sb.append(i == 0 ? "" : ", ").append(sets[i]).append(x.reps() ? "" : " s").append(" x ").append(kg(kgs[i]));
+        return sb.append(" kg").toString();
+    }
+
+    static boolean differ(double[] kgs) {
+        if (kgs != null) for (double k : kgs) if (k != kgs[0]) return true;
+        return false;
+    }
+
+    static double max(double[] v) {
+        double m = v[0];
+        for (double x : v) m = Math.max(m, x);
+        return m;
     }
 
     public static final String CSV_HEAD = "ts,session,exercise,sets,kg\n";
@@ -316,9 +370,16 @@ public final class Training {
     /** How many rows of a session are done. What was added on top of the plan does not count. */
     public static int doneItems(String session, Goal g, java.util.Set<String> logged) {
         int n = 0;
-        for (String[] it : items(session)) {
-            boolean done = logged.contains(it[0]);
-            if ("skill".equals(it[0])) for (Step s : g.steps) done |= logged.contains(s.x.id);
+        String[][] items = items(session);
+        java.util.Set<String> used = new java.util.HashSet<String>();
+        for (int k = 0; k < items.length; k++) {
+            boolean done = false;
+            if ("skill".equals(items[k][0])) for (Step s : g.steps) done |= logged.contains(s.x.id);
+            else for (String id : options(items, k, used)) {
+                if (done || !logged.contains(id)) continue;
+                done = true;
+                used.add(id);
+            }
             if (done) n++;
         }
         return n;
@@ -330,9 +391,108 @@ public final class Training {
         return new String[0][];
     }
 
+    // ---- easier and harder versions
+
+    /** The versions of an exercise, easier first; null when it has no others. */
+    public static List<Exercise> ladder(String exercise) {
+        for (String[] l : TrainingPlan.LADDERS) {
+            if (!java.util.Arrays.asList(l).contains(exercise)) continue;
+            List<Exercise> out = new ArrayList<Exercise>();
+            for (String id : l) out.add(exercise(id));
+            return out;
+        }
+        return null;
+    }
+
+    /** The versions that can stand in row {@code k} of a session: what its other rows show is left out. */
+    private static List<String> options(String[][] items, int k, java.util.Set<String> used) {
+        List<String> out = new ArrayList<String>();
+        List<Exercise> l = ladder(items[k][0]);
+        if (l == null) out.add(items[k][0]);
+        else for (Exercise x : l) {
+            boolean other = used.contains(x.id);
+            for (int i = 0; i < items.length; i++) other |= i != k && items[i][0].equals(x.id);
+            if (!other) out.add(x.id);
+        }
+        return out;
+    }
+
+    /** The versions to choose from for a row of a session, easier first. */
+    public static List<Exercise> versions(String session, int k, String[] rows) {
+        java.util.Set<String> used = new java.util.HashSet<String>();
+        for (int i = 0; i < rows.length; i++) if (i != k && rows[i] != null) used.add(rows[i]);
+        List<Exercise> out = new ArrayList<Exercise>();
+        for (String id : options(items(session), k, used)) out.add(exercise(id));
+        return out;
+    }
+
+    /**
+     * The exercise of every row of a session: the version picked for it, else the one done last in this session, else
+     * the plan's. "skill" stays as it is. {@code picks}: "session.row exercise" to "version yyyy-mm-dd"; what was logged after a pick counts more.
+     */
+    public static String[] rows(List<Entry> log, String session, Map<String, String> picks, ZoneId z) {
+        String[][] items = items(session);
+        String[] out = new String[items.length];
+        java.util.Set<String> used = new java.util.HashSet<String>();
+        for (int k = 0; k < items.length; k++) {
+            out[k] = items[k][0];
+            if (out[k].equals("skill")) continue;
+            List<String> can = options(items, k, used);
+            LocalDate newest = null;
+            for (Entry e : log) {
+                if (!e.session.equals(session) || !can.contains(e.exercise)) continue;
+                LocalDate d = day(e, z);
+                if (newest != null && !d.isAfter(newest)) continue;
+                newest = d;
+                out[k] = e.exercise;
+            }
+            String[] p = picks == null || !picks.containsKey(session + "." + items[k][0]) ? new String[0] : picks.get(session + "." + items[k][0]).split(" ");
+            if (p.length == 2 && can.contains(p[0]) && (newest == null || p[1].compareTo(newest.toString()) >= 0)) out[k] = p[0];
+            used.add(out[k]);
+        }
+        return out;
+    }
+
+    /** Whether a session needs gymnastic rings, with the versions of today. */
+    public static boolean rings(String session, String[] rows) {
+        if (session.startsWith("r")) return true;
+        for (String id : rows) if (!id.equals("skill") && exercise(id).area.equals("rings")) return true;
+        return false;
+    }
+
     // ---- entering and storing
 
-    /** "8 8 7" or "8,8,7"; null when it is not 1 to 12 numbers from 1 to 600. */
+    /** The weights in "8@50 8 6@55", where a set without one has {@code kg}; null when no set has its own, or one is no weight. */
+    public static double[] parseKgs(String text, double kg) {
+        if (text == null || text.indexOf('@') < 0) return null;
+        String[] p = text.trim().split("\\s+");
+        double[] out = new double[p.length];
+        for (int i = 0; i < p.length; i++) {
+            int at = p[i].indexOf('@');
+            out[i] = at < 0 ? kg : at == p[i].length() - 1 ? Double.NaN : parseKg(p[i].substring(at + 1));
+            if (Double.isNaN(out[i])) return null;
+        }
+        return out;
+    }
+
+    /** "8 8 6@55": how sets are stored; a set with another weight than {@code kg} carries its own. */
+    public static String setsText(int[] sets, double kg, double[] kgs) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < sets.length; i++) {
+            sb.append(i == 0 ? "" : " ").append(sets[i]);
+            if (kgs != null && kgs[i] != kg) sb.append('@').append(kg(kgs[i]));
+        }
+        return sb.toString();
+    }
+
+    /** The weights after the watch, which has one weight, counted {@code n} sets: what was done before keeps its own. */
+    public static double[] weigh(Entry was, int n, double kg) {
+        double[] out = new double[n];
+        for (int i = 0; i < n; i++) out[i] = was != null && i < was.sets.length ? was.kgAt(i) : kg;
+        return out;
+    }
+
+    /** "8 8 7" or "8,8,7", each with its weight or not (8@50); null when it is not 1 to 12 numbers from 1 to 600. */
     public static int[] parseSets(String text) {
         String t = text == null ? "" : text.replace(',', ' ').trim();
         if (t.isEmpty()) return null;
@@ -340,8 +500,10 @@ public final class Training {
         if (p.length > 12) return null;
         int[] out = new int[p.length];
         for (int i = 0; i < p.length; i++) {
+            int own = p[i].indexOf('@');
+            if (own >= 0 && (own == p[i].length() - 1 || Double.isNaN(parseKg(p[i].substring(own + 1))))) return null;
             try {
-                out[i] = Integer.parseInt(p[i]);
+                out[i] = Integer.parseInt(own < 0 ? p[i] : p[i].substring(0, own));
             } catch (NumberFormatException e) {
                 return null;
             }
@@ -377,7 +539,7 @@ public final class Training {
         for (Entry e : log) {
             if (e.mac) continue; // the Mac has its own rows
             sb.append(STAMP.format(LocalDateTime.ofInstant(Instant.ofEpochSecond(e.at), z))).append(',').append(e.session).append(',')
-                    .append(e.exercise).append(',').append(join(e.sets, " ")).append(',').append(kg(e.kg)).append('\n');
+                    .append(e.exercise).append(',').append(setsText(e.sets, e.kg, e.kgs)).append(',').append(kg(e.kg)).append('\n');
         }
         return sb.toString();
     }
@@ -393,7 +555,7 @@ public final class Training {
             double kg = parseKg(p[4]);
             if (sets == null || Double.isNaN(kg)) continue;
             try {
-                out.add(new Entry(LocalDateTime.parse(p[0]).atZone(z).toEpochSecond(), p[1], p[2], sets, kg, mac));
+                out.add(new Entry(LocalDateTime.parse(p[0]).atZone(z).toEpochSecond(), p[1], p[2], sets, kg, parseKgs(p[3], kg), mac));
             } catch (java.time.DateTimeException e) {
                 // a damaged time: leave the row out
             }
@@ -403,11 +565,15 @@ public final class Training {
 
     /** Adds an exercise. One session on one day shares one time, and ticking an exercise again replaces it. */
     public static void add(List<Entry> log, long now, String session, String exercise, int[] sets, double kg, ZoneId z) {
+        add(log, now, session, exercise, sets, kg, null, z);
+    }
+
+    public static void add(List<Entry> log, long now, String session, String exercise, int[] sets, double kg, double[] kgs, ZoneId z) {
         LocalDate today = Instant.ofEpochSecond(now).atZone(z).toLocalDate();
         long at = now;
         for (Entry e : log) if (!e.mac && e.session.equals(session) && day(e, z).equals(today)) at = Math.min(at, e.at);
         remove(log, session, exercise, today, z);
-        log.add(new Entry(at, session, exercise, sets, kg, false));
+        log.add(new Entry(at, session, exercise, sets, kg, kgs, false));
     }
 
     /** Takes back what this phone logged for an exercise of a session on a day; false when there is nothing. */
@@ -536,22 +702,32 @@ public final class Training {
         java.util.Arrays.fill(out, lo);
         if (last == null) return new Target(out, 0, false);
         double kg = x.min ? 0 : last.kg; // kilometres are what came out, not what to aim for
+        double[] own = null;
+        if (last.kgs != null && !x.min) {
+            own = new double[n];
+            for (int i = 0; i < n; i++) own[i] = last.kgAt(i);
+        }
         int low = min(last.sets);
         for (int i = 0; i < n; i++) out[i] = Math.max(lo, Math.min(hi, i < last.sets.length ? last.sets[i] : low));
-        if (easy || lo == hi || step == 0) return new Target(out, kg, false);
+        if (easy || lo == hi || step == 0) return new Target(out, kg, own, false);
         if (step < 0) {
-            if (kg >= 5) return new Target(out, Math.floor(kg * 0.9 / 2.5) * 2.5, false);
+            if (kg >= 5) {
+                if (own != null) for (int i = 0; i < n; i++) own[i] = Math.floor(own[i] * 0.9 / 2.5) * 2.5;
+                return new Target(out, Math.floor(kg * 0.9 / 2.5) * 2.5, own, false);
+            }
             for (int i = 0; i < n; i++) out[i] = Math.max(lo, (int) (out[i] * 0.9));
-            return new Target(out, kg, false);
+            return new Target(out, kg, own, false);
         }
         if (low >= hi && last.sets.length >= n) {
             if (!x.load || x.min) return new Target(out, kg, true);
             java.util.Arrays.fill(out, lo);
-            return new Target(out, kg + (step > 1 && kg >= 50 ? 5 : 2.5), false);
+            double plus = step > 1 && kg >= 50 ? 5 : 2.5;
+            if (own != null) for (int i = 0; i < n; i++) own[i] += plus;
+            return new Target(out, kg + plus, own, false);
         }
         int more = x.reps() ? 1 : hi <= 20 || x.min ? 2 : 5, weakest = min(out);
         for (int i = 0; i < n; i++) if (step > 1 || out[i] == weakest) out[i] = Math.min(hi, out[i] + more);
-        return new Target(out, kg, false);
+        return new Target(out, kg, own, false);
     }
 
     // ---- the weekly review
@@ -582,8 +758,10 @@ public final class Training {
         public final List<Change> rows = new ArrayList<Change>();
     }
 
-    private static double top(int[] sets, int n) {
-        int[] s = sets.clone();
+    /** The mean of the {@code n} strongest sets. */
+    private static double top(Entry e, int n) {
+        double[] s = new double[e.sets.length];
+        for (int i = 0; i < s.length; i++) s[i] = e.exercise != null && exercise(e.exercise).min ? e.sets[i] : e.power(i);
         java.util.Arrays.sort(s);
         double sum = 0;
         for (int i = s.length - n; i < s.length; i++) sum += s[i];
@@ -594,12 +772,11 @@ public final class Training {
     static int gain(Exercise x, Entry a, Entry b) {
         double ratio;
         if (x.min) {
-            ratio = top(b.sets, b.sets.length) * b.sets.length / (top(a.sets, a.sets.length) * a.sets.length);
+            ratio = top(b, b.sets.length) * b.sets.length / (top(a, a.sets.length) * a.sets.length);
         } else {
             int n = Math.min(a.sets.length, b.sets.length);
-            double ma = top(a.sets, n), mb = top(b.sets, n);
             if (a.kg > 0 != b.kg > 0) return b.kg > a.kg ? 1 : 0;
-            ratio = a.kg > 0 ? b.kg * (1 + mb / 30) / (a.kg * (1 + ma / 30)) : mb / ma;
+            ratio = top(b, n) / top(a, n);
         }
         return ratio >= 1.02 ? 1 : ratio <= 0.95 ? -1 : 0;
     }
