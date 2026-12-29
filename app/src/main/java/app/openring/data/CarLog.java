@@ -59,6 +59,15 @@ public final class CarLog {
         return CarQuick.done(l, found);
     }
 
+    /** A meal from the list of what is eaten often, logged as eaten now. */
+    public static synchronized String food(Context c, String said) {
+        String id = Food.addAt(c, System.currentTimeMillis(), said);
+        if (id == null) return "Nothing was logged.";
+        remember(c, "food", id, said);
+        AutoExport.logsSoon(c);
+        return "Logged: " + said + ". Say take that back to undo.";
+    }
+
     private static String usual(Context c, CarQuick.Log l) {
         ZoneId z = ZoneId.systemDefault();
         long from = Food.dayStart(DAYS);

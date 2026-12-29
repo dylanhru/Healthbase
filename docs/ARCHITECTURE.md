@@ -47,7 +47,7 @@ Use Healthbase everywhere else. Numbers such as "issue #42" in the code and belo
 | `core/training/` | `Training` (goals, log, progress, what to train next, weekly review), `TrainingPlan` (generated from the Mac's `training.json`), `Ticks` (warm-up), `WorkoutEdits` (changes to workouts logged on the other device) |
 | `data/` | Ring data: `Db` (SQLite; real and demo files), `Analyzer`, `Json`, `RightNow`, `SleepHistory`, `DataCheck`, `Backup`, `Exporter`, `Demo`. Logs: `Food`, `FoodPhotos`, `CameraFile`, `Caffeine`, `Workouts`, `Weights`, `Pressures`, `StressLog`, `Tell`, `Undo`. Screens: `ScreenUse`, `ScreenDays`, `Screens`. Sync folder: `AutoExport` (writes and reads it), `Shared`, `Watch` (ring and watch days), `Photos`, `FromMac`, `Syncthing`, `Mornings` (calendar). `Facts` (the numbers the North Star rules read), `WatchLink`, `Prefs` (settings, encrypted ring key) |
 | `ble/` | `GattLink` (connection, MTU, bonding, notifications), `RingScanner`, `RingManager` (sync, live, motion, pairing; one worker thread and one lock so only one task uses the ring) |
-| `sync/` | `SyncService` (foreground sync), `SyncJob` (every 3 hours), `BedReminder`, `WatchService` (waits for the watch), `WatchBoot`, `Car` and `CarNear` (the message for Android Auto) |
+| `sync/` | `SyncService` (foreground sync), `SyncJob` (every 3 hours), `BedReminder`, `WatchService` (waits for the watch), `WatchBoot`, `Car` and `CarNear` (the message for Android Auto), `CarApp` (the app on the car's screen) |
 | `ui/` | `MainActivity` (pages, footer, More menu, day), `Pages` (ring pages, caffeine), `TrainPage`, `FoodPage`, `LivePage`, `FeedbackPage`, `Cards` (cards shared with the Mac), `TellCard`, `Devices` (ring next to watch), `Charts` (hand drawn views; `Scrub` adds touch readout), `Ui` (colors, cards, buttons, inputs), `Sheet`, `Drag`, `Pull`, `Swipe`, `Snack`, `GlassBar`, `Gallery`, `Pickers`, `HoldTimer`, `Explain` (texts), `DayData`, `FinderActivity`, `SettingsActivity`, `SetupActivity`, `LiveActivity`, `LogActivity`, `WatchCard`, `WatchDay` (today as JSON for the watch), `games/` |
 
 ## The sync folder
@@ -110,6 +110,12 @@ A sentence goes through `Car.reply` in this order: taking back, a question (`Car
 `data/CarLog` with the same log functions and keys as the watch link, which is also how the last entry is taken back), and else a note.
 Reminders are the watch's list from `WatchDay`: `Car` sets an alarm two minutes before the next one and shows it only if it is still on a
 freshly made list. The morning briefing is worded by `CarAsk.brief`.
+
+`CarApp` is the app on the car's screen. Android Auto runs media apps from outside the Play Store, so it is a `MediaBrowserService`
+(the platform's, no library) whose folders are the North Stars and Tell Healthbase, and whose items are "played": a North Star is read
+out with the phone's text to speech as media sound, anything else goes through `Car.reply` like a spoken sentence. `onGetRoot` lets in
+Android Auto and the assistant only, checked by the caller's uid, because the lists hold health goals. The microphone row uses the
+phone's speech recognition; when Android refuses that from a service it posts the message of `Car` instead. `onPlayFromSearch` takes what was said to the assistant.
 
 ## Talking to the ring
 

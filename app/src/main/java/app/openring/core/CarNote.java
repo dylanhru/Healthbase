@@ -7,6 +7,8 @@ public final class CarNote {
     /** The states Android Auto reports: nothing, a car that runs Android itself, a phone shown on the car's screen. */
     public static final int NONE = 0, BUILT_IN = 1, PROJECTED = 2;
     public static final String ASK = "Tell me what you ate, drank or did, or ask about your day.";
+    /** Said when the app on the car's screen cannot listen by itself. */
+    public static final String VIA_MESSAGE = "Tap the Healthbase message at the top of the screen, then speak.";
     private static final int LONGEST = 80;
 
     /** Only a phone shown on the car's screen counts. Anything unknown is not a car. */

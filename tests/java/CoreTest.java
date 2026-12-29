@@ -3209,6 +3209,7 @@ public class CoreTest {
         check("car ask: a number that is not kept by the day says so", app.openring.core.CarAsk.week("Fibre", null).contains("only there for today"));
         check("car ask: which numbers have a week", app.openring.core.CarAsk.byDay("Sleep") && app.openring.core.CarAsk.byDay("Resting HR") && !app.openring.core.CarAsk.byDay("Fibre") && !app.openring.core.CarAsk.byDay("Weight"));
         eq("car ask: no day at all", app.openring.core.CarAsk.week("Sleep", new double[0]), "There are no numbers for sleep in the last 7 days.");
+        check("car: where to speak when the app cannot listen", app.openring.core.CarNote.VIA_MESSAGE.contains("Healthbase message"));
         eq("car: a reminder as one message", app.openring.core.CarNote.reminder("Lunch?", "Say what you had"), "Lunch? Say what you had");
         eq("car: a reminder with a plain title", app.openring.core.CarNote.reminder("Fibre", "About 12 g to go."), "Fibre. About 12 g to go.");
         eq("car brief: what is known", app.openring.core.CarAsk.brief("7 h 24 min", "last night", "Reach 30 g of fibre today", "Push today at 5:30 pm"), "Good morning. You slept 7 h 24 min. Today: Reach 30 g of fibre today. Push today at 5:30 pm.");

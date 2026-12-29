@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android Auto may show the Tell Healthbase message and take a spoken answer to it. Nothing else of the app runs in the car. -->
+<!-- What Android Auto may use: the Tell Healthbase message with its spoken answer, and the Healthbase app on the car's screen. -->
 <automotiveApp>
     <uses name="notification" />
+    <!-- the Healthbase icon on the car's screen: North Stars and Tell Healthbase, built the way a music app is -->
+    <uses name="media" />
 </automotiveApp>

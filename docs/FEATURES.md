@@ -221,7 +221,18 @@ How to build and install it: [watch/README.md](../watch/README.md).
 
 ## In the car
 
-With Android Auto, Healthbase sends one message while your phone is on the car's screen. Tap it there and answer by voice.
+With Android Auto, Healthbase is an app on the car's screen, with the Healthbase icon in the car's list of apps. It has two lists:
+
+* **North Stars:** what to focus on today, first the ones for the whole day, then one for each area. Tap one and it is read out with its
+  reason; *Read them all to me* reads the list.
+* **Tell Healthbase:** *Speak a note or a question* listens, *Take that back* removes the last thing logged on the drive, and below them
+  are one tap logs: double espresso, pre-workout, the last coffee, and the meals you have most often.
+
+What is logged or answered is shown and read out through the car's speakers; music gets quieter meanwhile. Saying *play same breakfast on
+Healthbase* to the assistant does the same as speaking in the app.
+
+Healthbase also sends one message while your phone is on the car's screen. Tap it there and answer by voice. Where Android does not let
+the app listen from the car, the microphone row brings up this message instead.
 
 * **Log by voice:** say what you ate, drank or did. It is saved as a note, as with Tell Healthbase, and the answer tells you what was saved.
 * **Logged at once:** a double espresso, a pre-workout, your weight, a blood pressure, your last coffee, and *same breakfast*, *same lunch*,
@@ -239,7 +250,7 @@ With Android Auto, Healthbase sends one message while your phone is on the car's
   switch it on, because it shows on the car's screen.
 * Apart from the reminders and the briefing, nothing is shown or read out that you did not ask for.
 
-* Android Auto only lets an app like this one in as a message that can be answered, so there is no Healthbase page on the car's screen.
+* Android Auto takes an app from outside the Play Store only when it is built like a music app, so the app is lists and rows, not the pages of the phone.
 * Healthbase does not come from the Play Store, so Android Auto needs *Unknown sources* switched on once, in its developer settings.
   Settings, *In the car* has the steps, a switch and a button that shows the message on the phone.
 * There is no CarPlay version: that needs an iPhone app.

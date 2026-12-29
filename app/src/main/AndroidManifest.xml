@@ -30,6 +30,10 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- the voice that reads a North Star out in the car -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <!-- Samsung's Auto Blocker, to open its page from the updates card -->
         <package android:name="com.samsung.android.rampart" />
         <!-- Android Auto, to ask it whether the phone is on a car's screen -->
@@ -109,6 +113,12 @@
         <!-- In the car: Android Auto shows the Tell Healthbase message and sends back what was answered by voice -->
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <receiver android:name="app.openring.sync.Car" android:exported="false" />
+        <!-- Healthbase on the car's screen. Android Auto binds it; CarApp itself turns every other app away -->
+        <service android:name="app.openring.sync.CarApp" android:exported="true" android:label="@string/app_name" android:icon="@mipmap/ic_launcher">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
         <receiver android:name="app.openring.sync.CarNear" android:exported="true">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />

@@ -157,7 +157,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
             add(APP, speakCard(), "microphone dictate voice tile quick settings shortcut");
             carCard = Ui.card(this);
             fillCar(carCard);
-            add(APP, carCard, "car android auto drive driving voice message");
+            add(APP, carCard, "car android auto drive driving voice message north star");
             stagesCard = stageDetailCard(p);
             add(SLEEP, stagesCard, "rem deep light stages night");
             morningsCard = Ui.card(this);
@@ -186,7 +186,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
         add(APP, speakCard(), "microphone dictate voice tile quick settings shortcut");
         carCard = Ui.card(this);
         fillCar(carCard);
-        add(APP, carCard, "car android auto drive driving voice message");
+        add(APP, carCard, "car android auto drive driving voice message north star");
 
         // ---- ring ----
         LinearLayout ring = Ui.card(this);
@@ -864,11 +864,12 @@ public final class SettingsActivity extends Activity implements RingManager.List
             card.addView(Ui.body(this, "Android Auto needs Android 9 or newer for this."));
             return;
         }
-        card.addView(Ui.body(this, "While your phone is on the car's screen with Android Auto, Healthbase sends one message. Tap it there and answer by voice."));
+        card.addView(Ui.body(this, "With Android Auto, Healthbase is an app on the car's screen. Open it from the car's list of apps: North Stars reads out what to focus on today, and Tell Healthbase has the microphone, one tap logs and Take that back."));
+        card.addView(Ui.text(this, "Healthbase also sends one message while you drive. Tap it and answer by voice. If the microphone in the app cannot listen in your car, it brings up this message instead. You can also say to the assistant: play same breakfast on Healthbase.\n", 12, Ui.TEXT_3, Ui.REGULAR));
         card.addView(Ui.text(this, "Say what you ate, drank or did: it is saved as a note. A double espresso, a pre-workout, your weight, a blood pressure, the same breakfast, lunch or dinner as usual, and your last coffee are logged at once. "
                 + "Say take that back to undo the last one.\n\nAsk about your score, sleep, steps, fibre, food, caffeine, weight, heart rate, blood pressure, workout or next goal, for today or for the week, and the answer is read out.", 12, Ui.TEXT_3, Ui.REGULAR));
         Switch sw = new Switch(this);
-        sw.setText("Tell Healthbase in Android Auto");
+        sw.setText("Healthbase in Android Auto");
         sw.setTextColor(Ui.TEXT);
         sw.setChecked(p.car());
         sw.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
