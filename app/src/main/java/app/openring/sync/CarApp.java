@@ -4,7 +4,10 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.drawable.Icon;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.drawable.Drawable;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -34,6 +37,7 @@ import java.util.Locale;
 import app.openring.R;
 import app.openring.core.CarAsk;
 import app.openring.core.CarNote;
+import app.openring.core.analysis.NorthStar;
 import app.openring.data.CarLog;
 import app.openring.data.Prefs;
 import app.openring.ui.WatchDay;
@@ -48,7 +52,10 @@ public final class CarApp extends MediaBrowserService {
     private static final String SPEAK = "speak", BACK = "back", ALL = "all", STAR = "star:", SAY = "say:", FOOD = "food:";
     /** How Android Auto is told to draw lists and to put a heading over a group of rows. */
     private static final String BROWSABLE = "android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", PLAYABLE = "android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", GROUP = "android.media.browse.CONTENT_STYLE_GROUP_TITLE_HINT";
-    private static final int LIST = 1, FOODS = 6;
+    private static final int LIST = 1, FOODS = 6, BADGE = 96;
+    /** The colours of the pages on the phone. */
+    private static final int MINT = 0xFF3EF0C4, INK = 0xFF06231C, COFFEE = 0xFFC9A27A, FOOD_COLOR = 0xFFFF8F6B, GREY = 0xFFAEAEB4;
+    private final java.util.Map<Long, Bitmap> badges = new java.util.HashMap<Long, Bitmap>();
     private static final String[] MAY_OPEN = {"com.google.android.projection.gearhead", "com.google.android.googlequicksearchbox", "com.google.android.carassistant"};
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -175,35 +182,73 @@ public final class CarApp extends MediaBrowserService {
     private void stars(List<MediaItem> out) {
         JSONArray s = day().optJSONArray("stars");
         if (s == null || s.length() == 0) {
-            out.add(row(ALL, "No North Stars yet today", "They come with your first numbers", null, R.drawable.ic_stat_ring));
+            out.add(row(ALL, "No North Stars yet today", "They come with your first numbers", null, R.drawable.ns_star, 0));
             return;
         }
-        out.add(row(ALL, "Read them all to me", s.length() + " for today", null, R.drawable.ic_stat_ring));
+        out.add(row(ALL, "Read them all to me", s.length() + " for today", null, R.drawable.ic_play, MINT));
         for (int i = 0; i < s.length(); i++) {
             JSONObject x = s.optJSONObject(i);
             String name = x.optString("name");
-            out.add(row(STAR + i, x.optString("goal"), name.isEmpty() ? x.optString("why") : name, name.isEmpty() ? "First today" : "By area", R.drawable.ic_stat_ring));
+            out.add(row(STAR + i, x.optString("goal"), name.isEmpty() ? x.optString("why") : name, name.isEmpty() ? "First today" : "By area", picture(x.optInt("about", -1)), 0));
         }
     }
 
     private void tell(List<MediaItem> out) {
-        out.add(row(SPEAK, "Speak a note or a question", "What you ate, drank or did, or ask about your day", null, R.drawable.ic_mic));
-        out.add(row(BACK, "Take that back", "Removes the last thing you logged on this drive", null, R.drawable.ic_mic));
-        out.add(row(SAY + "double espresso", "Double espresso", "126 mg of caffeine", "Log at once", R.drawable.ic_caffeine));
-        out.add(row(SAY + "pre workout", "Pre-workout", "272 mg of caffeine", "Log at once", R.drawable.ic_caffeine));
-        out.add(row(SAY + "that was my last coffee", "That was my last coffee", "No more caffeine today", "Log at once", R.drawable.ic_caffeine));
+        out.add(row(SPEAK, "Speak a note or a question", "What you ate, drank or did, or ask about your day", null, R.drawable.ic_mic, MINT));
+        out.add(row(BACK, "Take that back", "Removes the last thing you logged on this drive", null, R.drawable.ic_back, GREY));
+        out.add(row(SAY + "double espresso", "Double espresso", "126 mg of caffeine", "Log at once", R.drawable.ic_caffeine, COFFEE));
+        out.add(row(SAY + "pre workout", "Pre-workout", "272 mg of caffeine", "Log at once", R.drawable.ns_power, 0));
+        out.add(row(SAY + "that was my last coffee", "That was my last coffee", "No more caffeine today", "Log at once", R.drawable.ns_nocoffee, 0));
         JSONArray usual = day().optJSONArray("usual");
-        for (int i = 0; usual != null && i < Math.min(FOODS, usual.length()); i++) out.add(row(FOOD + usual.optString(i), usual.optString(i), "Logs it as eaten now", "Same again", R.drawable.ic_food));
+        for (int i = 0; usual != null && i < Math.min(FOODS, usual.length()); i++) out.add(row(FOOD + usual.optString(i), usual.optString(i), "Logs it as eaten now", "Same again", R.drawable.ic_food, FOOD_COLOR));
     }
 
     private MediaItem folder(String id, String title, String sub, int icon) {
         return new MediaItem(new MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(sub).setIconUri(uri(icon)).build(), MediaItem.FLAG_BROWSABLE);
     }
 
-    private MediaItem row(String id, String title, String sub, String group, int icon) {
+    private MediaItem row(String id, String title, String sub, String group, int icon, int color) {
         Bundle b = new Bundle();
         if (group != null) b.putString(GROUP, group);
-        return new MediaItem(new MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(sub).setIconUri(uri(icon)).setExtras(b).build(), MediaItem.FLAG_PLAYABLE);
+        return new MediaItem(new MediaDescription.Builder().setMediaId(id).setTitle(title).setSubtitle(sub).setIconBitmap(badge(icon, color)).setExtras(b).build(), MediaItem.FLAG_PLAYABLE);
+    }
+
+    /** A round badge in the colour of its page with the sign in dark on it, so a row is known at a glance. Small, because a whole list has to fit in one answer to the car. */
+    private synchronized Bitmap badge(int icon, int color) {
+        long key = ((long) icon << 32) | (color & 0xFFFFFFFFL);
+        Bitmap m = badges.get(key);
+        if (m != null) return m;
+        m = Bitmap.createBitmap(BADGE, BADGE, Bitmap.Config.ARGB_8888);
+        Canvas k = new Canvas(m);
+        Drawable d = getDrawable(icon).mutate();
+        if (color == 0) d.setBounds(0, 0, BADGE, BADGE); // a North Star picture is round and coloured already
+        else {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(color);
+            k.drawCircle(BADGE / 2f, BADGE / 2f, BADGE / 2f, p);
+            d.setTint(INK);
+            int pad = BADGE * 22 / 100;
+            d.setBounds(pad, pad, BADGE - pad, BADGE - pad);
+        }
+        d.draw(k);
+        badges.put(key, m);
+        return m;
+    }
+
+    /** The picture of a North Star, by what it is about: the same ones as on the phone. */
+    private static int picture(int about) {
+        switch (about) {
+            case NorthStar.SLEEP: return R.drawable.ns_bed;
+            case NorthStar.FOOD: return R.drawable.ns_lunch;
+            case NorthStar.FIBRE: return R.drawable.ns_fibre;
+            case NorthStar.TRAIN: return R.drawable.ns_barbell;
+            case NorthStar.READY: return R.drawable.ns_gauge;
+            case NorthStar.CAFFEINE: return R.drawable.ns_coffee;
+            case NorthStar.SCREEN: return R.drawable.ns_phone;
+            case NorthStar.ACTIVITY: return R.drawable.ns_steps;
+            case NorthStar.WEIGHT: return R.drawable.ns_scale;
+            default: return R.drawable.ns_star;
+        }
     }
 
     private android.net.Uri uri(int res) {
