@@ -865,7 +865,7 @@ public final class SettingsActivity extends Activity implements RingManager.List
             return;
         }
         card.addView(Ui.body(this, "With Android Auto, Healthbase is an app on the car's screen. Open it from the car's list of apps: North Stars reads out what to focus on today, and Tell Healthbase has the microphone, one tap logs and Take that back."));
-        card.addView(Ui.text(this, "Healthbase also sends one message while you drive. Tap it and answer by voice. If the microphone in the app cannot listen in your car, it brings up this message instead. You can also say to the assistant: play same breakfast on Healthbase.\n", 12, Ui.TEXT_3, Ui.REGULAR));
+        card.addView(Ui.text(this, "Nothing comes up by itself when you get into the car. If the microphone in the app cannot listen in your car, it brings up a Healthbase message that you tap and answer by voice. You can also say to the assistant: play same breakfast on Healthbase.\n", 12, Ui.TEXT_3, Ui.REGULAR));
         card.addView(Ui.text(this, "Say what you ate, drank or did: it is saved as a note. A double espresso, a pre-workout, your weight, a blood pressure, the same breakfast, lunch or dinner as usual, and your last coffee are logged at once. "
                 + "Say take that back to undo the last one.\n\nAsk about your score, sleep, steps, fibre, food, caffeine, weight, heart rate, blood pressure, workout or next goal, for today or for the week, and the answer is read out.", 12, Ui.TEXT_3, Ui.REGULAR));
         Switch sw = new Switch(this);

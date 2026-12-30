@@ -223,16 +223,16 @@ How to build and install it: [watch/README.md](../watch/README.md).
 
 With Android Auto, Healthbase is an app on the car's screen, with the Healthbase icon in the car's list of apps. It has two lists:
 
-* **North Stars:** what to focus on today, first the ones for the whole day, then one for each area. Tap one and it is read out with its
-  reason; *Read them all to me* reads the list.
 * **Tell Healthbase:** *Speak a note or a question* listens, *Take that back* removes the last thing logged on the drive, and below them
   are one tap logs: double espresso, pre-workout, the last coffee, and the meals you have most often.
+* **North Stars:** what to focus on today, first the ones for the whole day, then one for each area. Tap one and it is read out with its
+  reason; *Read them all to me* reads the list.
 
 What is logged or answered is shown and read out through the car's speakers; music gets quieter meanwhile. Saying *play same breakfast on
 Healthbase* to the assistant does the same as speaking in the app.
 
-Healthbase also sends one message while your phone is on the car's screen. Tap it there and answer by voice. Where Android does not let
-the app listen from the car, the microphone row brings up this message instead.
+Nothing comes up by itself when you get into the car. Where Android does not let the app listen from the car, the microphone row brings
+up a Healthbase message, which you tap and answer by voice.
 
 * **Log by voice:** say what you ate, drank or did. It is saved as a note, as with Tell Healthbase, and the answer tells you what was saved.
 * **Logged at once:** a double espresso, a pre-workout, your weight, a blood pressure, your last coffee, and *same breakfast*, *same lunch*,

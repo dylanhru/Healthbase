@@ -155,8 +155,8 @@ public final class CarApp extends MediaBrowserService {
                 List<MediaItem> out = new ArrayList<MediaItem>();
                 try {
                     if (ROOT.equals(parent)) {
-                        out.add(folder(STARS, "North Stars", "What to focus on today", R.drawable.ic_stat_ring));
                         out.add(folder(TELL, "Tell Healthbase", "Speak a note, or log with one tap", R.drawable.ic_mic));
+                        out.add(folder(STARS, "North Stars", "What to focus on today", R.drawable.ic_stat_ring));
                     } else if (STARS.equals(parent)) stars(out);
                     else if (TELL.equals(parent)) tell(out);
                 } catch (RuntimeException e) {

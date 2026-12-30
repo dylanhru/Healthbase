@@ -34,8 +34,7 @@ import app.openring.ui.MainActivity;
 import app.openring.ui.WatchDay;
 
 /**
- * Tell Healthbase in the car. Android Auto shows messages and lets you answer them by voice, so while the phone is on the
- * car's screen Healthbase posts one message, and what you answer is saved as a note, or answered when it is a question about your numbers. Android Auto does the listening;
+ * Tell Healthbase in the car. Android Auto shows messages and lets you answer them by voice, so Healthbase can post a message, and what you answer is saved as a note, or answered when it is a question about your numbers. Android Auto does the listening;
  * this app still has no internet access.
  */
 public final class Car extends BroadcastReceiver {
@@ -52,7 +51,7 @@ public final class Car extends BroadcastReceiver {
     private static final int ID = 10, LOOKS = 5;
     private static final long HOURS = 8 * 3600000L;
     private static boolean watching;
-    private static volatile boolean shown;
+    private static volatile boolean shown, inCar;
 
     /** From Android 9, which has messages that can be answered. */
     public static boolean possible() {
@@ -160,23 +159,23 @@ public final class Car extends BroadcastReceiver {
         return CarNote.answer(CarLog.note(c, said) ? said : "");
     }
 
-    /** The first message of a drive: the morning briefing once a day when it is switched on, or only the question. */
+    /** The morning briefing, once a day and only when it is switched on. Null at every other start of a drive, so that nothing comes up. */
     private static String first(Context c) {
         Prefs p = Prefs.of(c);
         ZonedDateTime now = ZonedDateTime.now();
         int day = (int) now.toLocalDate().toEpochDay();
-        if (!p.carBrief() || now.getHour() < MORNING[0] || now.getHour() >= MORNING[1] || p.carBriefDay() == day) return CarNote.ASK;
+        if (!p.carBrief() || now.getHour() < MORNING[0] || now.getHour() >= MORNING[1] || p.carBriefDay() == day) return null;
         try {
             JSONObject d = WatchDay.json(c).optJSONObject("day");
             JSONObject sleep = null, star = d.optJSONArray("stars") == null ? null : d.optJSONArray("stars").optJSONObject(0), train = d.optJSONObject("train");
             JSONArray tiles = d.optJSONArray("tiles");
             for (int k = 0; tiles != null && k < tiles.length(); k++) if (CarAsk.SLEEP.equals(tiles.optJSONObject(k).optString("name"))) sleep = tiles.optJSONObject(k);
             String brief = CarAsk.brief(sleep == null ? null : sleep.optString("value"), sleep == null ? null : sleep.optString("sub"), star == null ? null : star.optString("goal"), train == null ? null : train.optString("goal"));
-            if (brief == null) return CarNote.ASK;
+            if (brief == null) return null;
             p.setCarBriefDay(day);
             return brief + " " + CarNote.ASK;
         } catch (RuntimeException e) {
-            return CarNote.ASK;
+            return null;
         }
     }
 
@@ -238,7 +237,7 @@ public final class Car extends BroadcastReceiver {
         } catch (SecurityException e) {
             // Nearby devices is not allowed, the car is still looked for
         }
-        if (type != BluetoothDevice.DEVICE_TYPE_LE && on(c) && !shown) later(c.getApplicationContext(), LOOKS, r);
+        if (type != BluetoothDevice.DEVICE_TYPE_LE && on(c) && !inCar) later(c.getApplicationContext(), LOOKS, r);
         else if (r != null) r.finish();
     }
 
@@ -261,17 +260,25 @@ public final class Car extends BroadcastReceiver {
         }, "car").start();
     }
 
-    /** Shows or removes the message to fit the car. True when a car is there. */
+    /**
+     * Notes that a drive began or ended. Nothing is shown just for getting into the car: only the morning briefing when it is
+     * switched on, and later the reminders. True when a car is there.
+     */
     static boolean look(Context c) {
         boolean car = on(c) && CarNote.driving(state(c));
-        if (car && !shown) {
-            show(c, null, first(c));
+        if (car && !inCar) {
+            inCar = true;
+            String brief = first(c);
+            if (brief != null) show(c, null, brief);
             try {
                 plan(c, System.currentTimeMillis() / 1000);
             } catch (RuntimeException e) {
-                // no reminders on this drive, the message is there
+                // no reminders on this drive
             }
-        } else if (!car) hide(c);
+        } else if (!car) {
+            inCar = false;
+            hide(c);
+        }
         return car;
     }
 

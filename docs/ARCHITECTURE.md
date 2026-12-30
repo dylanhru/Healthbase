@@ -100,7 +100,7 @@ behind without going online.
 ## In the car
 
 Android Auto shows a messaging notification from any app that declares it (`res/xml/automotive_app_desc.xml`) and sends a spoken answer
-back through the notification's reply action. `Car` posts that one message while Android Auto says the phone is projected (it asks
+back through the notification's reply action. `Car` posts such a message for a reminder, for the morning briefing and when the app's microphone row asks for it, never just because a drive began. It knows a drive from Android Auto, which says when the phone is projected (it asks
 Android Auto's own content provider, `content://androidx.car.app.connection`), and saves the answer with `Tell`. It learns about the car
 from Android Auto's broadcast while the app or `WatchService` runs, and from `CarNear` when a Bluetooth device connects while the app is
 closed. No library is used and no permission was added. The texts are in `core/CarNote`. `core/CarAsk` tells a question from a note
