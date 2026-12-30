@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 580" role="img" aria-labelledby="ti de">
 <title id="ti">How the Healthbase devices sync</title>
-<desc id="de">The ring sends its data to the phone over Bluetooth. The watch and the phone talk over encrypted Bluetooth. The phone and the Mac exchange files through a sync folder. The watch's health data reaches the Mac through Google Health. The Mac shares its pages with an iPad and reads and sets Hue lights over home Wi-Fi.</desc>
+<desc id="de">The ring sends its data to the phone over Bluetooth. The watch and the phone talk over encrypted Bluetooth. The phone shows an app on the car's screen through Android Auto. The phone and the Mac exchange files through a sync folder. The watch's health data reaches the Mac through Google Health. The Mac shares its pages with an iPad and reads and sets Hue lights over home Wi-Fi.</desc>
 <style>text{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;text-anchor:middle}.t{font-size:21px;font-weight:600;fill:#f5f5f7}.s{font-size:16px;fill:#c3c6d0}.l{font-size:16px;font-weight:500}.k{font-size:16px;font-weight:600;fill:#f5f5f7;text-anchor:start}</style>
-<defs><marker id="b" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d9bff"/></marker><marker id="f" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3ddc84"/></marker><marker id="w" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffb340"/></marker><marker id="n" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a9adb8"/></marker></defs>
+<defs><marker id="b" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d9bff"/></marker><marker id="f" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3ddc84"/></marker><marker id="w" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffb340"/></marker><marker id="n" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a9adb8"/></marker><marker id="c" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d08bff"/></marker></defs>
 <rect width="1120" height="580" rx="20" fill="#121319"/>
 <rect x="30" y="235" width="190" height="120" rx="16" fill="#1d1f27" stroke="#4a4e5c" stroke-width="2"/>
 <text x="125.0" y="280.0" class="t">Oura Ring</text>
@@ -44,13 +44,19 @@
 <text x="688" y="71" class="l" fill="#a9adb8" style="text-anchor:middle">watch health data</text>
 <path d="M895 152L895 223" stroke="#a9adb8" stroke-width="3" fill="none" marker-end="url(#n)" marker-start="url(#n)" stroke-dasharray="8 6"/>
 <text x="910" y="192" class="l" fill="#a9adb8" style="text-anchor:start">Internet</text>
+<rect x="395" y="455" width="180" height="90" rx="16" fill="#1d1f27" stroke="#4a4e5c" stroke-width="2"/>
+<text x="485" y="495.5" class="t">Car</text>
+<text x="485" y="519.5" class="s">voice, North Stars</text>
+<path d="M485 367L485 443" stroke="#d08bff" stroke-width="3" fill="none" marker-end="url(#c)" marker-start="url(#c)"/>
+<text x="500" y="411" class="l" fill="#d08bff" style="text-anchor:start">Android Auto</text>
 <path d="M850 367L805 443" stroke="#ffb340" stroke-width="3" fill="none" marker-end="url(#w)" marker-start="url(#w)"/>
 <path d="M940 367L985 443" stroke="#ffb340" stroke-width="3" fill="none" marker-end="url(#w)" marker-start="url(#w)"/>
 <text x="895" y="412" class="l" fill="#ffb340" style="text-anchor:middle">Home</text>
 <text x="895" y="431" class="l" fill="#ffb340" style="text-anchor:middle">Wi-Fi</text>
-<text x="30" y="440" class="k">How they connect</text>
-<path d="M30 468H74" stroke="#7d9bff" stroke-width="3"/><text x="88" y="473" class="s" style="text-anchor:start">Bluetooth, nothing goes online</text>
-<path d="M30 494H74" stroke="#3ddc84" stroke-width="3"/><text x="88" y="499" class="s" style="text-anchor:start">A shared folder on phone and Mac</text>
+<text x="30" y="414" class="k">How they connect</text>
+<path d="M30 442H74" stroke="#7d9bff" stroke-width="3"/><text x="88" y="447" class="s" style="text-anchor:start">Bluetooth, nothing goes online</text>
+<path d="M30 468H74" stroke="#3ddc84" stroke-width="3"/><text x="88" y="473" class="s" style="text-anchor:start">A shared folder on phone and Mac</text>
+<path d="M30 494H74" stroke="#d08bff" stroke-width="3"/><text x="88" y="499" class="s" style="text-anchor:start">Android Auto, cable or wireless</text>
 <path d="M30 520H74" stroke="#ffb340" stroke-width="3"/><text x="88" y="525" class="s" style="text-anchor:start">Your home Wi-Fi</text>
 <path d="M30 546H74" stroke="#a9adb8" stroke-width="3" stroke-dasharray="8 6"/><text x="88" y="551" class="s" style="text-anchor:start">Internet, only the Mac and the Fitbit app</text>
 </svg>

@@ -1,15 +1,16 @@
 # Architecture
 
-How Healthbase reads the ring, turns the data into nights, days and scores, and exchanges logs with the Mac and
-the watch. What the app does for the person using it is in [FEATURES.md](FEATURES.md); building and testing are
+How Healthbase reads the ring, turns the data into nights, days and scores, and exchanges logs with the Mac,
+the watch and the car. What the app does for the person using it is in [FEATURES.md](FEATURES.md); building and testing are
 in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## The parts
 
-![Diagram: the ring and the watch connect to the phone over Bluetooth, the phone and the Mac exchange files through a sync folder, the Mac goes online and shares its pages with an iPad over home Wi-Fi](images/sync.svg)
+![Diagram: the ring and the watch connect to the phone over Bluetooth, the phone shows an app on the car's screen with Android Auto, the phone and the Mac exchange files through a sync folder, the Mac goes online and shares its pages with an iPad over home Wi-Fi](images/sync.svg)
 
 * The **phone** owns the ring data and works without the other two. It has no internet permission.
 * The **watch app** has no internet permission either and only talks to the phone.
+* The **car** shows what the phone app gives to Android Auto. Nothing is installed in it.
 * The **Mac** is the only part that goes online. Its code is not in this repository; this page documents the interface to it.
 
 Inside the phone app:
@@ -42,13 +43,13 @@ Use Healthbase everywhere else. Numbers such as "issue #42" in the code and belo
 
 | Package | Responsibility |
 | --- | --- |
-| `core/` | Pure Java, no Android imports, unit tested on the JVM. Ring: `Protocol` (request bytes), `Packet` (framing), `Auth` (key handshake), `RingClient` (requests, history drain, live parsing), `HistoryBatch`, `ExtEnvelopeParser`, `EventCodec` (event decoders), `TimeLine` (ring counter to wall clock), `Tilt` (games), `SyncError` and `Texts` (plain sentences). Settings: `SharedSettings` (the newest change wins), `SettingsFind` (search). Watch: `WatchSettings` (generated), `WatchReminders`, `WatchLedger` (an entry sent twice is logged once) |
-| `core/analysis/` | Nights: `NightFinder`, `Stager`, `StageFilter`, `NightAnalyzer`, `WakeUps`, `Sleeps` (naps), `SleepPattern`, `StageShare`, `Bedtime`, `ClockChange`. Scores: `Scores`, `Wellness`, `DayHeart`, `LiveHrv`. Goals: `NorthStar` (goals and the overall score), `Goals` (pictures and what to do), `Eating` (balance and habits). Logs: `FoodLog`, `FoodWords`, `CaffeineLog`, `BodyWeight`, `BloodPressure`, `Stress`, `TellLog`, `Receipts`, `News`. Screens: `ScreenTime`, `ScreenScore`, `AllScreens`. Two devices: `Combine`. Ring finder: `LastWorn`, `Proximity`, `ScanRetry`, `SearchWalk`, `StepDetector`. `Trail` (back and forward) |
+| `core/` | Pure Java, no Android imports, unit tested on the JVM. Ring: `Protocol` (request bytes), `Packet` (framing), `Auth` (key handshake), `RingClient` (requests, history drain, live parsing), `HistoryBatch`, `ExtEnvelopeParser`, `EventCodec` (event decoders), `TimeLine` (ring counter to wall clock), `Tilt` (games), `SyncError` and `Texts` (plain sentences). Settings: `SharedSettings` (the newest change wins), `SettingsFind` (search). Watch: `WatchSettings` (generated), `WatchReminders`, `WatchLedger` (an entry sent twice is logged once), `WatchUpdate` (is the watch app as new). Car: `CarNote` (texts and rules), `CarAsk` (questions), `CarQuick` (what is logged at once). `SettingsScreen` (finds the settings of another app) |
+| `core/analysis/` | Nights: `NightFinder`, `Stager`, `StageFilter`, `NightAnalyzer`, `WakeUps`, `Sleeps` (naps), `SleepPattern`, `StageShare`, `Bedtime`, `ClockChange`. Scores: `Scores`, `Wellness`, `DayHeart`, `LiveHrv`. Goals: `NorthStar` (goals and the overall score), `Goals` (pictures and what to do), `Eating` (balance and habits). Logs: `FoodLog`, `FoodWords`, `CaffeineLog`, `BodyWeight`, `BloodPressure`, `Stress`, `TellLog`, `Heard` (the words of a dictated note so far), `Receipts`, `News`. Screens: `ScreenTime`, `ScreenScore`, `DialMath` (the clock face), `AllScreens`. Two devices: `Combine`. Ring finder: `LastWorn`, `Proximity`, `ScanRetry`, `SearchWalk`, `StepDetector`. `Trail` (back and forward) |
 | `core/training/` | `Training` (goals, log, progress, what to train next, weekly review), `TrainingPlan` (generated from the Mac's `training.json`), `Ticks` (warm-up), `WorkoutEdits` (changes to workouts logged on the other device) |
-| `data/` | Ring data: `Db` (SQLite; real and demo files), `Analyzer`, `Json`, `RightNow`, `SleepHistory`, `DataCheck`, `Backup`, `Exporter`, `Demo`. Logs: `Food`, `FoodPhotos`, `CameraFile`, `Caffeine`, `Workouts`, `Weights`, `Pressures`, `StressLog`, `Tell`, `Undo`. Screens: `ScreenUse`, `ScreenDays`, `Screens`. Sync folder: `AutoExport` (writes and reads it), `Shared`, `Watch` (ring and watch days), `Photos`, `FromMac`, `Syncthing`, `Mornings` (calendar). `Facts` (the numbers the North Star rules read), `WatchLink`, `Prefs` (settings, encrypted ring key) |
+| `data/` | Ring data: `Db` (SQLite; real and demo files), `Analyzer`, `Json`, `RightNow`, `SleepHistory`, `DataCheck`, `Backup`, `Exporter`, `Demo`. Logs: `Food`, `FoodPhotos`, `CameraFile`, `Caffeine`, `Workouts`, `Weights`, `Pressures`, `StressLog`, `Tell`, `CarLog` (what was said in the car), `Undo`. Screens: `ScreenUse`, `ScreenDays`, `Screens`. Sync folder: `AutoExport` (writes and reads it), `Shared`, `Watch` (ring and watch days), `Photos`, `FromMac`, `Syncthing`, `Mornings` (calendar). `Facts` (the numbers the North Star rules read), `WatchLink`, `Prefs` (settings, encrypted ring key) |
 | `ble/` | `GattLink` (connection, MTU, bonding, notifications), `RingScanner`, `RingManager` (sync, live, motion, pairing; one worker thread and one lock so only one task uses the ring) |
 | `sync/` | `SyncService` (foreground sync), `SyncJob` (every 3 hours), `BedReminder`, `WatchService` (waits for the watch), `WatchBoot`, `Car` and `CarNear` (the message for Android Auto), `CarApp` (the app on the car's screen) |
-| `ui/` | `MainActivity` (pages, footer, More menu, day), `Pages` (ring pages, caffeine), `TrainPage`, `FoodPage`, `LivePage`, `FeedbackPage`, `Cards` (cards shared with the Mac), `TellCard`, `Devices` (ring next to watch), `Charts` (hand drawn views; `Scrub` adds touch readout), `Ui` (colors, cards, buttons, inputs), `Sheet`, `Drag`, `Pull`, `Swipe`, `Snack`, `GlassBar`, `Gallery`, `Pickers`, `HoldTimer`, `Explain` (texts), `DayData`, `FinderActivity`, `SettingsActivity`, `SetupActivity`, `LiveActivity`, `LogActivity`, `WatchCard`, `WatchDay` (today as JSON for the watch), `games/` |
+| `ui/` | `MainActivity` (pages, footer, More menu, day), `Pages` (ring pages, caffeine), `TrainPage`, `FoodPage`, `LivePage`, `FeedbackPage`, `Cards` (cards shared with the Mac), `TellCard`, `Devices` (ring next to watch), `Charts` (hand drawn views; `Scrub` adds touch readout), `Ui` (colors, cards, buttons, inputs), `Sheet`, `Drag`, `Pull`, `Swipe`, `Snack`, `GlassBar`, `Gallery`, `Pickers`, `Dictation` (the microphone), `SpeakTile` (its tile in the quick settings), `Place` (keeps the page where it was read), `HoldTimer`, `Figure` and `Badges` (drawings), `Explain` (texts), `DayData`, `FinderActivity`, `SettingsActivity`, `SetupActivity`, `LiveActivity`, `LogActivity`, `WatchCard`, `WatchDay` (today as JSON for the watch), `games/` |
 
 ## The sync folder
 
@@ -57,7 +58,7 @@ every entry, and reads the Mac's. Each side only writes its own files, so the tw
 
 | Subject | Phone writes | Mac writes |
 | --- | --- | --- |
-| Ring data | `open-ring-daily.csv`, `open-ring.db` | `pixel-watch.json` (the watch's days), `dashboard.html` (the All page) |
+| Ring data | `open-ring-daily.csv`, `open-ring.db` | `pixel-watch.json` (the watch's days), `pixel-watch-live.json` (its newest readings, for Live data), `dashboard.html` (the All page) |
 | Food | `open-ring-food.csv`, `open-ring-food-*.jpg` (photos, without location) | `healthbase-food.txt` (calories, deleted notes, the food library) |
 | Tell Healthbase | `open-ring-tell.csv` | `healthbase-told.txt`, `healthbase-feedback.txt` |
 | Caffeine | `open-ring-caffeine.csv` | `healthbase-caffeine.csv` |
@@ -196,7 +197,7 @@ file in the cache. Histories are never merged.
    with its own zone (`Json.zone`, falling back to the phone's zone for nights without one), so a trip does
    not move earlier nights. A new zone row analyses the nights since the row before again.
 6. `Analyzer` writes nights and days; it re analyses the last two days after each sync and everything
-   when dating changed or the user asks (Settings, Help). "Everything" is the whole stored history with no
+   when dating changed or the user asks (Settings, App). "Everything" is the whole stored history with no
    age limit (a week at a time, so memory stays flat); with years of history that takes a few minutes.
 7. The day's heart rate (Body page, `core/analysis/DayHeart`, issue #72) is one line of quarter hour averages of
    every reading from midnight to midnight in the day's zone (one point per quarter hour, 92 to 100 on a clock

@@ -14,6 +14,7 @@ labels: bug
 Ring model and firmware (Settings, Ring):
 Android version:
 Healthbase version (at the end of the More menu):
+Watch or car, if it happened there:
 
 **Data check** (Settings, App, Data check and log, copy and paste here; it contains no health values)
 

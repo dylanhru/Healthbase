@@ -9,6 +9,7 @@
   * the sync folder, if you choose one. Logs, the daily summary and the database are written there unencrypted, for a
     program of your choice to carry to your computer. Anybody who can read that folder can read them
   * the watch you picked in Settings, over the encrypted Bluetooth link of two paired devices
+  * Android Auto, when you use Healthbase in the car, see below
 * **The ring key** is stored encrypted with a key from the Android Keystore. A backup you save contains it, so keep backups private.
 * **Camera:** the phone app has no permission for it. The camera app takes food photos, and the copy that leaves the app has no location.
 * **Microphone:** asked for at the first tap on the round microphone, and only on while that button is red. No sound is stored. On Android 12
@@ -18,11 +19,23 @@
   notifications, and on the watch the heart rate sensor.
 * **Location** is only requested on Android 11 and older, where Android requires it for Bluetooth scans; the app never reads it.
 
+## In the car
+* The phone app hands Android Auto what is shown on the car's screen: the North Stars, the names of the one tap logs, answers you asked for,
+  and reminders. **Anybody in the car can see and hear it.** Settings, App, *In the car* switches all of it off, or only the reminders. The
+  morning briefing is off until you switch it on.
+* Only Android Auto and the phone's assistant can open these lists; the app checks who asks, because they hold health goals.
+* What you say in the car is turned into words by the phone's speech service, by Android Auto or by the assistant, under their own privacy rules, and
+  that may use the internet. The one tap logs need no speech.
+* Android Auto and the car are not part of Healthbase. The app still has no internet access, and the car needed no new permission.
+
 ## What the Mac does online
 Healthbase on the Mac is not in this repository, but it receives what the sync folder holds. It contacts Google Health
 (to read the watch's data), Steam and the Hue Bridge if you connect them, and the AI you choose. That AI gets the food note, its photo and names from the
 food library, or the Tell Healthbase note with the exercise, session and drink names. It gets no ring data. You can choose a
 model that runs on the Mac, or none.
+
+Once a week the Mac puts an encrypted copy of its backup (AES-256, with a password only you have) into a folder that iCloud syncs. The daily
+backups stay on the Mac and are not encrypted.
 
 Dictation on the Mac uses Apple's speech recognition on the Mac itself. The recording is deleted as soon as it was read, and no sound leaves the Mac.
 

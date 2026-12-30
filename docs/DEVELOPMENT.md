@@ -10,7 +10,7 @@ Everything you need to build, test, change and release Healthbase for the phone 
 | `app/src/main/java/app/openring/` | The phone app (plain Java, no third party libraries). Packages explained in ARCHITECTURE.md |
 | `app/src/main/res/` | Icons (vector drawables), app name, theme. All screens are built in code, there are no layouts |
 | `app/src/main/AndroidManifest.xml` | Permissions, activities, services. Must never request `INTERNET` |
-| `watch/` | The watch app, its build script and tests, see [watch/README.md](../watch/README.md) |
+| `watch/` | The watch app, its build script and tests (`watch/tests/`, not part of CI), see [watch/README.md](../watch/README.md) |
 | `tests/java/` | `CoreTest` and `FinderTest`: unit tests for `core/` (protocol, analysis, goals, logs, training, ring finder), run by `tests/run_tests.sh` |
 | `tests/pipeline/` | End to end test of `data/` on the JVM, with small stand ins for Android classes (`shim/`), run by `tests/run_pipeline.sh` |
 | `tests/check_privacy.sh`, `tests/check_version.sh` | Fail if the app gains network access or tracking code, or if the version is typed instead of counted or a change note is malformed |
@@ -80,11 +80,14 @@ the script taps *Wait*, and it fails if the dialog stays, so the README pictures
 by spoiled ones. Look at them before asking for a
 review. When you add a screen or a state worth seeing, add it to
 `.github/scripts/screens.sh`. The main screen accepts these extras for automation:
-`demo` (boolean), `tab` (0 Overview, 1 Sleep, 2 Ready, 3 Activity, 4 Body, 5 Screen Time, 6 All, 7 Caffeine, 8 Live data, 9 Train, 10 Food, 11 Feedback), `train_view` (with tab 9: 1 workout, 2 exercise library, 3 goal), `food` and `tell` (boolean, open their form), `analysis`
+`demo` (boolean), `tab` (0 Overview, 1 Sleep, 2 Ready, 3 Activity, 4 Body, 5 Screen Time, 6 All, 7 Caffeine, 8 Live data, 9 Train, 10 Food, 11 Feedback), `train_view` (with tab 9: 1 workout, 2 exercise library, 3 goal), `train_page` (the page of an open workout), `food` and `tell` (boolean, open their form), `speak` (boolean, opens Tell Healthbase listening), `analysis`
 (boolean, unfolds Further analysis), `period` (0 week, 1 month, 2 year, 3 all), `day` (yyyy-mm-dd),
 `settings` (opens Settings at a card: `top`, `stages`, `calendar`, `bed`, `car`, `watch`, `screen` or `games`), `finder` (boolean, opens Find my ring; in demo it shows a finished search walk), `finder_turn` (boolean, with `finder`: the demo's turn on the spot instead).
 
-**With a ring:** Settings, Help, *Data check and log* shows each step from ring to screen and the
+**In the car:** `screens.sh` opens the car card in Settings and tries the message on the phone; the rules (`CarNote`, `CarAsk`, `CarQuick`) are in the
+unit tests. The app on the car's screen itself needs a car or Android Auto's own test screen.
+
+**With a ring:** Settings, App, *Data check and log* shows each step from ring to screen and the
 Bluetooth log. The data check holds counts and dates only, so it is safe to share; raw events are not.
 
 ## Making a change
@@ -110,6 +113,7 @@ Bluetooth log. The data check holds counts and dates only, so it is safe to shar
 * **New page or log:** the page number in `Pages`, its icon, label, color and place in `MainActivity`, a screenshot in `screens.sh`, and `Undo` for what it logs.
 * **New sync folder file:** write and read it in `data/AutoExport.java`, add it to the table in ARCHITECTURE.md, and do the Mac's side.
 * **New North Star rule:** `core/analysis/NorthStar.java`, the numbers it needs in `data/Facts.java`, its picture and steps in `Goals.java`, and the Mac's `northstar.py`.
+* **New sentence for the car:** `core/CarQuick.java` if the phone can log it without guessing, `core/CarAsk.java` for a question, with a test for each in `CoreTest`.
 * **New exercise or watch setting:** change the source file and run its script in `tools/`.
 * **New chart:** add a view to `ui/Charts.java`; extend `Charts.Scrub` for touch readout.
 * **New game:** subclass `ui/games/Game.java`, add it to `GamesActivity.create` before the motion check (which stays last) and raise `COUNT`. Games live in Settings, area *Games*.

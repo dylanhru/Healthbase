@@ -1,10 +1,10 @@
 # Healthbase: notes for Claude sessions
 
-Healthbase for the phone (`app/`) and the watch (`watch/`). Plain Java, UI built in code, no third party libraries
+Healthbase for the phone (`app/`, also the app on the car's screen) and the watch (`watch/`). Plain Java, UI built in code, no third party libraries
 in the phone app. It works together with Healthbase on the Mac, which is a separate project and not published. Read this file, then the guide you need:
 
 * [docs/FEATURES.md](docs/FEATURES.md): everything it does, page by page
-* [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): ring protocol, storage, analysis, sync folder, watch link, names that stay
+* [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): ring protocol, storage, analysis, sync folder, watch link, car, names that stay
 * [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): layout, build, tests, common tasks, releases
 
 The project was a fork of Open Ring. That project's issues, scheduled runs and review process do not apply here.
@@ -41,6 +41,7 @@ The project was a fork of Open Ring. That project's issues, scheduled runs and r
 * **Show the evidence, then the estimate**, and make every chart readable by touch.
 * **Display settings never change the numbers.** Totals, scores and stored data stay exact.
 * **Say which device a number came from.** Never mix resting heart rate, and never count the same steps twice.
+* **In the car, nothing comes by itself** except reminders and a briefing the person left or switched on. Health numbers are read out only when asked for.
 * **A working feature is standard, not hidden.** Ask for permissions where they are needed.
 
 ## Lessons learned (do not repeat these bugs)

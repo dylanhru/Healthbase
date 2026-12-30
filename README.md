@@ -3,8 +3,8 @@
 # Healthbase
 
 One place for sleep, food, training, screen time and recovery, on your own devices. Healthbase is a phone
-app that reads an Oura Ring over Bluetooth, an app for a Wear OS watch, and an app on a Mac that puts
-everything together. There is no Healthbase account, server or subscription.
+app that reads an Oura Ring over Bluetooth and is on your car's screen too, an app for a Wear OS watch, and
+an app on a Mac that puts everything together. There is no Healthbase account, server or subscription.
 
 It is a personal project, not affiliated with Oura or Google, and not a medical device.
 
@@ -28,10 +28,11 @@ It is a personal project, not affiliated with Oura or Google, and not a medical 
 * **One overall score and North Stars.** Nine parts of your health in one number, and the next thing to do about it
 * **Tell Healthbase.** Say or write your day in one note; it is sorted into the right logs
 * **Sleep.** Stages, naps, sleep debt, a bedtime goal that knows your first appointment, and a reminder for bed
-* **Train.** Skill goals, planned workouts, over 160 exercises, set by set logging and a weekly review
+* **Train.** Skill goals, planned workouts, over 180 exercises with easier and harder versions, set by set logging and a weekly review
 * **Food.** Your own words or a photo become calories and fibre, with a review of each day
 * **Caffeine, weight, blood pressure and stress.** Logged in a few taps
 * **Screen Time.** Phone, Mac and console hour by hour, and what it does to your sleep
+* **In the car.** With Android Auto: log by voice or with one tap, ask about your day, and hear your North Stars
 * **Ring and watch together.** Every number says which device it came from
 * **Find my ring.** Warmer or colder, a direction, and a map of your walk
 
@@ -41,8 +42,8 @@ It is a personal project, not affiliated with Oura or Google, and not a medical 
 
 | Part | What it does | Where it is |
 | --- | --- | --- |
-| **Phone** (Android 8 or newer) | Reads the ring, works out sleep and scores, logs everything | This repository, `app/` |
-| **Watch** (Wear OS 3 or newer) | Dictation, one tap logging, workouts, reminders | This repository, `watch/`. Built by hand, not part of the releases yet |
+| **Phone** (Android 8 or newer) | Reads the ring, works out sleep and scores, logs everything. Also the app on the car's screen, with Android Auto (Android 9 or newer) | This repository, `app/` |
+| **Watch** (Wear OS 3 or newer) | Dictation, one tap logging, workouts, reminders, buttons for the watch face | This repository, `watch/`. Built by hand, not part of the releases yet |
 | **Mac** | Adds the watch's health data, calories, sorting of notes, lights and Steam, and shows it all on a large screen | Not published. What it does and how the phone talks to it is [documented here](docs/FEATURES.md#on-the-mac) |
 
 The phone works on its own. Calories, sorting of notes, watch data and Mac screen time need the Mac;
@@ -50,12 +51,13 @@ The phone works on its own. Calories, sorting of notes, watch data and Mac scree
 
 ## How the devices sync
 
-![Diagram: the ring and the watch connect to the phone over Bluetooth, the phone and the Mac exchange files through a sync folder, the Mac goes online and shares its pages with an iPad over home Wi-Fi](docs/images/sync.svg)
+![Diagram: the ring and the watch connect to the phone over Bluetooth, the phone shows an app on the car's screen with Android Auto, the phone and the Mac exchange files through a sync folder, the Mac goes online and shares its pages with an iPad over home Wi-Fi](docs/images/sync.svg)
 
 | Between | How | When |
 | --- | --- | --- |
 | Ring and phone | Bluetooth, with the ring's own key | About every 3 hours, and when you sync by hand |
 | Watch and phone | Encrypted Bluetooth between the paired devices | When you log something. Out of reach, it waits on the watch |
+| Phone and car | Android Auto, by cable or wireless | While you drive. Logs go straight into the phone |
 | Phone and Mac | A sync folder that both sides read and write, carried by Syncthing or a similar program | The phone writes right after a log or ring sync; the Mac reads within a minute of its arrival |
 | Watch health data and Mac | The Fitbit app sends it to Google Health; the Mac fetches it and passes it to the phone through the sync folder | Twice a day, when Healthbase is opened, and with **Sync now** |
 | Mac and iPad | Safari over your home Wi-Fi, with an access code | Live, while the Mac is awake |
@@ -74,6 +76,9 @@ The original Open Ring app is signed with another key, so it cannot be updated t
 full backup in it, uninstall it, install Healthbase and restore the backup.
 
 The file is still called `OpenRing-1.xx.apk`; [here is why](docs/ARCHITECTURE.md#names-that-stay).
+
+For the car, switch on *Unknown sources* once in Android Auto's developer settings. The steps are in
+**Settings, App, In the car**.
 
 ## Getting started
 
@@ -114,14 +119,15 @@ The data check contains no health values, so it is safe to share.
 
 The phone and watch apps have no internet permission, so Android itself stops them from sending anything
 online. Data leaves the phone only through a backup or export you save, a sync folder you choose, or the
-encrypted Bluetooth link to the watch you picked. On the Mac, food notes, food photos and Tell Healthbase
+encrypted Bluetooth link to the watch you picked. In the car, what you open or ask for, and the reminders you
+leave on, go to Android Auto to be shown and read out. On the Mac, food notes, food photos and Tell Healthbase
 notes go to the AI you choose, which can be one that runs on the Mac, or none.
 The details are in [SECURITY.md](SECURITY.md).
 
 ## Documentation
 
-* [Features](docs/FEATURES.md): everything the phone, watch and Mac do
-* [Architecture](docs/ARCHITECTURE.md): ring protocol, analysis, the sync folder and the watch link
+* [Features](docs/FEATURES.md): everything the phone, watch, car and Mac do
+* [Architecture](docs/ARCHITECTURE.md): ring protocol, analysis, the sync folder, the watch link and the car
 * [Development](docs/DEVELOPMENT.md): build, test, release
 * [Watch app](watch/README.md), [Contributing](CONTRIBUTING.md), [Security and privacy](SECURITY.md)
 * [Releases](https://github.com/dylanhru/Healthbase/releases): what changed in each version

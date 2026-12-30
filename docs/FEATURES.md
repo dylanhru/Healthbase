@@ -1,6 +1,6 @@
 # Features
 
-Everything Healthbase does, page by page, as of version 1.76. New features since then are in the
+Everything Healthbase does, page by page, as of version 1.91. What changed in each version is in the
 [release notes](https://github.com/dylanhru/Healthbase/releases).
 
 **(Mac)** marks what needs Healthbase on a Mac and a [sync folder](#sync-folder). Everything else on the phone works alone.
@@ -9,7 +9,7 @@ Everything Healthbase does, page by page, as of version 1.76. New features since
 [Food](#food) · [Sleep](#sleep) · [Live data](#live-data) · [Caffeine](#caffeine) · [Ready](#ready) ·
 [Activity](#activity) · [Body](#body) · [Screen Time](#screen-time) · [All](#all) · [Feedback](#feedback) ·
 [Find my ring](#find-my-ring) · [Getting around](#getting-around) · [Settings](#settings) ·
-[Sync folder](#sync-folder) · [Watch](#on-the-watch) · [Mac](#on-the-mac) · [Limits](#good-to-know)
+[Sync folder](#sync-folder) · [Watch](#on-the-watch) · [Car](#in-the-car) · [Mac](#on-the-mac) · [Limits](#good-to-know)
 
 ## Overview
 
@@ -21,7 +21,7 @@ Everything Healthbase does, page by page, as of version 1.76. New features since
   | Training | 15 | Fibre | 10 | Caffeine | 5 |
   | Recovery | 15 | Weight | 10 | Screen Time | 5 |
 
-  A part without data is left out, and the card says so.
+  A part without data is left out, and one with too few entries this week says *needs more days*.
 * **Up to three North Stars**, the most important first, with one quiet line for what is done or on track.
 * **Marks for today**: "Not training today" and "No more coffee today" move the goals on to the next thing.
 * **Averages** over 7 and 30 days from ring and watch together, and your last 7 days page by page.
@@ -45,10 +45,12 @@ One note about anything, for example "coffee and two eggs at 8, weighed 74 kilos
   cannot be logged is said, never guessed.
 * The card shows what was logged from each note. Tap a note to take all of it back.
 * What you say about the app itself is kept as [feedback](#feedback).
-* One tap on the round microphone listens at once, on every page of the phone, the watch and the Mac. It is red only while it really hears you. The words appear while you
-  talk, a pause never ends the note, and it can be corrected or typed instead. On the Mac, the D key does the same.
-* Nothing you typed, said or chose is thrown away without asking: closing a form with something in it asks Keep editing or Discard, on the phone, the watch and the Mac.
-* Outside the app: *Speak* on the app icon (press and hold, then drag it onto the home screen), in the quick settings panel and on
+* One tap on the round microphone listens at once, on every page of the phone, the watch and the Mac. It is red only while it really
+  hears you. The words appear while you talk, a pause never ends the note, and it can be corrected or typed instead. On the phone, music pauses meanwhile.
+* On the Mac the D key does the same. It names the microphone it uses, says when no sound comes from it, and lets you choose another one.
+* Nothing you typed, said or chose is thrown away without asking: closing a form with something in it asks
+  Keep editing or Discard, on the phone, the watch and the Mac.
+* Outside the app: in the [car](#in-the-car), and *Speak* on the app icon (press and hold, then drag it onto the home screen), in the quick settings panel and on
   the watch notification.
 * Speech becomes words on the device itself: with Apple's recognition on the Mac, and on the phone where Android has it for your
   language. Otherwise the speech service of the phone does it.
@@ -65,7 +67,7 @@ One note about anything, for example "coffee and two eggs at 8, weighed 74 kilos
 * **Another workout** with one tap, from the Train page or while you train. Those that need no gymnastic rings come first.
 * **Suggested sessions** in a calendar, placed around your sleep. Tap any day to open, plan, log or delete a workout.
 * **A workout has its own footer**: Summary, Warm-up and Exercises, one page at a time. Today opens on the warm-up until it is done or
-  something is logged. The arrows at the top lead back.
+  something is logged. The arrows at the top lead back. *Delete this workout* is on its Summary.
 * **Warm-up** as a short checklist, ticked off on either device.
 * **Set by set**: each set has its own number, weight and tick and is saved at once. Numbers are picked on wheels, and a new weight counts for
   only that set or also for the next ones. Sets you ticked keep theirs.
@@ -95,6 +97,7 @@ One note about anything, for example "coffee and two eggs at 8, weighed 74 kilos
 * **Sleep score** with its contributors, stages, wake ups, efficiency, how fast you fell asleep, and the night's heart rate and HRV.
 * **Night timeline** you can read by touch. Choose how detailed the stages look; the numbers stay the same.
 * **Naps and going back to sleep** have their own part with a chart, and say what they do for your score.
+* **I had my nap** is a button right on the goal that asks for one.
 * **Bedtime goal**: when to be in bed, when to be asleep and when to wake up, with the alarm to set.
 * **Morning appointments** (off until you switch it on): reads the first appointment from the calendars on the phone and moves bedtime to fit.
 * **Reminder for bed**: one notification a night, 30 minutes before by default. It also says when to charge the ring first.
@@ -168,6 +171,7 @@ while the ring has battery and is in range.
 * Swipe sideways for the next or previous day, or tap the date to pick one. **Today** beside it brings you back.
 * The arrows at the top left go back and forward through the pages and days you were on.
 * Pull a page with ring data down to sync. Sheets and pictures can be pulled down to close them.
+* The page stays where you were reading after you log something.
 * After everything you log, change or delete, a small bar says what was saved, with **Undo** and **View**.
 * Press and hold the app icon for **Tell Healthbase** and **Log food**.
 
@@ -177,7 +181,7 @@ Sorted into areas, with a search over all of them:
 
 | Area | What is there |
 | --- | --- |
-| App | Check for updates, Samsung's Auto Blocker, data check and log, analyse again, version and credits |
+| App | Check for updates, in the car, Samsung's Auto Blocker, data check and log, analyse again, version and credits |
 | Ring | Battery, firmware, sync now, background sync about every 3 hours, measurements on the ring, find my ring |
 | Watch | Connect the watch app, its reminders, quiet hours, vibration, dictation and workouts |
 | Profile | Age, weight, height, sex, calorie goal, and advice for people who tend to have low blood pressure |
@@ -206,7 +210,8 @@ The files are listed in [Architecture](ARCHITECTURE.md#the-sync-folder).
 
 A Wear OS app that talks to the phone over encrypted Bluetooth.
 
-* **Tell Healthbase** by voice, from every page of the app, its own icon, a tile or a button on the watch face. A second button for the watch face opens the app itself and shows its logo in full size and colour, in places on the face that take a picture.
+* **Tell Healthbase** by voice, from every page of the app, its own icon, a tile or a button on the watch face.
+* **Open Healthbase**, a second button for the watch face, is the logo in full size and colour. It fits places on the face that take a picture.
 * **One tap logging**: foods you had before, caffeine, weight, blood pressure and stress, with the crown for numbers.
 * **Workouts** with targets, a timer for holds, a rest timer and live heart rate.
 * **Today and Goals**: your score, numbers and North Stars.
@@ -221,38 +226,43 @@ How to build and install it: [watch/README.md](../watch/README.md).
 
 ## In the car
 
-With Android Auto, Healthbase is an app on the car's screen, with the Healthbase icon in the car's list of apps. It has two lists:
+With Android Auto, Healthbase is an app on the car's screen, with its own icon in the car's list of apps. It has two tabs:
 
-* **Tell Healthbase:** *Speak a note or a question* listens, *Take that back* removes the last thing logged on the drive, and below them
+* **Tell Healthbase**: *Speak a note or a question* listens, *Take that back* removes the last thing logged on the drive, and below them
   are one tap logs: double espresso, pre-workout, the last coffee, and the meals you have most often.
-* **North Stars:** what to focus on today, first the ones for the whole day, then one for each area. Tap one and it is read out with its
+* **North Stars**: what to focus on today, first the ones for the whole day, then one for each area. Tap one and it is read out with its
   reason; *Read them all to me* reads the list.
 
 What is logged or answered is shown and read out through the car's speakers; music gets quieter meanwhile. Saying *play same breakfast on
 Healthbase* to the assistant does the same as speaking in the app.
 
-Nothing comes up by itself when you get into the car. Where Android does not let the app listen from the car, the microphone row brings
-up a Healthbase message, which you tap and answer by voice.
+**What you can say**
 
-* **Log by voice:** say what you ate, drank or did. It is saved as a note, as with Tell Healthbase, and the answer tells you what was saved.
-* **Logged at once:** a double espresso, a pre-workout, your weight, a blood pressure, your last coffee, and *same breakfast*, *same lunch*,
-  *same dinner* or *the usual* (the meal you had most often at that time of day in the last 30 days). These do not wait for the Mac. A sentence
-  with anything else in it stays a note, so nothing is guessed.
+* **A note**: what you ate, drank or did. It is saved as with Tell Healthbase, and the answer tells you what was saved.
+* **Logged at once**, without waiting for the Mac: a double espresso, a pre-workout, your weight, a blood pressure, your last coffee, and
+  *same breakfast*, *same lunch*, *same dinner* or *the usual* (the meal you had most often at that time of day in the last 30 days). A
+  sentence with anything else in it stays a note, so nothing is guessed.
 * **Take that back** (or *undo*, *scratch that*) removes the last thing you logged on this drive.
-* **Ask about your day:** your score, sleep, steps, fibre, food, caffeine, weight, resting heart rate, HRV, blood pressure, workout or next
-  goal. The answer comes from the numbers on your phone and is read out. A question starts with words like what, how or did I; anything else is a note.
-  A question it cannot answer says what can be asked and saves nothing.
-* **Ask about the week:** with *this week* or *on average*, sleep, steps, caffeine, resting heart rate and HRV are answered for the last 7
-  days: the average, the lowest and highest day, and how many days have a number.
-* **Reminders in the car:** the reminders of the watch (meals, fibre, the last coffee, training, steps, weight, blood pressure, stress) also come
-  as a message while you drive, at the same times and with the same quiet hours. Each is checked right before, so nothing is asked that is logged.
-* **Morning briefing:** once a day, when a drive starts before 11 am: last night's sleep, the goal of the day and your workout. Off until you
-  switch it on, because it shows on the car's screen.
-* Apart from the reminders and the briefing, nothing is shown or read out that you did not ask for.
+* **A question about your day**: your score, sleep, steps, fibre, food, caffeine, weight, resting heart rate, HRV, blood pressure, workout or
+  next goal. It starts with words like what, how or did I; anything else is a note. A question it cannot answer says what can be asked and
+  saves nothing.
+* **A question about the week**: with *this week* or *on average*, sleep, steps, caffeine, resting heart rate and HRV are answered for the last
+  7 days: the average, the lowest and highest day, and how many days have a number.
 
-* Android Auto takes an app from outside the Play Store only when it is built like a music app, so the app is lists and rows, not the pages of the phone.
+**What comes by itself**
+
+* Nothing just for getting into the car.
+* **Reminders**: those of the watch (meals, fibre, the last coffee, training, steps, weight, blood pressure, stress) also come as a message while
+  you drive, at the same times and with the same quiet hours. Each is checked right before, so nothing is asked that is logged.
+* **Morning briefing**: once a day, when a drive starts before 11 am: last night's sleep, the goal of the day and your workout. Off until you
+  switch it on, because it shows on the car's screen.
+
+**Good to know**
+
 * Healthbase does not come from the Play Store, so Android Auto needs *Unknown sources* switched on once, in its developer settings.
-  Settings, *In the car* has the steps, a switch and a button that shows the message on the phone.
+  Settings, App, *In the car* has the steps, the switches and a button that shows the message on the phone. It needs Android 9 or newer.
+* Android Auto takes such an app only when it is built like a music app, so it is lists and rows, not the pages of the phone.
+* Where Android does not let the app listen from the car, the microphone row brings up a Healthbase message, which you tap and answer by voice.
 * There is no CarPlay version: that needs an iPhone app.
 
 ## On the Mac
@@ -270,7 +280,7 @@ screen. Its code is not in this repository.
   switch it on, and *Back to normal* puts everything back. Your Hue schedules and scenes are never edited.
 * **Caffeine and the night after**, day by day.
 * **iPad**: the same pages in Safari over your home Wi-Fi, with an access code.
-* **Backups** once a day, kept on the Mac.
+* **Backups** once a day, kept on the Mac, and once a week an encrypted copy in iCloud.
 * **Feedback list** with what is done and in which version.
 
 ## Good to know
